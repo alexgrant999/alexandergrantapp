@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { prisma } from '@/lib/db/prisma'
 import { formatWhen, zoneCity, zonedTimeToUtc } from '@/lib/time'
 import { bestOption, tallyOptions, type OptionTally } from '@/lib/group-poll-tally'
+import { sessionPlan } from '@/lib/meetup-sessions'
 import { appUrl, foldLine, icsText, utcStamp } from '@/lib/services/booking-email'
 import { sendOwnerText } from '@/lib/services/booking-reminders'
 import { getCalendarBusy } from '@/lib/services/google-calendar'
@@ -70,6 +71,10 @@ function hashIp(ip: string | null): string | null {
 
 export function pollUrl(slug: string): string {
   return `${appUrl()}/meet/${slug}`
+}
+
+export function sessionUrl(slug: string): string {
+  return `${pollUrl(slug)}/session`
 }
 
 /** Wall clock times on `timezone` as instants, deduplicated and in order. */
@@ -280,13 +285,17 @@ export async function respondToPoll(input: RespondInput, ctx: { ip: string | nul
   }
   if ((await prisma.groupPollResponse.count({ where: { pollId: poll.id } })) >= MAX_RESPONSES_PER_POLL) return { ok: false, error: 'full' }
 
+  // There is no column for who invited someone, so it leads their note, where the dashboard shows it.
+  const note = input.invitedBy ? [`Invited by ${input.invitedBy}.`, input.note].filter(Boolean).join(' ') : input.note
+
   const editToken = crypto.randomBytes(18).toString('base64url')
-  await prisma.groupPollResponse.create({ data: { pollId: poll.id, name: input.name, timezone: input.timezone ?? null, yes, maybe, editToken, ipHash, ...details } })
+  await prisma.groupPollResponse.create({ data: { pollId: poll.id, name: input.name, timezone: input.timezone ?? null, yes, maybe, editToken, ipHash, ...details, note } })
 
   const notify = async () => {
     const name = input.name.replace(/\s+/g, ' ').slice(0, 40)
     const can = yes.length === 1 ? '1 time' : `${yes.length} times`
-    await sendOwnerText(`${name} answered "${poll.title.slice(0, 50)}": can make ${can}. ${pollUrl(input.slug)}`, `poll ${poll.id}`)
+    const via = input.invitedBy ? ` Invited by ${input.invitedBy}.` : ''
+    await sendOwnerText(`${name} answered "${poll.title.slice(0, 50)}": can make ${can}.${via} ${pollUrl(input.slug)}`, `poll ${poll.id}`)
   }
   if (ctx.defer) ctx.defer(notify)
   else await notify()
@@ -307,7 +316,12 @@ export async function findOwnResponse(slug: string, editToken: string | null) {
 export function pollIcs(poll: PollView, now = new Date()): string | null {
   const chosen = poll.options.find(o => o.id === poll.chosenOptionId)
   if (!chosen) return null
-  const description = [poll.note ?? '', poll.meetingUrl ? `Join here: ${poll.meetingUrl}` : '', `Who is coming: ${poll.url}`].filter(Boolean).join('\n\n')
+  const plan = sessionPlan(poll.slug)
+  const description = [
+    poll.note ?? '',
+    poll.meetingUrl ? `Join here: ${poll.meetingUrl}` : '',
+    plan ? `The plan for the hour: ${sessionUrl(poll.slug)}` : `Who is coming: ${poll.url}`,
+  ].filter(Boolean).join('\n\n')
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',

@@ -27,6 +27,7 @@ export async function respondAction(_prev: RespondState, formData: FormData): Pr
     interests: formData.getAll('interests').map(String),
     experience: formData.get('experience') || undefined,
     note: formData.get('note') ?? '',
+    invitedBy: formData.get('invitedBy') ?? '',
     timezone: formData.get('timezone') || undefined,
     // One radio group per time, named opt-<option id>, valued yes, maybe or no.
     yes: answers('yes'),
@@ -63,6 +64,7 @@ export async function respondAction(_prev: RespondState, formData: FormData): Pr
     maxAge: 60 * 60 * 24 * 180,
   })
   revalidatePath(`/meet/${parsed.data.slug}`)
+  revalidatePath(`/meet/${parsed.data.slug}/session`)
   revalidatePath('/dashboard/meetups')
   return {
     status: 'saved',
