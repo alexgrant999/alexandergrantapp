@@ -7,6 +7,7 @@ import { VisitorTimezone } from '@/components/booking/VisitorTimezone'
 import { alsoIn, firstParam, formatDayLong, formatTime, isIanaZone, zoneDate } from '@/components/booking/format'
 import { MEETUP_ZONES } from '@/components/booking/zones'
 import { googleCalendarTemplateUrl } from '@/lib/services/booking-email'
+import { sessionPlan } from '@/lib/meetup-sessions'
 import { findOwnResponse, getPublicPoll } from '@/lib/services/group-poll'
 import { POLL_COOKIE_PREFIX } from '@/lib/validators/group-poll'
 import { PollForm, type PollDay } from './PollForm'
@@ -87,6 +88,11 @@ export default async function MeetPage({ params, searchParams }: Props) {
           <h1 className="bk-h1">{poll.title}</h1>
           {poll.note && <p className="bk-lead gp-note">{poll.note}</p>}
           <p className="bk-copy">Online, {duration(poll.durationMinutes)}.{poll.closed && !chosen ? ' This poll has closed.' : ''}</p>
+          {sessionPlan(slug) && (
+            <p className="bk-copy">
+              <a className="bk-textlink" href={`/meet/${slug}/session${tz ? `?tz=${encodeURIComponent(tz)}` : ''}`}>See the plan for the hour, and bring someone</a>
+            </p>
+          )}
 
           {chosen ? (
             <>

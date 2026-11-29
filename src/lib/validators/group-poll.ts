@@ -54,6 +54,11 @@ const EXPERIENCE_KEYS = new Set<string>(MEETUP_EXPERIENCE.map(e => e.key))
 
 export const NOTE_MAX = 500
 
+/** A first name carried on an invite link (?from=). It is shown back on the page, so it is cut down to a short plain name. */
+export function inviterName(raw: string | null | undefined): string {
+  return (raw ?? '').replace(/[^\p{L}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 30)
+}
+
 /**
  * "+61412345678". The group is mostly in Australia, so a local mobile (0412 345 678)
  * or one without its leading 0 (412 345 678) is read as Australian; anything else
@@ -83,6 +88,7 @@ export const respondSchema = z
     interests: z.array(z.string()).max(MEETUP_INTERESTS.length).transform(keys => [...new Set(keys)].filter(k => INTEREST_KEYS.has(k))),
     experience: z.string().optional().transform(v => (v && EXPERIENCE_KEYS.has(v) ? v : null)),
     note: z.string().trim().max(NOTE_MAX, `Keep it under ${NOTE_MAX} characters.`).default('').transform(v => v || null),
+    invitedBy: z.string().max(200).default('').transform(inviterName),
     timezone: z.string().trim().max(64).optional().transform(v => (v && isIanaZone(v) ? v : undefined)),
     yes: z.array(id).max(60),
     maybe: z.array(id).max(60),

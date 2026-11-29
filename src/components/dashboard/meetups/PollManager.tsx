@@ -21,7 +21,7 @@ import { TimesEditor, type LocalTime } from './TimesEditor'
  * times; the share message for the group chat; and the controls to settle on a
  * time, add or drop times, and close the poll.
  */
-export function PollManager({ poll }: { poll: PollView }) {
+export function PollManager({ poll, sessionUrl }: { poll: PollView; sessionUrl?: string }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [message, setMessage] = useState('')
@@ -36,7 +36,9 @@ export function PollManager({ poll }: { poll: PollView }) {
   const groupWhen = (iso: string) =>
     MEETUP_ZONES.map(z => `${formatTime(iso, z)} ${zoneCity(z)}`).join(' / ')
   const share = chosen
-    ? `${poll.title} is on ${formatDayShort(chosen.startsAt, MEETUP_ZONES[0])}, ${groupWhen(chosen.startsAt)}. Add it to your calendar here: ${poll.url}`
+    ? sessionUrl
+      ? `${poll.title} is on ${formatDayShort(chosen.startsAt, MEETUP_ZONES[0])}, ${groupWhen(chosen.startsAt)}. The plan for the hour, a calendar button and an invite to pass on to anyone you’d like to bring: ${sessionUrl}`
+      : `${poll.title} is on ${formatDayShort(chosen.startsAt, MEETUP_ZONES[0])}, ${groupWhen(chosen.startsAt)}. Add it to your calendar here: ${poll.url}`
     : `Let's find a time for ${poll.title}. Tap the times you can make (Sydney and Brisbane times are both shown): ${poll.url}`
 
   const act = (task: () => Promise<{ ok: boolean; error?: string }>, done: string) => {

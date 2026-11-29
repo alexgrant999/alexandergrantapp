@@ -1,0 +1,109 @@
+'use client'
+import { useActionState, useEffect, useRef, useState } from 'react'
+import { MEETUP_INTERESTS, NOTE_MAX } from '@/lib/validators/group-poll'
+import { respondAction, type RespondState } from '../actions'
+import type { OwnDetails } from '../PollForm'
+
+const initial: RespondState = { status: 'idle' }
+
+/**
+ * One tap in for a settled session: it saves the same answer the poll does (a yes to the
+ * chosen time), so a guest who arrives from an invite never has to read the grid of times.
+ */
+export function JoinForm({
+  slug,
+  chosenId,
+  joined,
+  ownName,
+  ownDetails,
+  invitedBy,
+  pollHref,
+}: {
+  slug: string
+  chosenId: string
+  joined: boolean
+  ownName: string
+  ownDetails: OwnDetails
+  invitedBy: string
+  pollHref: string
+}) {
+  const [state, formAction, pending] = useActionState(respondAction, initial)
+  const [startedAt] = useState(() => Date.now())
+  const [zone, setZone] = useState('')
+  const statusRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    try {
+      setZone(Intl.DateTimeFormat().resolvedOptions().timeZone ?? '')
+    } catch {
+      setZone('')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (state.at) statusRef.current?.focus()
+  }, [state.at])
+
+  if (joined && state.status !== 'error') {
+    return (
+      <div ref={statusRef} className="ms-in" role="status" tabIndex={-1}>
+        <b>You’re in{ownName ? `, ${ownName}` : ''}.</b>
+        <p>Add it to your calendar from the top of this page, then pass the invite on to one person who’d add to the room.</p>
+        <p><a className="bk-textlink" href={pollHref}>Change my answers</a></p>
+      </div>
+    )
+  }
+
+  return (
+    <form action={formAction} className="bk-form">
+      <input type="hidden" name="slug" value={slug} />
+      <input type="hidden" name="startedAt" value={startedAt} />
+      <input type="hidden" name="timezone" value={zone} />
+      <input type="hidden" name={`opt-${chosenId}`} value="yes" />
+      <input type="hidden" name="experience" value={ownDetails.experience} />
+      <input type="hidden" name="invitedBy" value={invitedBy} />
+      <div className="bk-trap" aria-hidden="true">
+        <label>Website <input name="website" tabIndex={-1} autoComplete="off" defaultValue="" /></label>
+      </div>
+
+      <div ref={statusRef} className="bk-status" role="status" tabIndex={-1}>
+        {state.status === 'error' ? state.message : ''}
+      </div>
+
+      <div className="bk-field">
+        <label className="bk-label" htmlFor="ms-name">Your name</label>
+        <p className="bk-hint" id="ms-name-hint">First name is fine. The group sees it in the list of who’s coming.</p>
+        <input id="ms-name" className="bk-input" name="name" required maxLength={60} autoComplete="given-name" defaultValue={ownName} aria-describedby="ms-name-hint" />
+      </div>
+      <div className="bk-field">
+        <label className="bk-label" htmlFor="ms-email">Email</label>
+        <p className="bk-hint" id="ms-email-hint">Only Alex sees this. It’s for sending you the link to join.</p>
+        <input id="ms-email" className="bk-input" name="email" type="email" inputMode="email" required maxLength={200} autoComplete="email" defaultValue={ownDetails.email} aria-describedby="ms-email-hint" />
+      </div>
+      <div className="bk-field">
+        <label className="bk-label" htmlFor="ms-phone">Mobile <span className="gp-optional">(optional)</span></label>
+        <p className="bk-hint" id="ms-phone-hint">Only Alex sees this. Outside Australia, start with your country code.</p>
+        <input id="ms-phone" className="bk-input" name="phone" type="tel" inputMode="tel" maxLength={30} autoComplete="tel" placeholder="0412 345 678" defaultValue={ownDetails.phone} aria-describedby="ms-phone-hint" />
+      </div>
+      <fieldset className="bk-field gp-fieldset" aria-describedby="ms-interests-hint">
+        <legend className="bk-label">What would you like to get out of it? <span className="gp-optional">(optional)</span></legend>
+        <p className="bk-hint" id="ms-interests-hint">Tick any that fit. It shapes this session and the next.</p>
+        <div className="gp-chips">
+          {MEETUP_INTERESTS.map(i => (
+            <label key={i.key} className="gp-chip">
+              <input type="checkbox" name="interests" value={i.key} defaultChecked={ownDetails.interests.includes(i.key)} />
+              <span>{i.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="bk-field">
+        <label className="bk-label" htmlFor="ms-note">Something you’d show, or a question to bring? <span className="gp-optional">(optional)</span></label>
+        <textarea id="ms-note" className="bk-input" name="note" rows={3} maxLength={NOTE_MAX} defaultValue={ownDetails.note} />
+      </div>
+      <div className="bk-submit">
+        <button className="bk-button" type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save my seat'}</button>
+      </div>
+    </form>
+  )
+}
