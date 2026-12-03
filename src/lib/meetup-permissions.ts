@@ -72,3 +72,15 @@ export function canLoadRecapImage(
   const access = canReadRecap(viewer, recap)
   return access !== 'none' && canSeeRecapImage(access, item)
 }
+
+/** The resources list is for members and the host. */
+export function canReadResources(viewer: Viewer, groupId: string): boolean {
+  return viewer.host || viewer.member?.groupId === groupId
+}
+
+/** A member changes or removes what they added. The host, by dashboard session or as the group's host member, changes anything. */
+export function canEditResource(viewer: Viewer, resource: { groupId: string; addedById: string | null }, hostMemberId: string | null): boolean {
+  if (viewer.host) return true
+  if (!viewer.member || viewer.member.groupId !== resource.groupId) return false
+  return viewer.member.id === resource.addedById || (hostMemberId !== null && viewer.member.id === hostMemberId)
+}

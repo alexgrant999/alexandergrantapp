@@ -17,6 +17,14 @@ const CSS = `
   .mh-tabs a[aria-current="page"]::after { background:var(--ink); }
   .mh-fact { margin:0; padding:10px 0; color:var(--muted); font-variant-numeric:lining-nums tabular-nums; }
 
+  /* A session's own pages, one quieter row under the tabs. */
+  .mh-session { display:flex; flex-wrap:wrap; align-items:center; gap:0 22px; border-bottom:1px solid var(--line); }
+  .mh-session > span { color:var(--muted); }
+  .mh-session ul { display:flex; flex-wrap:wrap; gap:0 22px; margin:0; padding:0; list-style:none; }
+  .mh-session a { display:inline-flex; align-items:center; min-height:44px; color:var(--green); text-decoration:underline; text-underline-offset:5px; text-decoration-thickness:1px; }
+  .mh-session a:hover { text-decoration-thickness:2px; }
+  .mh-session a[aria-current="page"] { color:var(--ink); font-weight:600; text-decoration:none; }
+
   .mh-crumbs ol { display:flex; flex-wrap:wrap; align-items:center; margin:0 0 4px; padding:0; list-style:none; color:var(--muted); }
   .mh-crumbs li { display:inline-flex; align-items:center; min-width:0; }
   .mh-crumbs li:not(:last-child)::after { content:'/'; margin:0 10px; }

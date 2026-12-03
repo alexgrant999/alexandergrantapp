@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { BookingShell } from '@/components/booking/BookingShell'
 import { TimezonePicker } from '@/components/booking/TimezonePicker'
 import { VisitorTimezone } from '@/components/booking/VisitorTimezone'
 import { alsoIn, firstParam, formatDayLong, formatTime, isIanaZone, zoneDate } from '@/components/booking/format'
 import { MEETUP_ZONES } from '@/components/booking/zones'
+import { MeetShell } from '@/components/meetup/MeetShell'
 import { googleCalendarTemplateUrl } from '@/lib/services/booking-email'
 import { sessionPlan } from '@/lib/meetup-sessions'
 import { findOwnResponse, getPublicPoll } from '@/lib/services/group-poll'
@@ -83,9 +83,13 @@ export default async function MeetPage({ params, searchParams }: Props) {
   const people = poll.responses.length
 
   return (
-    <BookingShell
+    <MeetShell
+      poll={poll}
+      current="times"
       folio="Find a time"
-      step={people === 0 ? 'No answers yet' : `${people} ${people === 1 ? 'person has' : 'people have'} answered`}
+      fact={people === 0 ? 'No answers yet' : `${people} ${people === 1 ? 'person has' : 'people have'} answered`}
+      recapHref={recapHref}
+      tz={tz}
       intro={
         <>
           <PollStyles />
@@ -93,7 +97,6 @@ export default async function MeetPage({ params, searchParams }: Props) {
           <h1 className="bk-h1">{poll.title}</h1>
           {poll.note && <p className="bk-lead gp-note">{poll.note}</p>}
           <p className="bk-copy">Online, {duration(poll.durationMinutes)}.{poll.closed && !chosen ? ' This poll has closed.' : ''}</p>
-          {recapHref && <p className="bk-copy"><a className="bk-textlink" href={recapHref}>Read what happened at this session</a></p>}
           {sessionPlan(slug) && (
             <p className="bk-copy">
               <a className="bk-textlink" href={`/meet/${slug}/session${tz ? `?tz=${encodeURIComponent(tz)}` : ''}`}>See the plan for the hour, and bring someone</a>
@@ -171,6 +174,6 @@ export default async function MeetPage({ params, searchParams }: Props) {
         }}
         closed={poll.closed}
       />
-    </BookingShell>
+    </MeetShell>
   )
 }

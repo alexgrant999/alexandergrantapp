@@ -388,8 +388,9 @@ model MeetupGroup {
   chatUrl      String?
   createdAt    DateTime @default(now())
 
-  polls   GroupPoll[]
-  members MeetupMember[]
+  polls     GroupPoll[]
+  members   MeetupMember[]
+  resources MeetupResource[]
 }
 
 /// One person in one group. `email` is private: read by the mail functions and the dashboard
@@ -426,9 +427,34 @@ model MeetupMember {
   group      MeetupGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
   tokens     MeetupLoginToken[]
   recapItems MeetupRecapItem[]
+  resources  MeetupResource[]
 
   @@unique([groupId, handle])
   @@unique([groupId, email])
+}
+
+
+/// A tool or product the group uses, listed on the hub's resources page. Members add them.
+model MeetupResource {
+  id        String   @id @default(cuid())
+  groupId   String
+  name      String
+  url       String?
+  /// Where it sits in a stack. One of MEETUP_RESOURCE_LAYERS.
+  layer     String
+  /// What it is, in a line.
+  summary   String
+  /// How it fits with the rest of a stack, or how someone here uses it.
+  stack     String?
+  /// Null for the ones carried over from a recap, and after the member's row is deleted.
+  addedById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  group   MeetupGroup   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  addedBy MeetupMember? @relation(fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@index([groupId, layer])
 }
 
 /// One emailed sign in link. Only the sha256 of the token is stored.

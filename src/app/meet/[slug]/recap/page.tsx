@@ -65,6 +65,7 @@ export default async function RecapPage({ params, searchParams }: Props) {
   const hubHref = `/meet/hub/${group.slug}`
   const nav = {
     nextSessionHref: next && next.slug !== slug ? nextSessionHref(next) : null,
+    session: { slug, current: 'recap' as const, hasPlan: sessionPlan(slug) !== null, recapHref: `/meet/${slug}/recap`, tz: null as string | null },
     hostLink: viewer.host ? { href: `/dashboard/meetups/${poll.id}/recap`, label: 'Edit this recap' } : null,
   }
 
@@ -189,6 +190,7 @@ export default async function RecapPage({ params, searchParams }: Props) {
             <section className="ms-section mr-section" id="tools" aria-labelledby="r-tools">
               <h2 id="r-tools" className="bk-h2">Tools named</h2>
               <ToolNames tools={tools} />
+              {access === 'full' && <p className="bk-copy"><a className="bk-textlink" href={`${hubHref}/resources`}>See each one, with its link and where it fits, in Resources</a></p>}
             </section>
           )}
 
