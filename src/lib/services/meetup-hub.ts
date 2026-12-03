@@ -1,3 +1,4 @@
+import QRCode from 'qrcode'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db/prisma'
 import { appUrl } from '@/lib/services/booking-email'
@@ -378,4 +379,15 @@ export async function setHostMember(groupId: string, memberId: string): Promise<
   const row = await prisma.meetupMember.findFirst({ where: { id: memberId, groupId }, select: { approvedAt: true, removedAt: true } })
   if (!row || !canGetSignInLink(row)) throw new MeetupInputError('Pick an approved member of this group.')
   await prisma.meetupGroup.update({ where: { id: groupId }, data: { hostMemberId: memberId } })
+}
+
+/**
+ * The group chat's join link and its QR code, for a signed in member's hub page only.
+ * Kept out of getGroup so no visitor facing query carries it. Only https links are shown.
+ */
+export async function getGroupChat(groupId: string): Promise<{ url: string; qr: string } | null> {
+  const row = await prisma.meetupGroup.findUnique({ where: { id: groupId }, select: { chatUrl: true } })
+  const url = row?.chatUrl?.trim()
+  if (!url || !url.startsWith('https://')) return null
+  return { url, qr: await QRCode.toDataURL(url, { margin: 1, width: 360, errorCorrectionLevel: 'M' }) }
 }
