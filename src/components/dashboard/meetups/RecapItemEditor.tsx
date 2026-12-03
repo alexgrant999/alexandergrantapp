@@ -74,16 +74,16 @@ function payload(recapId: string, kind: ItemKind, id: string | undefined, d: Dra
     links,
     minutes: kind === 'demo' && d.minutes.trim() ? d.minutes.trim() : null,
     caption: kind === 'demo' ? d.caption : '',
-    membersOnly: kind === 'cost' ? false : d.membersOnly,
-    imageMembersOnly: d.imageMembersOnly,
+    membersOnly: false,
+    imageMembersOnly: false,
     heldBack: d.heldBack,
-    checked: d.checked,
+    // There is no separate tick any more. Saving an item means it is ready, unless it is hidden.
+    checked: true,
   }
 }
 
 /**
- * One recap item: a row to read and tick, which opens into its form. The tick on the row saves
- * straight away. In the form, everything saves together with Save.
+ * One recap item: a row to read, which opens into its form. Everything saves together with Save.
  */
 export function RecapItemEditor({
   recapId,
@@ -157,11 +157,6 @@ export function RecapItemEditor({
       setEditing(false)
       requestAnimationFrame(() => editButton.current?.focus())
     })
-
-  const tickFromRow = (checked: boolean) => {
-    if (!item) return
-    act('tick', () => saveRecapItemAction(payload(recapId, kind, item.id, { ...toDraft(item), checked })), checked ? 'Ticked.' : 'Unticked.')
-  }
 
   const move = (dir: -1 | 1) =>
     act(dir < 0 ? 'up' : 'down', () => onMove(dir), dir < 0 ? 'Moved up.' : 'Moved down.', () => {
@@ -265,16 +260,10 @@ export function RecapItemEditor({
           <div className={`flex flex-1 flex-col ${kind === 'tool' ? 'min-w-32' : 'min-w-48'}`}>
             <p className="break-words font-medium text-[#e8e8f0]">{item.title}</p>
             {meta.length > 0 && <p className="break-words text-sm text-[#c8c8d8]">{meta.join(' · ')}</p>}
-            {(item.heldBack || !item.checked) && (
-              <p className="text-sm text-[#d9b87a]">{[item.heldBack && 'Held back', !item.checked && 'Not checked yet'].filter(Boolean).join(' · ')}</p>
-            )}
+            {item.heldBack && <p className="text-sm text-[#d9b87a]">Hidden</p>}
           </div>
           {kind === 'cost' && <p className="ml-auto min-w-16 text-right font-semibold tabular-nums text-[#e8e8f0]">{item.body}</p>}
           <div className="flex items-center gap-2">
-            <label className={TOGGLE}>
-              <input type="checkbox" className={BOX} checked={item.checked} disabled={pending} onChange={e => tickFromRow(e.target.checked)} />
-              {busy === 'tick' ? 'Saving' : 'Checked'}<span className="sr-only">, {item.title}</span>
-            </label>
             <button ref={editButton} type="button" className={QUIET} onClick={() => setEditing(true)}>
               Edit<span className="sr-only"> {item.title}</span>
             </button>
@@ -356,29 +345,9 @@ export function RecapItemEditor({
         </div>
       </div>
 
-      <fieldset className="flex min-w-0 flex-wrap items-start gap-x-6 gap-y-1 border-t border-[#1e1e2e] pt-4">
-        <legend className="sr-only">Before it goes up</legend>
-        <label className={TOGGLE}>
-          <input type="checkbox" className={BOX} checked={draft.checked} onChange={e => set('checked', e.target.checked)} /> Checked
-        </label>
-        <label className={TOGGLE}>
-          <input type="checkbox" className={BOX} checked={draft.heldBack} aria-describedby={`${uid}-held`} onChange={e => set('heldBack', e.target.checked)} /> Hold back from the recap
-        </label>
-        {kind !== 'cost' && (
-          <label className={TOGGLE}>
-            <input type="checkbox" className={BOX} checked={draft.membersOnly} onChange={e => set('membersOnly', e.target.checked)} /> Members only
-          </label>
-        )}
-        {kind === 'demo' && item?.hasImage && (
-          <label className={TOGGLE}>
-            <input type="checkbox" className={BOX} checked={draft.imageMembersOnly} onChange={e => set('imageMembersOnly', e.target.checked)} /> Screenshot for members only
-          </label>
-        )}
-        <p id={`${uid}-held`} className="w-full text-sm text-[#c8c8d8]">
-          A held back item stays out of every version until you untick it.{' '}
-          {kind === 'cost' ? 'Costs never show on the public version.' : 'Members only items stay off the public version.'}
-        </p>
-      </fieldset>
+      <label className={`${TOGGLE} border-t border-[#1e1e2e] pt-4`}>
+        <input type="checkbox" className={BOX} checked={draft.heldBack} onChange={e => set('heldBack', e.target.checked)} /> Hide this from the recap for now
+      </label>
 
       {confirmDelete && item ? (
         <div role="group" aria-labelledby={`${uid}-del`} className="flex flex-col gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-4 text-sm">
