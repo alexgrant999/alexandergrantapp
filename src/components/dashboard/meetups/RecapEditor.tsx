@@ -10,6 +10,7 @@ type AttendeeRow = { key: number; memberId: string; name: string; note: string }
 
 const KINDS: { kind: ItemKind; heading: string; add: string; hint?: string; empty: string }[] = [
   { kind: 'demo', heading: 'Demos, in the order they ran', add: 'Add a demo', empty: 'No demos yet.', hint: 'Each demo gets one screenshot, added after you save it.' },
+  { kind: 'topic', heading: 'What we talked about', add: 'Add a subject', empty: 'No subjects yet.', hint: 'The things the room got into, apart from the demos. Keep each one to a sentence or two.' },
   { kind: 'tool', heading: 'Tools named', add: 'Add a tool', empty: 'No tools yet.', hint: 'One per tool, in the order you want them read. The recap shows them as one line of names.' },
   { kind: 'cost', heading: 'What people pay', add: 'Add a cost', empty: 'No costs yet.', hint: 'As said on the call. Check each figure with the person who pays it before it goes up.' },
   { kind: 'decision', heading: 'What was agreed', add: 'Add a decision', empty: 'Nothing agreed yet.' },
@@ -58,6 +59,7 @@ export function RecapEditor({
 
   const counts = {
     demo: items.filter(i => i.kind === 'demo').length,
+    topic: items.filter(i => i.kind === 'topic').length,
     tool: items.filter(i => i.kind === 'tool').length,
     cost: items.filter(i => i.kind === 'cost').length,
     decision: items.filter(i => i.kind === 'decision').length,
