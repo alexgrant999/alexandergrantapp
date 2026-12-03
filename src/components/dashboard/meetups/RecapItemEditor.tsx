@@ -231,12 +231,12 @@ export function RecapItemEditor({
           </button>
         </div>
       ))}
-      {draft.links.length < 3 && (
+      {draft.links.length < 4 && (
         <div>
           <button type="button" className={QUIET} onClick={() => set('links', [...draft.links, { label: '', url: '' }])}>Add a link</button>
         </div>
       )}
-      <p className="text-sm text-[#c8c8d8]">Up to three. A blank label shows the site’s name.</p>
+      <p className="text-sm text-[#c8c8d8]">Up to four. A YouTube link shows as “Watch the demo”. A blank label shows the site’s name.</p>
     </fieldset>
   )
 

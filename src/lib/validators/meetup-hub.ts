@@ -78,7 +78,7 @@ export const recapItemSchema = z.object({
   memberId: z.preprocess(blankToNull, id.nullable()),
   title: z.string().trim().min(1).max(120),
   body: z.string().trim().max(1200).default('').transform(v => v || null),
-  links: linkList(3),
+  links: linkList(4),
   minutes: z.preprocess(blankToNull, z.coerce.number().int().min(1).max(240).nullable()),
   caption: z.string().trim().max(160).default('').transform(v => v || null),
   membersOnly: z.boolean().default(false),
