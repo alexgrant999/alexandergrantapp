@@ -22,6 +22,15 @@ export function isVideoLink(url: string): boolean {
   return host === 'youtu.be' || host === 'youtube.com' || host === 'm.youtube.com'
 }
 
+/** A link to this demo's own recording route, which plays on the page instead of showing as a link. */
+function isOwnRecording(url: string, path: string): boolean {
+  try {
+    return new URL(url).pathname === path
+  } catch {
+    return false
+  }
+}
+
 /** Member supplied links: only http and https, opened in a new tab, never followed by search engines. */
 export function RecapLinks({ links }: { links: { label: string; url: string }[] }) {
   const safe = links.filter(l => isWebLink(l.url))
@@ -40,7 +49,9 @@ export function RecapLinks({ links }: { links: { label: string; url: string }[] 
 /** One demo: who and how long, what it was, its screenshot and its links. Names are plain text in phase one. */
 export function RecapDemo({ slug, item }: { slug: string; item: RecapItemView }) {
   const video = item.links.find(l => isVideoLink(l.url))
-  const links = item.links.filter(l => l !== video)
+  const recordingPath = `/meet/${encodeURIComponent(slug)}/recap/video/${encodeURIComponent(item.id)}`
+  const recording = item.links.find(l => isOwnRecording(l.url, recordingPath))
+  const links = item.links.filter(l => l !== video && l !== recording)
   return (
     <li className="mr-demo" id={`demo-${item.id}`}>
       {(item.member || item.minutes) && (
@@ -60,6 +71,12 @@ export function RecapDemo({ slug, item }: { slug: string; item: RecapItemView })
           width={item.imageWidth}
           height={item.imageHeight}
         />
+      )}
+      {recording && (
+        <figure className="mr-video">
+          <video controls preload="metadata" playsInline src={recordingPath} aria-label={`Recording of ${item.member ? `${item.member.name}’s` : 'the'} demo of ${item.title}`} />
+          <figcaption>The recording of this demo{item.minutes ? `, ${item.minutes} minutes` : ''}. Members only.</figcaption>
+        </figure>
       )}
       {video && (
         <p className="mr-watch">
