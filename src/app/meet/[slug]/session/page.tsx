@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { BookingShell } from '@/components/booking/BookingShell'
 import { TimezonePicker } from '@/components/booking/TimezonePicker'
 import { VisitorTimezone } from '@/components/booking/VisitorTimezone'
 import { alsoIn, firstParam, formatDayLong, formatDayShort, formatTime, isIanaZone, zoneCity } from '@/components/booking/format'
 import { MEETUP_ZONES } from '@/components/booking/zones'
+import { MeetShell } from '@/components/meetup/MeetShell'
 import { sessionPlan } from '@/lib/meetup-sessions'
 import { googleCalendarTemplateUrl } from '@/lib/services/booking-email'
 import { findOwnResponse, getPublicPoll, sessionUrl } from '@/lib/services/group-poll'
@@ -71,10 +71,13 @@ export default async function SessionPage({ params, searchParams }: Props) {
     : 'The time is being settled now'
 
   return (
-    <BookingShell
+    <MeetShell
+      poll={poll}
+      current="plan"
       folio={plan.theme}
-      step={chosen ? formatDayLong(chosen.startsAt, zone) : 'Time not settled yet'}
-      back={{ href: pollHref, label: 'Times and answers' }}
+      fact={chosen ? formatDayLong(chosen.startsAt, zone) : 'Time not settled yet'}
+      recapHref={recapHref}
+      tz={tz}
       intro={
         <>
           <PollStyles />
@@ -82,7 +85,6 @@ export default async function SessionPage({ params, searchParams }: Props) {
           <VisitorTimezone current={tz} />
           <h1 className="bk-h1">{poll.title}</h1>
           <p className="bk-lead">{inviter ? `${inviter} asked for you to be here. ` : ''}{plan.lead}</p>
-          {recapHref && <p className="bk-copy"><a className="bk-textlink" href={recapHref}>Read what happened at this session</a></p>}
 
           {chosen ? (
             <>
@@ -219,6 +221,6 @@ export default async function SessionPage({ params, searchParams }: Props) {
         <p className="bk-copy">The room gets better with every person who runs these tools for real. Friends, people you work with, the one who keeps sending you screenshots of their setup. Pass this on and they can take a seat from the same page.</p>
         <InvitePanel url={sessionUrl(slug)} title={poll.title} when={inviteWhen} ownName={own?.name ?? ''} />
       </section>
-    </BookingShell>
+    </MeetShell>
   )
 }

@@ -24,6 +24,7 @@ const CSS = `
   .mx-name { margin:0; font:600 1.25rem/1.25 'Besley',serif; letter-spacing:-.01em; }
   .mx-name a { color:var(--green); text-decoration:underline; text-underline-offset:5px; text-decoration-thickness:1px; }
   .mx-name a:hover { text-decoration-thickness:2px; }
+  .mx-host { font-family:inherit; font-size:1rem; font-weight:400; color:var(--muted); letter-spacing:0; margin-left:8px; }
   .mx-list p { margin:6px 0 0; max-width:62ch; }
   .mx-fits b { font-weight:600; }
   .mx-by { color:var(--muted); }
@@ -31,6 +32,15 @@ const CSS = `
   .mx-list summary { display:inline-flex; align-items:center; min-height:44px; cursor:pointer; color:var(--green); font-weight:600; text-decoration:underline; text-underline-offset:5px; }
   textarea.mx-stack { min-height:96px; }
 `
+
+/** Where a link really goes, shown beside the name the member typed. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
 
 const LAYERS = MEETUP_RESOURCE_LAYERS.map(value => ({ value, label: RESOURCE_LAYER_LABELS[value] }))
 
@@ -87,6 +97,7 @@ export default async function ResourcesPage({ params }: Props) {
                       {r.url
                         ? <a href={r.url} target="_blank" rel="noopener noreferrer nofollow">{r.name}<span className="sr-only"> (opens in a new tab)</span></a>
                         : r.name}
+                      {r.url && <span className="mx-host"> {hostOf(r.url)}</span>}
                     </h3>
                     <p>{r.summary}</p>
                     {r.stack && <p className="mx-fits"><b>How it fits: </b>{r.stack}</p>}

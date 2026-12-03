@@ -45,12 +45,11 @@ export async function listResources(groupId: string, viewer: Viewer): Promise<{ 
     prisma.meetupGroup.findUnique({ where: { id: groupId }, select: { hostMemberId: true } }),
     prisma.meetupResource.findMany({
       where: { groupId },
-      orderBy: [{ name: 'asc' }],
       select: { id: true, groupId: true, name: true, url: true, layer: true, summary: true, stack: true, addedById: true, addedBy: { select: { name: true } } },
     }),
   ])
   const hostMemberId = group?.hostMemberId ?? null
-  const views = rows.map(r => ({
+  const views = [...rows].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })).map(r => ({
     id: r.id,
     name: r.name,
     url: r.url && /^https?:\/\//i.test(r.url) ? r.url : null,
@@ -98,6 +97,7 @@ export async function saveResource(groupId: string, viewer: Viewer, input: Resou
 
 export async function removeResource(groupId: string, viewer: Viewer, id: string): Promise<void> {
   requireId(groupId)
+  if (!canReadResources(viewer, groupId)) throw new MeetupInputError('Sign in to change the list.')
   const [group, row] = await Promise.all([
     prisma.meetupGroup.findUnique({ where: { id: groupId }, select: { hostMemberId: true } }),
     prisma.meetupResource.findFirst({ where: { id: requireId(id), groupId }, select: { groupId: true, addedById: true } }),

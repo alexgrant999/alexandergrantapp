@@ -1,5 +1,5 @@
 'use client'
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react'
+import { startTransition, useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from 'react'
 import { removeResourceAction, saveResourceAction } from '@/app/meet/hub/[group]/resources/actions'
 import type { FormState } from '@/app/meet/hub/[group]/sign-in/actions'
 
@@ -24,15 +24,23 @@ export function ResourceForm({ group, layers, resource }: { group: string; layer
     if (state.status === 'saved' && !resource) formRef.current?.reset()
   }, [state.at, state.status, resource])
 
+  // Submitting by hand keeps what was typed when a save is refused. A form action would clear it.
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setRemoveError('')
+    const data = new FormData(e.currentTarget)
+    startTransition(() => formAction(data))
+  }
+
   const message = removeError || (state.status !== 'idle' ? state.message ?? '' : '')
 
   return (
-    <form ref={formRef} action={formAction} className="bk-form">
+    <form ref={formRef} onSubmit={submit} className="bk-form">
       <input type="hidden" name="group" value={group} />
       {resource && <input type="hidden" name="id" value={resource.id} />}
       <div className="bk-field">
         <label className="bk-label" htmlFor={`${p}-name`}>Name</label>
-        <input id={`${p}-name`} className="bk-input" name="name" required maxLength={60} defaultValue={resource?.name} />
+        <input id={`${p}-name`} className="bk-input" name="name" required maxLength={60} autoComplete="off" defaultValue={resource?.name} />
       </div>
       <div className="bk-field">
         <label className="bk-label" htmlFor={`${p}-url`}>Link to the product</label>
@@ -72,7 +80,7 @@ export function ResourceForm({ group, layers, resource }: { group: string; layer
             >
               {removing ? 'Removing…' : `Yes, remove ${resource.name}`}
             </button>
-            <button className="bk-linkbutton" type="button" onClick={() => setConfirming(false)}>Keep it</button>
+            <button className="bk-linkbutton" type="button" onClick={() => { setConfirming(false); setRemoveError('') }}>Keep it</button>
           </>
         )}
       </div>

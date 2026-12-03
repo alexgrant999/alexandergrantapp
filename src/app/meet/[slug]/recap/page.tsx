@@ -65,6 +65,7 @@ export default async function RecapPage({ params, searchParams }: Props) {
   const hubHref = `/meet/hub/${group.slug}`
   const nav = {
     nextSessionHref: next && next.slug !== slug ? nextSessionHref(next) : null,
+    session: { slug, current: 'recap' as const, hasPlan: sessionPlan(slug) !== null, recapHref: `/meet/${slug}/recap`, tz: null as string | null },
     hostLink: viewer.host ? { href: `/dashboard/meetups/${poll.id}/recap`, label: 'Edit this recap' } : null,
   }
 

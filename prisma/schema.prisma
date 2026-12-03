@@ -431,7 +431,7 @@ model MeetupMember {
   @@unique([groupId, email])
 }
 
-/// One emailed sign in link. Only the sha256 of the token is stored.
+
 /// A tool or product the group uses, listed on the hub's resources page. Members add them.
 model MeetupResource {
   id        String   @id @default(cuid())
@@ -455,6 +455,7 @@ model MeetupResource {
   @@index([groupId, layer])
 }
 
+/// One emailed sign in link. Only the sha256 of the token is stored.
 model MeetupLoginToken {
   id        String    @id @default(cuid())
   memberId  String
