@@ -7,6 +7,14 @@ const nextConfig: NextConfig = {
   },
   // Sign in links carry a token in the path. The header covers the page's own asset requests,
   // which go out before the referrer meta tag has been read.
+  // The meetup pages moved to their own site. Old links, including ones already emailed, keep working.
+  async redirects() {
+    return [
+      { source: '/meet/:path*', destination: 'https://meetup.alexandergrant.app/meet/:path*', permanent: false },
+      { source: '/dashboard/meetups/:path*', destination: 'https://meetup.alexandergrant.app/dashboard/meetups/:path*', permanent: false },
+      { source: '/dashboard/meetups', destination: 'https://meetup.alexandergrant.app/dashboard/meetups', permanent: false },
+    ]
+  },
   async headers() {
     return [{ source: '/meet/hub/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] }]
   },
