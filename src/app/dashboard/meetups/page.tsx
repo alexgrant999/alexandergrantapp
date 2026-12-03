@@ -2,11 +2,15 @@ export const dynamic = 'force-dynamic'
 import Link from 'next/link'
 import { MEETUP_ZONES } from '@/components/booking/zones'
 import { listGroupPolls, ownerWhen } from '@/lib/services/group-poll'
+import { listGroups, listMembersForHost } from '@/lib/services/meetup-hub'
+import { MembersTable } from '@/components/dashboard/meetups/MembersTable'
 import { NewPollForm } from '@/components/dashboard/meetups/NewPollForm'
 import { PANEL, SECTION_LABEL } from '@/components/dashboard/bookings/styles'
 
 export default async function MeetupsPage() {
-  const polls = await listGroupPolls()
+  const [polls, groups] = await Promise.all([listGroupPolls(), listGroups()])
+  // The members query is the one that reads email addresses. It runs here, behind the dashboard sign in, and nowhere a member can reach.
+  const hubs = await Promise.all(groups.map(async group => ({ group, rows: await listMembersForHost(group.id) })))
 
   return (
     <div className="p-8">
@@ -48,6 +52,12 @@ export default async function MeetupsPage() {
           )}
         </div>
       </section>
+
+      {hubs.map(({ group, rows }) => (
+        <div key={group.id} className="mb-10">
+          <MembersTable group={{ id: group.id, name: group.name }} rows={rows} />
+        </div>
+      ))}
 
       <section aria-labelledby="new-heading">
         <h2 id="new-heading" className={`${SECTION_LABEL} mb-4`}>New poll</h2>

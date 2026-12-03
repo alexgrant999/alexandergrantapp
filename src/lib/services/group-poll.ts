@@ -94,8 +94,12 @@ export async function createGroupPoll(input: CreateGroupPollInput): Promise<{ id
   const spans = toSpans(input.times, input.timezone, input.durationMinutes)
   if (spans.length < 2) throw new GroupPollInputError('Offer at least two different times.')
 
+  // A new session joins the meetup group when there is only one, so its recap and members work.
+  const groups = await prisma.meetupGroup.findMany({ select: { id: true }, take: 2 })
+
   const poll = await prisma.groupPoll.create({
     data: {
+      groupId: groups.length === 1 ? groups[0].id : null,
       slug: slugify(input.title),
       title: input.title,
       note: input.note ?? null,
