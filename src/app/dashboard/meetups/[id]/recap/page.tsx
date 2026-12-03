@@ -31,7 +31,7 @@ export default async function RecapEditorPage({ params }: { params: Promise<{ id
   const chosen = poll.options.find(o => o.id === poll.chosenOptionId)
   const when = chosen ? `${formatDayLong(chosen.startsAt, poll.timezone)}, ${formatTime(chosen.startsAt, poll.timezone)} ${zoneCity(poll.timezone)} time` : 'No time settled'
   const state = recap
-    ? [recap.publishedAt ? 'Published' : 'Draft', recap.visibility === 'public' ? 'Anyone with the link' : 'Members only', recap.uncheckedCount > 0 && `${recap.uncheckedCount} still to tick`]
+    ? [recap.publishedAt ? 'Published' : 'Draft', 'Members only']
     : ['No recap yet']
 
   return (
