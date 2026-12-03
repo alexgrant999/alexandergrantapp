@@ -27,6 +27,9 @@ const CSS = `
   .mr-note { margin:12px 0 0; color:var(--muted); max-width:56ch; }
 
   /* Links people shared: a tight ruled list, the link left, who and where right. */
+  .mr-video { margin:20px 0 0; }
+  .mr-video video { display:block; width:100%; height:auto; aspect-ratio:1920 / 1014; background:#111; outline:1px solid var(--line); }
+  .mr-video figcaption { margin-top:10px; max-width:60ch; font:italic 400 1rem/1.45 'Besley',serif; color:var(--muted); }
   .mr-watch { margin:12px 0 0; font-weight:600; }
   .mr-shared { list-style:none; margin:20px 0 0; padding:0; border-top:1px solid var(--ink); border-bottom:3px double var(--ink); }
   .mr-shared li { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; padding:4px 0 8px; }

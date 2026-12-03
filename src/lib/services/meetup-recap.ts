@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { del, get, put } from '@vercel/blob'
+import { del, get, issueSignedToken, presignUrl, put } from '@vercel/blob'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db/prisma'
 import { canLoadRecapImage, canReadRecap, canSeeRecapImage, canSeeRecapItem, type Viewer } from '@/lib/meetup-permissions'
@@ -682,6 +682,49 @@ export async function readRecapImage(slug: string, itemId: string, viewer: Viewe
     return { body: result.stream, contentType: result.blob.contentType }
   } catch (err) {
     console.warn('[meetup-recap] reading a screenshot failed', err instanceof Error ? err.message : 'unknown error')
+    return null
+  }
+}
+
+/** Where a demo's recording lives in the private store. One per demo, put there by the host. */
+export function recapVideoPath(recapId: string, itemId: string): string {
+  return `recaps/${recapId}/${itemId}-video.mp4`
+}
+
+const VIDEO_LINK_MS = 6 * 60 * 60 * 1000
+
+/**
+ * A short lived link to a demo's recording, for the host and for signed in members who can see
+ * the item. Never for the public version. The player is sent to it by the video route, so the
+ * file streams from storage and not through a function.
+ */
+export async function recapVideoUrl(slug: string, itemId: string, viewer: Viewer): Promise<string | null> {
+  const token = blobToken()
+  if (!token || blobAccess() !== 'private') return null
+  const item = await prisma.meetupRecapItem.findUnique({
+    where: { id: itemId },
+    select: {
+      id: true,
+      recapId: true,
+      kind: true,
+      membersOnly: true,
+      heldBack: true,
+      checkedAt: true,
+      recap: { select: { visibility: true, publishedAt: true, publicConfirmedAt: true, poll: { select: { slug: true, groupId: true } } } },
+    },
+  })
+  if (!item || item.kind !== 'demo' || item.recap.poll.slug !== slug) return null
+  if (!viewer.host) {
+    if (canReadRecap(viewer, { groupId: item.recap.poll.groupId, ...item.recap }) !== 'full') return null
+    if (!canSeeRecapItem('full', item)) return null
+  }
+  try {
+    const pathname = recapVideoPath(item.recapId, item.id)
+    const signed = await issueSignedToken({ pathname, operations: ['get'], validUntil: Date.now() + VIDEO_LINK_MS, token })
+    const { presignedUrl } = await presignUrl(signed, { operation: 'get', pathname, access: 'private' })
+    return presignedUrl
+  } catch (err) {
+    console.warn('[meetup-recap] signing a recording link failed', err instanceof Error ? err.message : 'unknown error')
     return null
   }
 }
