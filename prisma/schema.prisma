@@ -384,6 +384,8 @@ model MeetupGroup {
   blurb        String?
   /// The host's own member row.
   hostMemberId String?  @unique
+  /// The group chat's join link. Members only: never selected for a visitor facing page.
+  chatUrl      String?
   createdAt    DateTime @default(now())
 
   polls     GroupPoll[]
