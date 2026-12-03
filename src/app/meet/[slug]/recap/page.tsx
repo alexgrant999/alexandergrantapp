@@ -7,7 +7,7 @@ import { MEETUP_ZONES } from '@/components/booking/zones'
 import { Breadcrumbs } from '@/components/meetup/Breadcrumbs'
 import { EmptyNote } from '@/components/meetup/EmptyNote'
 import { HubShell } from '@/components/meetup/HubShell'
-import { NextSession } from '@/components/meetup/NextSession'
+import { NextSession, nextSessionHref } from '@/components/meetup/NextSession'
 import { RecapStyles } from '@/components/meetup/RecapStyles'
 import { SignInForm } from '@/components/meetup/SignInForm'
 import { sessionName } from '@/components/meetup/sessionName'
@@ -63,10 +63,14 @@ export default async function RecapPage({ params, searchParams }: Props) {
   const viewer = await currentViewer(group.id)
   const [member, result, next] = await Promise.all([currentMember(group.id), getRecapForViewer(slug, viewer), nextGroupSession(group.id)])
   const hubHref = `/meet/hub/${group.slug}`
+  const nav = {
+    nextSessionHref: next && next.slug !== slug ? nextSessionHref(next) : null,
+    hostLink: viewer.host ? { href: `/dashboard/meetups/${poll.id}/recap`, label: 'Edit this recap' } : null,
+  }
 
   if (result.access === 'none' && result.exists) {
     return (
-      <HubShell group={group} member={member}>
+      <HubShell group={group} member={member} {...nav}>
         <div className="bk-grid">
           <div className="bk-intro">
             <h1 className="bk-h1 bk-h1-quiet">This recap is for members</h1>
@@ -85,7 +89,7 @@ export default async function RecapPage({ params, searchParams }: Props) {
   if (result.access === 'none') {
     const plan = sessionPlan(slug)
     return (
-      <HubShell group={group} member={member}>
+      <HubShell group={group} member={member} {...nav}>
         <div className="bk-grid">
           <div className="bk-intro">
             <Breadcrumbs items={[{ label: group.name, href: hubHref }, { label: 'Recap' }]} />
@@ -133,7 +137,7 @@ export default async function RecapPage({ params, searchParams }: Props) {
   const isPublic = recap.visibility === 'public'
 
   return (
-    <HubShell group={group} member={member} fact={isPublic ? 'Shared by link' : 'Members only'}>
+    <HubShell group={group} member={member} fact={isPublic ? 'Shared by link' : 'Members only'} {...nav}>
       <RecapStyles />
       <VisitorTimezone current={tz} />
       <div className="bk-grid mr-page">

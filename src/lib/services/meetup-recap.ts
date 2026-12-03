@@ -728,3 +728,14 @@ export async function recapVideoUrl(slug: string, itemId: string, viewer: Viewer
     return null
   }
 }
+
+/** The recap's address once one is published, whether or not this viewer can open it yet. Never breaks the page asking. */
+export async function publishedRecapHref(slug: string, viewer: Viewer): Promise<string | null> {
+  try {
+    const result = await getRecapForViewer(slug, viewer)
+    return result.access !== 'none' || result.exists ? `/meet/${slug}/recap` : null
+  } catch (err) {
+    console.error('[meet] looking up the recap failed', err)
+    return null
+  }
+}

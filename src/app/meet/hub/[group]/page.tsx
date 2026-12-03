@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { EmptyNote } from '@/components/meetup/EmptyNote'
 import { HubShell } from '@/components/meetup/HubShell'
-import { NextSession } from '@/components/meetup/NextSession'
+import { NextSession, nextSessionHref } from '@/components/meetup/NextSession'
 import { SignInForm } from '@/components/meetup/SignInForm'
 import { sessionName } from '@/components/meetup/sessionName'
 import { currentMember, currentViewer } from '@/lib/services/meetup-auth'
@@ -29,10 +29,11 @@ export default async function HubPage({ params }: Props) {
   if (!group) notFound()
   const [member, viewer, next] = await Promise.all([currentMember(group.id), currentViewer(group.id), nextGroupSession(group.id)])
   const recaps = await listRecaps(group.id, viewer)
+  const nav = { nextSessionHref: next ? nextSessionHref(next) : null, hostLink: viewer.host ? { href: '/dashboard/meetups', label: 'Host dashboard' } : null }
 
   if (!member) {
     return (
-      <HubShell group={group} member={null} current="hub">
+      <HubShell group={group} member={null} current="hub" {...nav}>
         <div className="bk-grid">
           <div className="bk-intro">
             <h1 className="bk-h1">{group.name}</h1>
@@ -65,7 +66,7 @@ export default async function HubPage({ params }: Props) {
   }
 
   return (
-    <HubShell group={group} member={member} current="hub" fact="Members only">
+    <HubShell group={group} member={member} current="hub" fact="Members only" {...nav}>
       <div className="bk-grid">
         <div className="bk-intro">
           <h1 className="bk-h1">{group.name}</h1>

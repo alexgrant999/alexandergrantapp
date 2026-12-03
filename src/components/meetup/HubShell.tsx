@@ -16,6 +16,7 @@ export function HubShell({
   current,
   fact,
   nextSessionHref,
+  hostLink,
   children,
 }: {
   group: { slug: string; name: string }
@@ -24,6 +25,8 @@ export function HubShell({
   /** A plain fact for the right of the folio: "Members only", "Shared by link". */
   fact?: string
   nextSessionHref?: string | null
+  /** Only for the host, signed in to the dashboard: the way back to the page that edits this one. */
+  hostLink?: { href: string; label: string } | null
   children: ReactNode
 }) {
   const hubHref = `/meet/hub/${group.slug}`
@@ -49,6 +52,7 @@ export function HubShell({
           <ul className="mh-tabs">
             <li><a href={hubHref} aria-current={current === 'hub' ? 'page' : undefined}>Recaps</a></li>
             {nextSessionHref && <li><a href={nextSessionHref}>Next session</a></li>}
+            {hostLink && <li><a href={hostLink.href}>{hostLink.label}</a></li>}
           </ul>
           {fact && <p className="mh-fact">{fact}</p>}
         </nav>
