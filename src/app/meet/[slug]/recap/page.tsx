@@ -112,6 +112,7 @@ export default async function RecapPage({ params, searchParams }: Props) {
 
   const items = [...recap.items].sort((a, b) => a.position - b.position)
   const demos = items.filter(i => i.kind === 'demo')
+  const topics = items.filter(i => i.kind === 'topic')
   const tools = items.filter(i => i.kind === 'tool')
   const costs = access === 'full' ? items.filter(i => i.kind === 'cost') : []
   const decisions = items.filter(i => i.kind === 'decision')
@@ -122,6 +123,7 @@ export default async function RecapPage({ params, searchParams }: Props) {
 
   const sections = [
     demos.length > 0 && { id: 'demos', label: 'Demos' },
+    topics.length > 0 && { id: 'talked', label: 'Talked about' },
     tools.length > 0 && { id: 'tools', label: 'Tools' },
     costs.length > 0 && { id: 'costs', label: 'Costs' },
     decisions.length > 0 && { id: 'agreed', label: 'Agreed' },
@@ -167,6 +169,15 @@ export default async function RecapPage({ params, searchParams }: Props) {
               <ol className="mr-demos">
                 {demos.map(d => <RecapDemo key={d.id} slug={slug} item={d} />)}
               </ol>
+            </section>
+          )}
+
+          {topics.length > 0 && (
+            <section className="ms-section mr-section" id="talked" aria-labelledby="r-talked">
+              <h2 id="r-talked" className="bk-h2">What we talked about</h2>
+              <ul className="mr-shared">
+                {topics.map(t => <li key={t.id}><b>{t.title}</b>{t.body && <p>{t.body}</p>}</li>)}
+              </ul>
             </section>
           )}
 

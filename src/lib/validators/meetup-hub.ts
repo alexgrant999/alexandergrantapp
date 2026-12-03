@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /** Phase 1 of the meetup hub: sign in, members and recaps. */
 
-export const MEETUP_RECAP_ITEM_KINDS = ['demo', 'tool', 'cost', 'decision', 'link'] as const
+export const MEETUP_RECAP_ITEM_KINDS = ['demo', 'topic', 'tool', 'cost', 'decision', 'link'] as const
 export const MEETUP_RECAP_VISIBILITY = ['members', 'public'] as const
 
 export type RecapItemKind = (typeof MEETUP_RECAP_ITEM_KINDS)[number]

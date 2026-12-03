@@ -6,7 +6,7 @@ import type { RecapHostItemView } from '@/lib/services/meetup-recap'
 import { ScreenshotUpload } from './ScreenshotUpload'
 
 export type HostItem = RecapHostItemView
-export type ItemKind = 'demo' | 'tool' | 'cost' | 'decision' | 'link'
+export type ItemKind = 'demo' | 'topic' | 'tool' | 'cost' | 'decision' | 'link'
 /** `name` is the member's own name, the one that gets saved. `removed` only changes the option text. */
 export type MemberOption = { id: string; name: string; handle: string; removed: boolean }
 type Result = { ok: boolean; error?: string; id?: string }
@@ -26,7 +26,7 @@ type Draft = {
   checked: boolean
 }
 
-const NOUN: Record<ItemKind, string> = { demo: 'demo', tool: 'tool', cost: 'cost', decision: 'decision', link: 'link' }
+const NOUN: Record<ItemKind, string> = { demo: 'demo', topic: 'subject', tool: 'tool', cost: 'cost', decision: 'decision', link: 'link' }
 const LABEL = 'text-sm font-medium text-[#e8e8f0]'
 const TOGGLE = 'inline-flex min-h-11 items-center gap-2 text-sm text-[#e8e8f0]'
 const BOX = 'h-5 w-5 shrink-0 accent-[#5a52e0]'
@@ -180,7 +180,7 @@ export function RecapItemEditor({
   const meta = [
     kind === 'cost' ? who : null,
     kind === 'demo' ? [who, item?.minutes ? `${item.minutes} minutes` : null].filter(Boolean).join(' · ') : null,
-    kind === 'decision' ? item?.body : null,
+    kind === 'decision' || kind === 'topic' ? item?.body : null,
     kind === 'tool' || kind === 'link' ? [item?.links[0] ? hostOf(item.links[0].url) : null, kind === 'link' ? who : null].filter(Boolean).join(' · ') : null,
     item?.membersOnly ? 'Members only' : null,
     item?.hasImage && item.imageMembersOnly ? 'Screenshot for members only' : null,
@@ -328,6 +328,12 @@ export function RecapItemEditor({
               {text('title', 'What', { max: 120 })}
               {text('body', 'Amount', { max: 40, placeholder: '$20' })}
             </div>
+          )}
+          {kind === 'topic' && (
+            <>
+              {text('title', 'The subject', { max: 120, first: true })}
+              {area('What was said, and by whom', 3)}
+            </>
           )}
           {kind === 'decision' && (
             <>

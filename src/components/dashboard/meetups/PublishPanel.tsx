@@ -6,7 +6,7 @@ import { GHOST, PANEL, PRIMARY, SECTION_LABEL } from '@/components/dashboard/boo
 
 type Visibility = 'members' | 'public'
 export type AttendeeInput = { memberId?: string; name: string; note?: string }
-type Counts = { demo: number; tool: number; cost: number; decision: number; link: number; held: number }
+type Counts = { demo: number; topic: number; tool: number; cost: number; decision: number; link: number; held: number }
 
 const RADIO = 'mt-0.5 h-5 w-5 shrink-0 accent-[#5a52e0]'
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth']
@@ -85,6 +85,7 @@ export function PublishPanel({
   const what = list(
     [
       counts.demo > 0 && `${counts.demo} ${counts.demo === 1 ? 'demo' : 'demos'}`,
+      counts.topic > 0 && 'what we talked about',
       counts.tool > 0 && 'the tools that came up',
       counts.cost > counts.held && saved === 'members' && 'what people pay',
       counts.decision > 0 && 'what we agreed',
@@ -105,6 +106,7 @@ export function PublishPanel({
 
   const rows: [string, number][] = [
     ['Demos', counts.demo],
+    ['Talked about', counts.topic],
     ['Tools', counts.tool],
     ['Costs', counts.cost],
     ['Agreed', counts.decision],
