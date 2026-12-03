@@ -6,7 +6,7 @@ import { NextSession } from '@/components/meetup/NextSession'
 import { SignInForm } from '@/components/meetup/SignInForm'
 import { sessionName } from '@/components/meetup/sessionName'
 import { currentMember, currentViewer } from '@/lib/services/meetup-auth'
-import { getGroup, getGroupChat, nextGroupSession } from '@/lib/services/meetup-hub'
+import { getGroup, nextGroupSession } from '@/lib/services/meetup-hub'
 import { listRecaps } from '@/lib/services/meetup-recap'
 
 export const dynamic = 'force-dynamic'
@@ -64,8 +64,6 @@ export default async function HubPage({ params }: Props) {
     )
   }
 
-  const chat = await getGroupChat(group.id)
-
   return (
     <HubShell group={group} member={member} current="hub" fact="Members only">
       <div className="bk-grid">
@@ -92,16 +90,6 @@ export default async function HubPage({ params }: Props) {
         </div>
         <div className="bk-aside">
           {next && <NextSession next={next} id="h-next" />}
-          {chat && (
-            <section className="mh-aside-block" aria-labelledby="h-chat">
-              <h2 id="h-chat" className="bk-h3">The WhatsApp group</h2>
-              <p className="bk-copy">For chat between sessions. Scan this with your phone, or use the link.</p>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={chat.qr} alt="QR code that joins the WhatsApp group" width={180} height={180} style={{ display: 'block', margin: '14px 0', background: '#fff' }} />
-              <p className="bk-copy"><a className="bk-textlink" href={chat.url} target="_blank" rel="noopener noreferrer">Join the group<span className="sr-only"> (opens in a new tab)</span></a></p>
-              <p className="bk-copy">Please keep the link to members.</p>
-            </section>
-          )}
           <section className="mh-aside-block" aria-labelledby="h-you">
             <h2 id="h-you" className="bk-h3">On this device</h2>
             <p className="bk-copy">You stay signed in here for 30 days from when you used the link. Then it asks for your email again.</p>
