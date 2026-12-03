@@ -15,6 +15,13 @@ export function hostOf(url: string): string {
   return new URL(url).hostname.replace(/^www\./, '')
 }
 
+/** A YouTube link on a demo is its recording, shown as "Watch the demo" ahead of the other links. */
+export function isVideoLink(url: string): boolean {
+  if (!isWebLink(url)) return false
+  const host = hostOf(url)
+  return host === 'youtu.be' || host === 'youtube.com' || host === 'm.youtube.com'
+}
+
 /** Member supplied links: only http and https, opened in a new tab, never followed by search engines. */
 export function RecapLinks({ links }: { links: { label: string; url: string }[] }) {
   const safe = links.filter(l => isWebLink(l.url))
@@ -32,6 +39,8 @@ export function RecapLinks({ links }: { links: { label: string; url: string }[] 
 
 /** One demo: who and how long, what it was, its screenshot and its links. Names are plain text in phase one. */
 export function RecapDemo({ slug, item }: { slug: string; item: RecapItemView }) {
+  const video = item.links.find(l => isVideoLink(l.url))
+  const links = item.links.filter(l => l !== video)
   return (
     <li className="mr-demo" id={`demo-${item.id}`}>
       {(item.member || item.minutes) && (
@@ -52,7 +61,14 @@ export function RecapDemo({ slug, item }: { slug: string; item: RecapItemView })
           height={item.imageHeight}
         />
       )}
-      <RecapLinks links={item.links} />
+      {video && (
+        <p className="mr-watch">
+          <a className="bk-textlink" href={video.url} target="_blank" rel="noopener noreferrer nofollow">
+            Watch the demo{item.minutes ? `, ${item.minutes} minutes` : ''}<span className="sr-only"> of {item.title} (opens in a new tab)</span>
+          </a>
+        </p>
+      )}
+      <RecapLinks links={links} />
     </li>
   )
 }
