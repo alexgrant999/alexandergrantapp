@@ -2,7 +2,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { analyticsAllowed, analyticsAllowedAt } from '@/lib/analytics-paths'
 
-const TOKEN = 'k3v9Qw8x2Lp0aZrT5yUiOp1sDfGhJkLmNbVcXzAs4Df'
+const TOKEN = 'made-up-token-for-tests'
 
 describe('no Google tag on token paths or the members area', () => {
   const blocked = [
