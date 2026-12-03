@@ -1,14 +1,47 @@
 'use client'
+import { useEffect } from 'react'
 import Script from 'next/script'
 import { usePathname } from 'next/navigation'
 import { GoogleAnalytics } from '@next/third-parties/google'
+import { analyticsAllowed, analyticsAllowedAt } from '@/lib/analytics-paths'
 
 const ADS_ID = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID
 
-// The manage link carries a token that can cancel or move a call, so no Google tag loads on it and its URL is never recorded.
+let historyWatched = false
+
+/**
+ * GA4 records a page view on every browser history change, so once the tag has loaded on an
+ * allowed page, a client side navigation into an excluded path would still send that path and
+ * its title. Google's own opt out flag, window['ga-disable-<id>'], is set from the new URL
+ * before the address changes: this wrapper sits under Next's and GA's history patches (it is
+ * installed first), so it runs before GA sees the change, and its popstate listener runs first.
+ */
+function watchHistory(ids: string[]) {
+  if (historyWatched) return
+  historyWatched = true
+  const flags = window as unknown as Record<string, boolean>
+  const apply = (url?: string | URL | null) => {
+    const off = !analyticsAllowedAt(url, window.location.href)
+    for (const id of ids) flags[`ga-disable-${id}`] = off
+  }
+  apply()
+  const { pushState, replaceState } = window.history
+  window.history.pushState = function (this: History, data: unknown, unused: string, url?: string | URL | null) {
+    apply(url)
+    return pushState.call(this, data, unused, url)
+  }
+  window.history.replaceState = function (this: History, data: unknown, unused: string, url?: string | URL | null) {
+    apply(url)
+    return replaceState.call(this, data, unused, url)
+  }
+  window.addEventListener('popstate', () => apply())
+}
+
+// Token pages and the members area load no Google tag and send nothing on client side navigation. The list is in analyticsAllowed.
 export function Analytics({ gaId }: { gaId: string }) {
   const pathname = usePathname()
-  if (pathname.startsWith('/book/manage')) return null
+  useEffect(() => watchHistory(ADS_ID ? [gaId, ADS_ID] : [gaId]), [gaId])
+  if (!analyticsAllowed(pathname)) return null
   return (
     <>
       <GoogleAnalytics gaId={gaId} />

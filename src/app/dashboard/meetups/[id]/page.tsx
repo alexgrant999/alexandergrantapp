@@ -24,6 +24,9 @@ export default async function MeetupPollPage({ params }: { params: Promise<{ id:
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-6">
+          <Link href={`/dashboard/meetups/${poll.id}/recap`} className="inline-flex min-h-11 items-center text-sm font-medium text-[#8b85ff] underline-offset-4 hover:underline">
+            Recap
+          </Link>
           {hasPlan && (
             <>
               <Link href={`/dashboard/meetups/${poll.id}/run-sheet`} className="inline-flex min-h-11 items-center text-sm font-medium text-[#8b85ff] underline-offset-4 hover:underline">

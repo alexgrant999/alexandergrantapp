@@ -324,9 +324,15 @@ model GroupPoll {
   closedAt        DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+  /// The meetup group this session belongs to. Set by prisma/meetup-hub-1.sql for the first polls.
+  groupId         String?
 
   options   GroupPollOption[]
   responses GroupPollResponse[]
+  group     MeetupGroup?        @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  recap     MeetupRecap?
+
+  @@index([groupId])
 }
 
 model GroupPollOption {
@@ -364,4 +370,134 @@ model GroupPollResponse {
   poll GroupPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
 
   @@index([pollId])
+}
+
+// Meetup hub, phase 1. Made by the hand written prisma/meetup-hub-1.sql, not by prisma migrate.
+// Two things Prisma cannot express live only in that file: the unique index on
+// ("groupId", lower("email")) and row level security on each table.
+
+/// A standing meetup group (Claude and Such). Members belong to one group, and each poll is one of its sessions.
+model MeetupGroup {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  blurb        String?
+  /// The host's own member row.
+  hostMemberId String?  @unique
+  createdAt    DateTime @default(now())
+
+  polls   GroupPoll[]
+  members MeetupMember[]
+}
+
+/// One person in one group. `email` is private: read by the mail functions and the dashboard
+/// members table only, never selected by a query that feeds a member facing page.
+/// A row counts as a member only when approvedAt is set, removedAt is null and verifiedAt is set.
+model MeetupMember {
+  id             String    @id @default(cuid())
+  groupId        String
+  name           String
+  handle         String
+  /// Stored lower case.
+  email          String
+  building       String?
+  /// [{ label, url }], at most 5.
+  links          Json      @default("[]")
+  timezone       String?
+  /// "each" | "weekly" | "off"
+  digest         String    @default("weekly")
+  /// Newest post createdAt already emailed to this member.
+  digestCursorAt DateTime  @default(now()) @db.Timestamptz(3)
+  /// Set by the host. Null is pending: no links are sent and nothing can be read.
+  approvedAt     DateTime? @db.Timestamptz(3)
+  /// Set by the host instead of deleting, so a poll answer cannot recreate the row.
+  removedAt      DateTime? @db.Timestamptz(3)
+  /// Set by the first successful sign in.
+  verifiedAt     DateTime? @db.Timestamptz(3)
+  /// Part of the signed cookie. Bumped on "sign out everywhere" and on removal.
+  sessionVersion Int       @default(1)
+  /// Claimed before the "You've been added" email, so it goes once.
+  welcomeSentAt  DateTime? @db.Timestamptz(3)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  group      MeetupGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  tokens     MeetupLoginToken[]
+  recapItems MeetupRecapItem[]
+
+  @@unique([groupId, handle])
+  @@unique([groupId, email])
+}
+
+/// One emailed sign in link. Only the sha256 of the token is stored.
+model MeetupLoginToken {
+  id        String    @id @default(cuid())
+  memberId  String
+  /// sha256 hex of the token in the emailed link. The token itself is never stored.
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  ipHash    String?
+  createdAt DateTime  @default(now())
+
+  member MeetupMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, createdAt])
+  @@index([ipHash, createdAt])
+}
+
+/// What happened at one session. One per poll.
+model MeetupRecap {
+  id                String    @id @default(cuid())
+  pollId            String    @unique
+  summary           String    @default("")
+  /// Who came: [{ memberId?, name, note? }]. Holds people who are not members.
+  attendees         Json      @default("[]")
+  /// "members" | "public"
+  visibility        String    @default("members")
+  /// When the host confirmed everyone shown has agreed. Required for "public", cleared on going back to "members".
+  publicConfirmedAt DateTime? @db.Timestamptz(3)
+  /// Null is a draft that only the host can open.
+  publishedAt       DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  poll  GroupPoll         @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  items MeetupRecapItem[]
+}
+
+model MeetupRecapItem {
+  id               String    @id @default(cuid())
+  recapId          String
+  /// "demo" | "tool" | "cost" | "decision" | "link"
+  kind             String
+  memberId         String?
+  title            String
+  body             String?
+  /// [{ label, url }], at most 3.
+  links            Json      @default("[]")
+  /// Demo length, shown beside the name.
+  minutes          Int?
+  /// Storage pathname, never a public URL. Served by /meet/[slug]/recap/image/[itemId].
+  imagePath        String?
+  /// Read from the uploaded file, so the page can hold the space and pick a portrait width.
+  imageWidth       Int?
+  imageHeight      Int?
+  caption          String?
+  /// Hidden from the public version of the recap. Cost items are always hidden there.
+  membersOnly      Boolean   @default(false)
+  /// The screenshot is hidden from the public version, the text stays.
+  imageMembersOnly Boolean   @default(false)
+  /// Drafted but waiting for the person to agree. Hidden from members and the public, shown in the host editor.
+  heldBack         Boolean   @default(false)
+  /// Set by the draft when the item comes from lines with an unsure speaker. A hint only.
+  closeCall        Boolean   @default(false)
+  /// The host's tick. Publishing refuses while any is null, and no reader sees an unticked item.
+  checkedAt        DateTime? @db.Timestamptz(3)
+  position         Int       @default(0)
+
+  recap  MeetupRecap   @relation(fields: [recapId], references: [id], onDelete: Cascade)
+  member MeetupMember? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+
+  @@index([recapId, position])
 }

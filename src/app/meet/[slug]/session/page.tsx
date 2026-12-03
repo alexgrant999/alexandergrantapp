@@ -9,6 +9,8 @@ import { MEETUP_ZONES } from '@/components/booking/zones'
 import { sessionPlan } from '@/lib/meetup-sessions'
 import { googleCalendarTemplateUrl } from '@/lib/services/booking-email'
 import { findOwnResponse, getPublicPoll, sessionUrl } from '@/lib/services/group-poll'
+import { viewerForPoll } from '@/lib/services/meetup-auth'
+import { getRecapForViewer } from '@/lib/services/meetup-recap'
 import { POLL_COOKIE_PREFIX, inviterName } from '@/lib/validators/group-poll'
 import { PollStyles } from '../PollStyles'
 import { InvitePanel } from './InvitePanel'
@@ -33,6 +35,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
+/** The recap's address once one is up, for members or for anyone with the link. Never breaks this page. */
+async function publishedRecapHref(slug: string): Promise<string | null> {
+  try {
+    const result = await getRecapForViewer(slug, await viewerForPoll(slug))
+    return result.access !== 'none' || result.exists ? `/meet/${slug}/recap` : null
+  } catch (err) {
+    console.error('[meet] looking up the recap failed', err)
+    return null
+  }
+}
+
 /**
  * What a meetup session is about and how the hour runs, for the people coming and
  * anyone they pass the link to. Every clock time is on the visitor's own zone (?tz=),
@@ -52,7 +65,10 @@ export default async function SessionPage({ params, searchParams }: Props) {
   const pollHref = `/meet/${slug}${tz ? `?tz=${encodeURIComponent(tz)}` : ''}`
 
   const jar = await cookies()
-  const own = await findOwnResponse(slug, jar.get(`${POLL_COOKIE_PREFIX}${slug}`)?.value ?? null)
+  const [own, recapHref] = await Promise.all([
+    findOwnResponse(slug, jar.get(`${POLL_COOKIE_PREFIX}${slug}`)?.value ?? null),
+    publishedRecapHref(slug),
+  ])
 
   const chosen = poll.options.find(o => o.id === poll.chosenOptionId)
   const coming = chosen ? [...chosen.tally.yes, ...chosen.tally.maybe] : []
@@ -77,6 +93,7 @@ export default async function SessionPage({ params, searchParams }: Props) {
           <VisitorTimezone current={tz} />
           <h1 className="bk-h1">{poll.title}</h1>
           <p className="bk-lead">{inviter ? `${inviter} asked for you to be here. ` : ''}{plan.lead}</p>
+          {recapHref && <p className="bk-copy"><a className="bk-textlink" href={recapHref}>Read what happened at this session</a></p>}
 
           {chosen ? (
             <>

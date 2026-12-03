@@ -2,6 +2,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { hasSession } from '@/lib/auth/session'
+import { MeetupInputError } from '@/lib/services/meetup-hub'
+import { deleteRecapBlobsForPoll } from '@/lib/services/meetup-recap'
 import {
   addPollOptions,
   choosePollOption,
@@ -35,7 +37,7 @@ async function run(task: () => Promise<ActionResult | void>, pollId?: string): P
     revalidatePath('/meet/[slug]', 'page')
     return result ?? { ok: true }
   } catch (err) {
-    if (err instanceof GroupPollInputError) return { ok: false, error: err.message }
+    if (err instanceof GroupPollInputError || err instanceof MeetupInputError) return { ok: false, error: err.message }
     console.error('[meetups] action failed', err)
     return FAILED
   }
@@ -79,5 +81,9 @@ export async function removeResponseAction(pollId: string, responseId: string): 
 
 export async function deletePollAction(pollId: string): Promise<ActionResult> {
   if (!pollIdSchema.safeParse(pollId).success) return FAILED
-  return run(() => deleteGroupPoll(pollId))
+  // Screenshots live in Blob storage, outside the cascade, so they go first. If they cannot be removed the session is kept.
+  return run(async () => {
+    await deleteRecapBlobsForPoll(pollId)
+    await deleteGroupPoll(pollId)
+  })
 }
