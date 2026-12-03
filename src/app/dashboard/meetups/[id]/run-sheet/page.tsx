@@ -1,8 +1,8 @@
 export const dynamic = 'force-dynamic'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { formatDayLong, formatTime, zoneCity } from '@/components/booking/format'
 import { MEETUP_ZONES } from '@/components/booking/zones'
+import { SessionNav } from '@/components/dashboard/meetups/SessionNav'
 import { PANEL, SECTION_LABEL } from '@/components/dashboard/bookings/styles'
 import { sessionPlan, type SessionNote } from '@/lib/meetup-sessions'
 import { getDashboardPoll, sessionUrl } from '@/lib/services/group-poll'
@@ -55,8 +55,8 @@ export default async function RunSheetPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="p-8">
-      <Link href={`/dashboard/meetups/${poll.id}`} className="text-sm text-[#8b85ff] underline-offset-4 hover:underline">Back to the poll</Link>
-      <div className="mb-8 mt-3">
+      <SessionNav poll={poll} current="run-sheet" />
+      <div className="mb-8">
         <h1 className="text-2xl font-bold text-[#e8e8f0]">Running sheet: {poll.title}</h1>
         <p className="mt-1 text-sm text-[#c8c8d8]">
           {chosen
