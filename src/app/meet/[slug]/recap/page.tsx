@@ -189,6 +189,7 @@ export default async function RecapPage({ params, searchParams }: Props) {
             <section className="ms-section mr-section" id="tools" aria-labelledby="r-tools">
               <h2 id="r-tools" className="bk-h2">Tools named</h2>
               <ToolNames tools={tools} />
+              {access === 'full' && <p className="bk-copy"><a className="bk-textlink" href={`${hubHref}/resources`}>See each one, with its link and where it fits, in Resources</a></p>}
             </section>
           )}
 

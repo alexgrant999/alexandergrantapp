@@ -94,6 +94,21 @@ export const reorderRecapItemsSchema = z.object({ recapId: id, orderedIds: z.arr
 /** `announce` is accepted for the publish panel and does nothing until the log exists (phase 2). */
 export const publishRecapSchema = z.object({ published: z.boolean(), announce: z.boolean().default(false) })
 
+/** Where a resource sits in a stack, in the order the page lists them. */
+export const MEETUP_RESOURCE_LAYERS = ['models', 'coding', 'agents', 'automation', 'data', 'voice', 'knowledge', 'other'] as const
+export type ResourceLayer = (typeof MEETUP_RESOURCE_LAYERS)[number]
+
+export const resourceSchema = z.object({
+  group: groupSlugSchema,
+  id: z.preprocess(blankToNull, id.nullable()),
+  name: z.string().trim().min(1, 'Give it a name.').max(60),
+  url: z.preprocess(blankToNull, httpUrl.nullable()),
+  layer: z.enum(MEETUP_RESOURCE_LAYERS),
+  summary: z.string().trim().min(1, 'Say what it is in a line.').max(200),
+  stack: z.string().trim().max(600).default('').transform(v => v || null),
+})
+export type ResourceInput = z.infer<typeof resourceSchema>
+
 /** Recap screenshots. The type is read from the file's own bytes, never from what the browser says. */
 export const RECAP_IMAGE_MAX_BYTES = 2 * 1024 * 1024
 export const RECAP_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const

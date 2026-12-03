@@ -21,7 +21,7 @@ export function HubShell({
 }: {
   group: { slug: string; name: string }
   member: { name: string } | null
-  current?: 'hub' | 'sign-in'
+  current?: 'hub' | 'resources' | 'sign-in'
   /** A plain fact for the right of the folio: "Members only", "Shared by link". */
   fact?: string
   nextSessionHref?: string | null
@@ -51,6 +51,7 @@ export function HubShell({
         <nav className="mh-folio" aria-label={group.name}>
           <ul className="mh-tabs">
             <li><a href={hubHref} aria-current={current === 'hub' ? 'page' : undefined}>Recaps</a></li>
+            <li><a href={`${hubHref}/resources`} aria-current={current === 'resources' ? 'page' : undefined}>Resources</a></li>
             {nextSessionHref && <li><a href={nextSessionHref}>Next session</a></li>}
             {hostLink && <li><a href={hostLink.href}>{hostLink.label}</a></li>}
           </ul>
