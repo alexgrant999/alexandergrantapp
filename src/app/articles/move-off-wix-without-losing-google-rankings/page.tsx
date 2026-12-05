@@ -36,7 +36,7 @@ export default function Page() {
         <li><span><b>Keep one address per page.</b> Only www.playday.com serves pages. The address without www, the old studio subdomains and the old domains all redirect to it, and every page names itself as the original.</span></li>
         <li><span><b>Give Google the new list.</b> The new site has one sitemap, built from the studios that are live. When a studio goes live, its pages join the sitemap that day.</span></li>
         <li><span><b>Fix the links you own.</b> The website button on each Google Business Profile still pointed at an old address and passed through a redirect. I changed each one to the studio’s own page on the new site.</span></li>
-        <li><span><b>Move in stages.</b> Hoboken went first, on 7 September. The other studios followed one at a time, the main site moved on 1 October, and the last two studios moved on 16 November. Each move turned up something, and it was fixed for every studio after it.</span></li>
+        <li><span><b>Move in stages.</b> The platform launched in August with a new studio in Tribeca. Hoboken was the first Wix studio to move, on 7 September. The other studios followed one at a time, the main site moved on 1 October, and the last two studios moved on 16 November. Each move turned up something, and it was fixed for every studio after it.</span></li>
       </ol>
 
       <h2>What broke on day one</h2>

@@ -402,11 +402,11 @@ export default function HomePage() {
               <blockquote className="quote">“Thanks so much for the incredible work you are putting into this.”<cite>Megan Smith, Director of Family Relations</cite></blockquote>
             </div>
             <div className="steps">
-              <Step kicker="Where they started" title="Seven studios, one Wix site, and a lot done by hand.">
-                <p>Classes, camps and birthday parties across seven studios, booked through forms and phone calls, paid in a mix of ways, and tracked by staff in spreadsheets. Every new studio meant more of the same work.</p>
+              <Step kicker="Where they started" title="Six studios, a Wix site for each, and a lot done by hand.">
+                <p>Classes, camps and birthday parties across six studios, booked through forms and phone calls, paid in a mix of ways, and tracked by staff in spreadsheets. Every new studio meant more of the same work.</p>
               </Step>
               <Step kicker="What I built" title="One booking system, written for how the studios actually work.">
-                <p>I replaced the Wix site with a platform I built for them. Families book and pay online. Staff run every studio from one admin.</p>
+                <p>I replaced the Wix sites with one platform I built for them. Families book and pay online. Staff run every studio from one admin.</p>
                 <p className="more">More on <Link href="/wix-booking-alternative">moving off Wix Bookings</Link> and <Link href="/custom-booking-software-for-studios">booking software for art and class studios</Link>.</p>
                 <ul>
                   <li><b>Bookings</b><span>Classes, camps, birthday parties, class packs and memberships, with waitlists when a session fills</span></li>
