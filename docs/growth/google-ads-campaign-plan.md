@@ -20,7 +20,7 @@ Written 2026-11-16 by the ads agent. Planning only. No Google Ads account was cr
 6. Primary conversion: a booked free 15 minute call, fired by the Google Ads tag on /book/thanks in the app's own booking flow, as a coded event with the booking ID. WhatsApp form submits are secondary.
 7. Strongest keywords: [shopify seo agency] (1,600 searches per month, CPC 12.76 USD), [custom software for small business] (170, 37.76 USD), [shopify marketing agency] (260, 40.25 USD). All from seodata.dev, see section 1.
 8. Expect 70 to 130 clicks and 3 to 10 contacts over six weeks (estimate). Enough to learn whether qualified owners book calls. Not enough to price a client.
-9. Stop rule: 1,000 USD spent with no qualified conversation pauses both campaigns.
+9. Stop rule: 500 USD spent with no qualified conversation pauses the campaign. (Was 1,000 USD for both campaigns at 50 USD per day. Alex set 500 on 2026-12-05 when the test launched as the studio booking group only at 25 USD per day.)
 10. Alex has to create the account, add billing and start advertiser verification before anything can be built (section 8).
 
 ## 1. What is real data and what is estimate
@@ -437,7 +437,7 @@ Working at week 6, judged per campaign:
 
 Stop earlier:
 - Before launch, a test booking or a test WhatsApp message does not record within 24 hours. Do not launch.
-- 1,000 USD spent across both campaigns with no qualified conversation of any kind: pause both, then review the landing pages and the offer before spending more.
+- 500 USD spent with no qualified conversation of any kind: pause, then review the landing pages and the offer before spending more. (Was 1,000 USD across both campaigns, changed 2026-12-05 for the 25 USD per day test.)
 - An ad group reaches 40 clicks with no contact: pause that ad group.
 - Search lost impression share to rank is still above 85 percent after the one cap raise: the market price is above this budget, so stop that campaign rather than chase it.
 - More than half of clicks are off intent after two rounds of negatives: stop that ad group.
