@@ -3,8 +3,8 @@ import { Analytics } from '@/components/Analytics'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Alexander Grant | Growth Partner for Independent Retailers',
-  description: 'Paid advertising, SEO, email, and custom-built platforms for independent brands. Measured against your revenue, year on year.',
+  title: 'Alexander Grant | Software and Marketing for Studios and Stores',
+  description: 'Booking software built to fit class studios, and ads, search and email for independent stores. One person, measured against your sales.',
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
   },

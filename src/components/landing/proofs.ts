@@ -13,8 +13,8 @@ export const PLAYDAY: Proof = {
 
 export const TRNZK: Proof = {
   name: 'TRNZK Sewing Classes',
-  url: 'https://sewing-class.vercel.app',
-  site: 'Booking site',
+  url: 'https://trnzk.org',
+  site: 'trnzk.org',
   image: '/videos/sewing-class.jpg',
   alt: 'The TRNZK sewing class booking site',
   summary: 'Term bookings with deposits, payment plans and class caps for a sewing school in Lennox Head. The owner now changes dates each term and little else.',

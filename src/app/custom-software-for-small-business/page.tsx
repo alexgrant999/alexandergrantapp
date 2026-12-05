@@ -49,7 +49,8 @@ const content: LandingContent = {
   ],
   related: [
     { href: '/wix-booking-alternative', label: 'Outgrown Wix Bookings?' },
-    { href: '/custom-booking-software-for-studios', label: 'Custom booking software for studios' },
+    { href: '/custom-booking-software-for-studios', label: 'Booking software for art and class studios' },
+    { href: '/shopify-marketing-for-independent-stores', label: 'Shopify SEO, ads and email for independent stores' },
   ],
 }
 

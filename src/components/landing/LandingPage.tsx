@@ -145,6 +145,7 @@ export function LandingPage({ content, searchParams }: { content: LandingContent
           <h2 className="lp-h2">Related</h2>
           <ul className="lp-related">
             {content.related.map(r => <li key={r.href}><Link className="bk-textlink" href={r.href}>{r.label}</Link></li>)}
+            <li><Link className="bk-textlink" href="/articles">Articles</Link></li>
             <li><Link className="bk-textlink" href="/">All of my work</Link></li>
           </ul>
         </section>

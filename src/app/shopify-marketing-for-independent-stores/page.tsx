@@ -39,6 +39,7 @@ const content: LandingContent = {
   ],
   related: [
     { href: '/custom-software-for-small-business', label: 'Custom software for small business' },
+    { href: '/custom-booking-software-for-studios', label: 'Booking software for art and class studios' },
   ],
 }
 
