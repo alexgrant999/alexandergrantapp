@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next'
+import { ARTICLES } from '@/components/articles/articles'
 
 const SITE_URL = 'https://alexandergrant.app'
 
@@ -6,5 +7,9 @@ const SITE_URL = 'https://alexandergrant.app'
 const PUBLIC_PATHS = ['/', '/wix-booking-alternative', '/custom-booking-software-for-studios', '/shopify-marketing-for-independent-stores', '/custom-software-for-small-business', '/resources', '/sms', '/privacy', '/terms']
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return PUBLIC_PATHS.map(path => ({ url: `${SITE_URL}${path}` }))
+  return [
+    ...PUBLIC_PATHS.map(path => ({ url: `${SITE_URL}${path}` })),
+    { url: `${SITE_URL}/articles` },
+    ...ARTICLES.map(a => ({ url: `${SITE_URL}/articles/${a.slug}`, lastModified: a.modified })),
+  ]
 }

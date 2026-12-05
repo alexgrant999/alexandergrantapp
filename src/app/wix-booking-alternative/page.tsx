@@ -46,7 +46,7 @@ const content: LandingContent = {
     },
   ],
   related: [
-    { href: '/custom-booking-software-for-studios', label: 'Custom booking software for studios' },
+    { href: '/custom-booking-software-for-studios', label: 'Booking software for art and class studios' },
     { href: '/custom-software-for-small-business', label: 'Custom software for small business' },
   ],
 }

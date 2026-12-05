@@ -3,11 +3,11 @@ import { PLAYDAY, TRNZK } from '@/components/landing/proofs'
 
 const content: LandingContent = {
   path: '/custom-booking-software-for-studios',
-  crumb: 'Booking software for studios',
-  title: 'Custom Booking Software for Studios and Classes | Alex Grant',
-  description: 'Class and term booking built around how your studio already runs. Live at Playday (8 studios) and TRNZK sewing school. Book a 15 minute call.',
-  h1: 'Booking software built around how your studio already runs',
-  lead: 'For studios, schools and class businesses whose way of working doesn’t fit a ready-made booking product. I build the system to fit you, so it isn’t another subscription your staff have to learn.',
+  crumb: 'Class booking software for studios',
+  title: 'Art Class Booking Software, Made to Measure | Alex Grant',
+  description: 'Class booking and scheduling software built around how your art, dance or drama studio already runs. Custom-built, not a subscription. Live at Playday, 8 studios.',
+  h1: 'Art class booking software, built around how your studio runs',
+  lead: 'A booking and scheduling system for art studios and other class businesses, custom-built for one studio at a time. It isn’t a subscription app you can sign up for today. It’s for studios whose way of working no longer fits one.',
   before: [
     {
       heading: 'Ready-made, or made to measure?',
@@ -23,10 +23,12 @@ const content: LandingContent = {
       ],
     },
     {
-      heading: 'What a studio system can include',
+      heading: 'What a class booking system can include',
       body: ['Everything below is running for a client today.'],
       bullets: [
-        'Class and term bookings, with class caps.',
+        'Class and term bookings, with class caps and a waitlist when a session fills.',
+        'Class scheduling on one calendar, with teachers and capacity per session.',
+        'Camps, birthday parties, class packs and memberships.',
         'Deposits, payment plans and card payments.',
         'Invoicing.',
         'Automated follow-up after a booking.',
@@ -35,9 +37,16 @@ const content: LandingContent = {
       ],
     },
   ],
-  proofHeading: 'Two studios running on it',
+  proofHeading: 'Two class businesses running on it',
   proofs: [PLAYDAY, TRNZK],
   after: [
+    {
+      heading: 'Art, dance, drama and other classes',
+      body: [
+        'It runs today for a group of children’s art studios and a sewing school.',
+        'The same parts fit a dance school, drama and performing arts classes or a pottery studio: terms, capped classes, and families booking for their children. I haven’t built for those yet, so on the call I’ll tell you plainly what carries over and what would be new.',
+      ],
+    },
     {
       heading: 'How it works',
       steps: [
@@ -50,6 +59,7 @@ const content: LandingContent = {
   related: [
     { href: '/wix-booking-alternative', label: 'Outgrown Wix Bookings?' },
     { href: '/custom-software-for-small-business', label: 'Custom software for small business' },
+    { href: '/shopify-marketing-for-independent-stores', label: 'Shopify SEO, ads and email' },
   ],
 }
 

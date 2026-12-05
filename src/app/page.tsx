@@ -1,4 +1,6 @@
 import Image, { getImageProps } from 'next/image'
+import Link from 'next/link'
+import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { WhatsAppForm } from '@/components/WhatsAppForm'
 import { ProductVideo } from '@/components/ProductVideo'
@@ -7,6 +9,13 @@ import { Ledger } from '@/components/Ledger'
 import { HeroLedger, type ClientTab } from '@/components/HeroLedger'
 import { HeroVideo } from '@/components/HeroVideo'
 import photos from '../../public/images/home/images.json'
+
+// Set here and not in the layout: metadata merges shallowly, so a canonical in the layout would be inherited by every page without its own.
+export const metadata: Metadata = {
+  title: 'Alexander Grant | Software and Marketing for Studios and Stores',
+  description: 'I build booking software for class studios and run ads, search and email for independent stores. One person, and a plain monthly report on what it did to your sales.',
+  alternates: { canonical: 'https://alexandergrant.app/' },
+}
 
 const photo = (slot: string) => photos.find(p => p.slot === slot)
 
@@ -30,7 +39,7 @@ const work = [
   ['AcuApp', 'Board exam prep for acupuncturists', 'https://www.acuapp.io', 'acuapp', 'acuapp.io'],
   ['Find Yoga Australia', 'Australia’s yoga studio and class directory', 'https://www.findyoga.com.au', 'findyoga', 'findyoga.com.au'],
   ['Bali Spirit Festival', 'A festival schedule used by 4,941 people in festival week', 'https://schedule.balispiritfestival.com', 'balispirit', 'balispiritfestival.com'],
-  ['TRNZK Sewing Classes', 'Term bookings, deposits, and payments', 'https://sewing-class.vercel.app', 'sewing-class', 'Booking site'],
+  ['TRNZK Sewing Classes', 'Term bookings, deposits, and payments', 'https://trnzk.org', 'sewing-class', 'trnzk.org'],
   ['iEmerge', 'A wellness app on the iOS App Store', 'https://apps.apple.com/pl/app/iemerge-app/id6503445578', 'iemerge', 'App Store'],
 ]
 
@@ -40,7 +49,7 @@ const heroTabs: ClientTab[] = [
   { id: 'playday', url: 'https://www.playday.com', site: 'playday.com', name: 'Playday', image: '/videos/playday.jpg', alt: 'The Playday booking site', improved: 'Replaced a Wix site with a booking platform for a chain of children’s art studios: bookings, Square payments, invoicing and automated follow-up.', rows: [['Studios live on it', '8'], ['People using it since the August launch', '30,844'], ['Children added by their families', '2,277']] },
   { id: 'findyoga', url: 'https://www.findyoga.com.au', site: 'findyoga.com.au', name: 'Find Yoga', image: '/videos/findyoga.jpg', alt: 'The Find Yoga Australia directory', improved: 'Rebuilt Australia’s yoga directory from a legacy site into a fast, searchable one, with every studio, class and event in one place.', rows: [['Listings', '6,478'], ['Events published', '15,727'], ['Google impressions, August to October', '400,000']] },
   { id: 'balispirit', url: 'https://schedule.balispiritfestival.com', site: 'balispiritfestival.com', name: 'Bali Spirit', image: '/videos/balispirit.jpg', alt: 'The Bali Spirit Festival schedule app', improved: 'A festival schedule that works offline on the field, replacing scheduling software that cost the festival more than $7,000 a year.', rows: [['People using it during festival week', '4,941'], ['Sessions scheduled', '450+'], ['Average time in the app per visit', '8 min']] },
-  { id: 'trnzk', url: 'https://sewing-class.vercel.app', site: 'Booking site', name: 'TRNZK', image: '/videos/sewing-class.jpg', alt: 'The TRNZK sewing class booking site', improved: 'Term bookings with deposits, payment plans and class caps for a sewing school in Lennox Head. The owner now changes dates each term and little else.', rows: [['Terms booked through it', '3'], ['Weekly class slots', '7'], ['Pay by', 'Deposit and balance']] },
+  { id: 'trnzk', url: 'https://trnzk.org', site: 'trnzk.org', name: 'TRNZK', image: '/videos/sewing-class.jpg', alt: 'The TRNZK sewing class booking site', improved: 'Term bookings with deposits, payment plans and class caps for a sewing school in Lennox Head. The owner now changes dates each term and little else.', rows: [['Terms booked through it', '3'], ['Weekly class slots', '7'], ['Pay by', 'Deposit and balance']] },
 ]
 
 const adventureline = [['July sales, year on year', '+69%'], ['July orders, year on year', '+84%'], ['Winter season sales', '+34%']]
@@ -209,6 +218,7 @@ export default function HomePage() {
         .step li b { font-weight:600; }
         .step li span { color:var(--muted); }
         .step .ledger { margin-top:24px; }
+        .more a { font-weight:600; text-decoration:underline; text-underline-offset:5px; text-decoration-thickness:1px; }
         .case + .case { margin-top:0; }
         .case-end { border-bottom:3px double var(--ink); }
 
@@ -321,7 +331,7 @@ export default function HomePage() {
       <header className="site-header page">
         <nav className="nav" aria-label="Main navigation">
           <div className="wordmark">Alexander Grant</div>
-          <div className="nav-mid">Marketing and software for independent shops</div>
+          <div className="nav-mid">Marketing and software for independent studios and shops</div>
           <a href="/book">Book a call</a>
         </nav>
       </header>
@@ -332,7 +342,7 @@ export default function HomePage() {
         <div className="hero-shade" aria-hidden="true" />
         <div className="page hero-inner">
           <div className="hero-box">
-            <h1>I help independent shops sell more.</h1>
+            <h1>I help independent studios and shops sell more.</h1>
             <p className="hero-copy">I run your ads, search and email, and build software made to measure, fitted to the way your business already runs. Every month you get a plain report on what it did to your sales.</p>
             <div className="hero-actions"><a className="button" href="/book">Book a 15 minute call</a><a className="textlink" href="#contact">Or send me a message</a></div>
             <HeroLedger tabs={heroTabs} />
@@ -372,6 +382,7 @@ export default function HomePage() {
               </Step>
               <Step kicker="What I run" title="Ads, search and email, reported monthly.">
                 <p>I took over the Google and Meta accounts, rebuilt the campaigns around the products that actually sell, rewrote 22 collections and 57 products for search, and fixed the email automations that had been promising a discount code that didn’t exist. Once a month the owners get a one-page report in plain words: what we spent, what it brought in, what changes next.</p>
+                <p className="more">More on <Link href="/shopify-marketing-for-independent-stores">Shopify SEO, ads and email for independent stores</Link>.</p>
               </Step>
               <Step kicker="What changed" title="The biggest month in the brand’s history.">
                 <p>June set a record. When the owners asked to spend less, I cut Google ad spend by 29% from June to July and each dollar of ads brought in more sales than before. Organic search position roughly halved year on year.</p>
@@ -396,6 +407,7 @@ export default function HomePage() {
               </Step>
               <Step kicker="What I built" title="One booking system, written for how the studios actually work.">
                 <p>I replaced the Wix site with a platform I built for them. Families book and pay online. Staff run every studio from one admin.</p>
+                <p className="more">More on <Link href="/wix-booking-alternative">moving off Wix Bookings</Link> and <Link href="/custom-booking-software-for-studios">booking software for art and class studios</Link>.</p>
                 <ul>
                   <li><b>Bookings</b><span>Classes, camps, birthday parties, class packs and memberships, with waitlists when a session fills</span></li>
                   <li><b>Payments</b><span>Square checkout, gift cards, promo codes, sibling discounts and recurring membership billing</span></li>
@@ -420,6 +432,7 @@ export default function HomePage() {
             <div className="services-text">
               <h2>What you can hire me for.</h2>
               <p>Everything I do for a client is measured in what shows up in the till. If a service doesn’t move that number, I’ll tell you, and we stop doing it.</p>
+              <p className="more">More on <Link href="/custom-software-for-small-business">custom software for small business</Link>, or read the <Link href="/articles">articles</Link> on how the work goes.</p>
             </div>
             <ul className="offers">
               {services.map(([title, body]) => (
