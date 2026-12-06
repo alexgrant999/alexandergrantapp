@@ -1,0 +1,89 @@
+'use client'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { sendGAEvent } from '@next/third-parties/google'
+import { errorFrom } from './errors'
+
+const FALLBACK = 'That did not go through. Try again, or email me at alexandergrantapp@gmail.com.'
+
+/** Asks Alex for the full report. On success the form gives way to a plain note, and focus moves to it. */
+export function LeadForm({ url }: { url: string }) {
+  const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [emailWrong, setEmailWrong] = useState(false)
+  const [sentTo, setSentTo] = useState('')
+  const emailRef = useRef<HTMLInputElement>(null)
+  const trapRef = useRef<HTMLInputElement>(null)
+  const sentRef = useRef<HTMLParagraphElement>(null)
+
+  useEffect(() => {
+    if (sentTo) sentRef.current?.focus()
+  }, [sentTo])
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (busy) return
+    const address = email.trim()
+    if (!address.includes('@')) {
+      setError(address ? 'That email doesn’t look right yet. Check it and try again.' : 'Type your email so I can reply.')
+      setEmailWrong(true)
+      emailRef.current?.focus()
+      return
+    }
+    setBusy(true)
+    setError('')
+    setEmailWrong(false)
+    try {
+      const res = await fetch('/api/site-report/lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: address, name: name.trim() || undefined, url, company: trapRef.current?.value ?? '' }),
+      })
+      if (res.ok) {
+        sendGAEvent('event', 'generate_lead', { method: 'site_report' })
+        setSentTo(address)
+        return
+      }
+      const body: unknown = await res.json().catch(() => null)
+      setError(errorFrom(body, FALLBACK))
+      if (res.status === 400) setEmailWrong(true)
+    } catch {
+      setError(FALLBACK)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="rp-lead" aria-labelledby="rp-lead-h">
+      <h3 id="rp-lead-h" className="rp-lead-h">Or have me send the full report</h3>
+      <div aria-live="polite">
+        {sentTo && (
+          <p ref={sentRef} tabIndex={-1} className="rp-sent">
+            Thanks, that’s with me. I’ll reply by email myself, to {sentTo}.
+          </p>
+        )}
+      </div>
+      {!sentTo && (
+        <>
+          <p className="rp-lead-hint">Leave your email and I’ll write back myself. It comes to me and no one else.</p>
+          <form className="rp-lead-form" onSubmit={submit} noValidate>
+            <div className="rp-trap" aria-hidden="true">
+              <label htmlFor="rp-website">Website</label>
+              <input ref={trapRef} id="rp-website" name="website" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
+            </div>
+            <label htmlFor="rp-email">Your email</label>
+            <input ref={emailRef} id="rp-email" className="rp-lead-input" name="email" type="email" inputMode="email" autoComplete="email" maxLength={200} required
+              value={email} onChange={e => setEmail(e.target.value)} aria-invalid={emailWrong || undefined} aria-describedby={emailWrong ? 'rp-lead-status' : undefined} />
+            <label htmlFor="rp-name">Your name (optional)</label>
+            <input id="rp-name" className="rp-lead-input" name="name" type="text" autoComplete="name" maxLength={80}
+              value={name} onChange={e => setName(e.target.value)} />
+            <button type="submit" className="rp-send" aria-disabled={busy || undefined}>{busy ? 'Sending…' : 'Send me the full report'}</button>
+            <p id="rp-lead-status" className="rp-lead-status" role="status" aria-live="polite">{error}</p>
+          </form>
+        </>
+      )}
+    </section>
+  )
+}

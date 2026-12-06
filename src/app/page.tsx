@@ -1,460 +1,572 @@
-import Image, { getImageProps } from 'next/image'
+import Image from 'next/image'
 import Link from 'next/link'
-import type { Metadata } from 'next'
-import type { ReactNode } from 'react'
+import type { Metadata, Viewport } from 'next'
 import { WhatsAppForm } from '@/components/WhatsAppForm'
-import { ProductVideo } from '@/components/ProductVideo'
-import { TourRail } from '@/components/TourRail'
-import { Ledger } from '@/components/Ledger'
-import { HeroLedger, type ClientTab } from '@/components/HeroLedger'
-import { HeroVideo } from '@/components/HeroVideo'
+import { AskBox } from '@/components/home/AskBox'
+import { NightShift, NightShiftLatest, hasNightShift } from '@/components/home/NightShift'
+import { ScreenVideo } from '@/components/home/ScreenVideo'
 import photos from '../../public/images/home/images.json'
 
 // Set here and not in the layout: metadata merges shallowly, so a canonical in the layout would be inherited by every page without its own.
 export const metadata: Metadata = {
-  title: 'Alexander Grant | Software and Marketing for Studios and Stores',
-  description: 'I build booking software for class studios and run ads, search and email for independent stores. One person, and a plain monthly report on what it did to your sales.',
+  title: 'Alexander Grant | AI, Software and Marketing for Studios and Stores',
+  description: 'I run ads, search and email and build booking software for independent shops and studios, with AI agents doing the routine work. One plain report a month.',
   alternates: { canonical: 'https://alexandergrant.app/' },
+}
+
+export const viewport: Viewport = {
+  colorScheme: 'dark',
+  themeColor: '#130d09',
 }
 
 const photo = (slot: string) => photos.find(p => p.slot === slot)
 
-const chapters = [
-  { id: 'about', no: '01', name: 'Who I am' },
-  { id: 'adventureline', no: '02', name: 'Adventureline' },
-  { id: 'playday', no: '03', name: 'Playday' },
-  { id: 'services', no: '04', name: 'How I work' },
-  { id: 'builds', no: '05', name: 'More builds' },
-  { id: 'contact', no: '06', name: 'Talk to me' },
-]
-
 const services = [
-  ['Ads and search', 'Google and Meta ads, SEO and email. I judge them by what shows up in your sales each month, and you get the same report I read.'],
-  ['Software made to measure', 'You already have a way of working. It just lives in a Wix or Squarespace site, Google Docs, Mailchimp and a few spreadsheets. I replace them with one system built around it from the ground up: bookings, store, invoicing and customer portal. Your staff keep working the way they do, without the copying between tabs.'],
-  ['Email and text follow-up', 'Welcome emails, review requests, cart reminders and text messages that go out on their own, including after you close for the day.'],
+  { title: 'Ads and search', body: 'Google and Meta ads, SEO and email. I judge them by what shows up in your sales each month, and you get the same report I read.' },
+  { title: 'Agents that answer, follow up and report', body: 'AI agents reply to enquiries, chase the follow-ups, watch the ad accounts and write the first draft of your monthly report. They keep going after you close. Anything that needs a person is passed to one.', lit: true },
+  { title: 'Software made to measure', body: 'You already have a way of working. It just lives in a Wix or Squarespace site, Google Docs, Mailchimp and a few spreadsheets. I replace them with one system built around it from the ground up: bookings, store, invoicing and customer portal. Your staff keep working the way they do, without the copying between tabs.' },
+  { title: 'Email and text follow-up', body: 'Welcome emails, review requests, cart reminders and text messages that go out on their own, including after you close for the day.' },
 ]
 
-const work = [
-  ['Teddy', 'Check-in calls between coaching sessions', 'https://www.teddycalls.com', 'teddy', 'teddycalls.com'],
-  ['AcuApp', 'Board exam prep for acupuncturists', 'https://www.acuapp.io', 'acuapp', 'acuapp.io'],
-  ['Find Yoga Australia', 'Australia’s yoga studio and class directory', 'https://www.findyoga.com.au', 'findyoga', 'findyoga.com.au'],
-  ['Bali Spirit Festival', 'A festival schedule used by 4,941 people in festival week', 'https://schedule.balispiritfestival.com', 'balispirit', 'balispiritfestival.com'],
-  ['TRNZK Sewing Classes', 'Term bookings, deposits, and payments', 'https://trnzk.org', 'sewing-class', 'trnzk.org'],
-  ['iEmerge', 'A wellness app on the iOS App Store', 'https://apps.apple.com/pl/app/iemerge-app/id6503445578', 'iemerge', 'App Store'],
+type Build = { name: string; href: string; site: string; desc: string; figs?: [string, string][] }
+
+// Client-approved figures only, exactly as reported.
+const builds: Build[] = [
+  { name: 'Find Yoga Australia', href: 'https://www.findyoga.com.au', site: 'findyoga.com.au', desc: 'Rebuilt Australia’s yoga directory from a legacy site into a fast, searchable one, with every studio, class and event in one place.', figs: [['Listings', '6,478'], ['Events published', '15,727'], ['Google impressions, August to October', '400,000']] },
+  { name: 'Bali Spirit Festival', href: 'https://schedule.balispiritfestival.com', site: 'balispiritfestival.com', desc: 'A festival schedule that works offline on the field, replacing scheduling software that cost the festival more than $7,000 a year.', figs: [['People using it during festival week', '4,941'], ['Sessions scheduled', '450+'], ['Average time in the app per visit', '8 min']] },
+  { name: 'TRNZK Sewing Classes', href: 'https://trnzk.org', site: 'trnzk.org', desc: 'Term bookings with deposits, payment plans and class caps for a sewing school in Lennox Head. The owner now changes dates each term and little else.', figs: [['Terms booked through it', '3'], ['Weekly class slots', '7']] },
+  { name: 'Teddy', href: 'https://www.teddycalls.com', site: 'teddycalls.com', desc: 'Check-in calls between coaching sessions.' },
+  { name: 'AcuApp', href: 'https://www.acuapp.io', site: 'acuapp.io', desc: 'Board exam prep for acupuncturists.' },
+  { name: 'iEmerge', href: 'https://apps.apple.com/pl/app/iemerge-app/id6503445578', site: 'App Store', desc: 'A wellness app on the iOS App Store.' },
 ]
 
-// One tab per client in the hero. Client-approved figures only; the label says what the number is.
-const heroTabs: ClientTab[] = [
-  { id: 'adventureline', url: 'https://adventureline.com.au', site: 'adventureline.com.au', name: 'Adventureline', image: '/videos/adventureline.jpg', alt: 'The Adventureline online store', improved: 'Took over Google and Meta ads, SEO and email for an outdoor apparel store on Shopify. Rewrote 22 collections and 57 products for search.', rows: [['July sales, year on year', '+69%'], ['July orders, year on year', '+84%'], ['Search position, July, year on year', '31 to 17']] },
-  { id: 'playday', url: 'https://www.playday.com', site: 'playday.com', name: 'Playday', image: '/videos/playday.jpg', alt: 'The Playday booking site', improved: 'Replaced a Wix site with a booking platform for a chain of children’s art studios: bookings, Square payments, invoicing and automated follow-up.', rows: [['Studios live on it', '8'], ['People using it since the August launch', '30,844'], ['Children added by their families', '2,277']] },
-  { id: 'findyoga', url: 'https://www.findyoga.com.au', site: 'findyoga.com.au', name: 'Find Yoga', image: '/videos/findyoga.jpg', alt: 'The Find Yoga Australia directory', improved: 'Rebuilt Australia’s yoga directory from a legacy site into a fast, searchable one, with every studio, class and event in one place.', rows: [['Listings', '6,478'], ['Events published', '15,727'], ['Google impressions, August to October', '400,000']] },
-  { id: 'balispirit', url: 'https://schedule.balispiritfestival.com', site: 'balispiritfestival.com', name: 'Bali Spirit', image: '/videos/balispirit.jpg', alt: 'The Bali Spirit Festival schedule app', improved: 'A festival schedule that works offline on the field, replacing scheduling software that cost the festival more than $7,000 a year.', rows: [['People using it during festival week', '4,941'], ['Sessions scheduled', '450+'], ['Average time in the app per visit', '8 min']] },
-  { id: 'trnzk', url: 'https://trnzk.org', site: 'trnzk.org', name: 'TRNZK', image: '/videos/sewing-class.jpg', alt: 'The TRNZK sewing class booking site', improved: 'Term bookings with deposits, payment plans and class caps for a sewing school in Lennox Head. The owner now changes dates each term and little else.', rows: [['Terms booked through it', '3'], ['Weekly class slots', '7'], ['Pay by', 'Deposit and balance']] },
+const playdayParts = [
+  ['Bookings', 'Classes, camps, birthday parties, class packs and memberships, with waitlists when a session fills'],
+  ['Payments', 'Square checkout, gift cards, promo codes, sibling discounts and recurring membership billing'],
+  ['Invoicing', 'Party deposits and final invoices, partner invoices, all tracked from enquiry to paid'],
+  ['Scheduling', 'One calendar across every studio, with teachers, capacity and check-in per session'],
 ]
 
-const adventureline = [['July sales, year on year', '+69%'], ['July orders, year on year', '+84%'], ['Winter season sales', '+34%']]
-const playday = [['Studios live on it', '8'], ['People using it since the August launch', '30,844'], ['Families booked, Tribeca opening weekend', '35']]
-
-// Art direction: a wide crop for desktop and a tall crop of the same photo for phones.
-function heroImage() {
-  const wide = photo('hero')
-  const tall = photo('hero-mobile')
-  if (!wide || !tall) return null
-  const common = { alt: wide.alt, loading: 'eager', fetchPriority: 'high' } as const
-  const { props: { srcSet: wideSet } } = getImageProps({ ...common, src: wide.src, width: wide.width, height: wide.height, sizes: '100vw' })
-  const { props } = getImageProps({ ...common, src: tall.src, width: tall.width, height: tall.height, sizes: '100vw' })
-  return (
-    <>
-      <picture>
-        <source media="(min-width: 801px)" srcSet={wideSet} sizes="100vw" />
-        <img {...props} className="hero-img" />
-      </picture>
-      <HeroVideo />
-    </>
-  )
-}
-
-// A chapter heading set like the head of a ledger page: the account name on the left, what it covers on the right.
-function Folio({ name, note }: { name: string; note: string }) {
-  return <p className="folio"><span>{name}</span><span>{note}</span></p>
-}
-
-// One step of a chapter. On desktop the chapter's media stays pinned while these scroll past.
-function Step({ kicker, title, children }: { kicker: string; title: string; children: ReactNode }) {
-  return (
-    <div className="step">
-      <div className="step-in">
-        <p className="step-kicker">{kicker}</p>
-        <h3>{title}</h3>
-        {children}
-      </div>
-    </div>
-  )
-}
+const opensNewTab = <span className="sr-only"> (opens in a new tab)</span>
 
 export default function HomePage() {
   const band = photo('band')
-  const alex = photo('alex')
   const seated = photo('alex-seated')
   return (
     <>
       <style>{`
-        /* --paper matches the background baked into the product videos, so they sit flush on the page. */
-        :root { --paper:#f3f0e8; --ink:oklch(23% .02 155); --muted:oklch(45% .02 150); --green:oklch(38% .075 160); --green-deep:oklch(31% .06 160); --red:oklch(52% .17 27); --rule:oklch(80% .045 235); --line:oklch(86% .015 120); --gutter:clamp(18px,3.2vw,52px); }
-        * { box-sizing:border-box; }
-        html { scroll-behavior:smooth; }
-        body { margin:0; background:var(--paper); color:var(--ink); font:400 1.0625rem/1.55 'Libre Franklin',sans-serif; }
-        ::selection { background:var(--green); color:var(--paper); }
-        a { color:inherit; }
-        :focus-visible { outline:3px solid var(--green); outline-offset:3px; }
-        .site-header :focus-visible, .contact :focus-visible, footer :focus-visible { outline-color:var(--paper); }
-        .sr-only, .count-static { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
-        .count-static { position:static; width:auto; height:auto; margin:0; overflow:visible; clip:auto; }
-        h1, h2, h3 { font-family:'Besley',serif; font-weight:600; margin:0; letter-spacing:-.01em; text-wrap:balance; }
-        p { text-wrap:pretty; }
-        .page { width:min(1440px,100%); margin:auto; padding:0 var(--gutter); }
+        /* After hours. The shop is shut, the lights are low, and the work is still getting done.
+           Light carries meaning: only what is switched on (the ask box, a client's figure, the booking button) is lit. */
+        :root {
+          --night: oklch(16.5% .014 55);
+          --night-2: oklch(20% .017 58);
+          --field: oklch(21.5% .02 65);
+          --line: oklch(34% .02 62);
+          --cream: oklch(93% .02 82);
+          --dim: oklch(77% .028 75);
+          --faint: oklch(66% .03 70);
+          --lamp: oklch(86% .115 80);
+          --lamp-core: oklch(94% .06 86);
+          --bloom: oklch(75% .15 62);
+          --gutter: clamp(20px, 4vw, 64px);
+          --display: 'Imbue', 'Didot', serif;
+          --sans: 'Commissioner', 'Helvetica Neue', sans-serif;
+          --ease: cubic-bezier(.22, 1, .36, 1);
+        }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; background: var(--night); }
+        body { position: relative; margin: 0; background: var(--night); color: var(--cream); font: 400 1.125rem/1.62 var(--sans); -webkit-font-smoothing: antialiased; }
+        /* Film grain over everything, very faint. */
+        body::after { content: ''; position: absolute; inset: 0; z-index: 50; pointer-events: none; opacity: .07; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+        ::selection { background: var(--lamp); color: var(--night); }
+        a { color: inherit; }
+        :focus-visible { outline: 2px solid var(--lamp); outline-offset: 4px; }
+        h1, h2, h3 { margin: 0; font-family: var(--display); font-weight: 500; letter-spacing: -.005em; text-wrap: balance; }
+        p { margin: 0; text-wrap: pretty; }
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+        .wrap { width: min(1440px, 100%); margin: 0 auto; padding: 0 var(--gutter); }
+        .skip { position: absolute; left: var(--gutter); top: -80px; z-index: 60; padding: 12px 18px; background: var(--lamp); color: var(--night); font-weight: 700; text-decoration: none; }
+        .skip:focus { top: 12px; }
+        .textlink { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 1.0625rem; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+        /* Links inside a sentence keep the sentence's line height but get a full height to tap. */
+        .more a, .ask-error a { padding-block: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+        .more { margin-top: 18px; color: var(--dim); }
+        .more a { color: var(--cream); }
 
-        /* A thin ink line across the top of the screen fills as the reader moves through the page. */
-        .progress { position:fixed; top:0; left:0; right:0; height:3px; z-index:5; background:var(--green); transform-origin:left; transform:scaleX(0); }
+        /* Header, over the hero. */
+        .top { position: absolute; top: 0; left: 0; right: 0; z-index: 5; }
+        .top-inner { height: 88px; display: flex; align-items: center; gap: clamp(20px, 2.6vw, 40px); }
+        .mark { margin-right: auto; font: 600 1.75rem/1 var(--display); }
+        .top nav { display: flex; gap: clamp(20px, 2.6vw, 40px); }
+        .top nav a, .top-call { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; text-decoration: none; }
+        .top nav a { color: var(--dim); transition: color .3s; }
+        .top nav a:hover { color: var(--cream); }
+        .top-call { font-weight: 700; color: var(--lamp); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
 
-        .site-header { position:absolute; top:0; left:0; right:0; z-index:3; }
-        .nav { height:88px; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; border-bottom:1px solid #f3f0e866; color:var(--paper); }
-        .wordmark { font:700 1.25rem/1 'Besley',serif; }
-        .nav-mid { font-size:.9375rem; }
-        .nav a { justify-self:end; padding:12px 0; font-weight:600; text-underline-offset:6px; }
+        /* The hero: a bakery window, shut for the night, with the cabinet light still on. */
+        .hero { position: relative; isolation: isolate; overflow: hidden; min-height: 100svh; display: flex; }
+        /* The scene keeps one screen's height, so the window stays put while a conversation grows the hero. */
+        .hero-scene { position: absolute; top: 0; left: 0; right: 0; height: 100svh; z-index: -1; }
+        .hero-photo { object-fit: cover; object-position: 16% 42%; filter: brightness(.7) contrast(1.32) saturate(1.3) sepia(.4) hue-rotate(-7deg);
+          /* Only the cabinet stays lit. The room around it falls away to night. */
+          -webkit-mask-image: radial-gradient(ellipse 42% 56% at 73% 36%, #000 30%, rgb(0 0 0 / .4) 66%, transparent 100%);
+          mask-image: radial-gradient(ellipse 42% 56% at 73% 36%, #000 30%, rgb(0 0 0 / .4) 66%, transparent 100%); }
+        .hero-grade { position: absolute; inset: 0; background:
+          linear-gradient(90deg, oklch(16.5% .014 55 / .92) 0%, oklch(16.5% .014 55 / .72) 36%, oklch(16.5% .014 55 / 0) 60%),
+          linear-gradient(0deg, oklch(16.5% .014 55) 0%, oklch(16.5% .014 55 / .9) 20%, oklch(16.5% .014 55 / 0) 50%),
+          linear-gradient(180deg, oklch(16.5% .014 55 / .7) 0%, oklch(16.5% .014 55 / 0) 20%); }
+        .hero-light { position: absolute; inset: 0; mix-blend-mode: screen; background: radial-gradient(ellipse 40% 24% at 72% 14%, oklch(80% .15 70 / .24), transparent 70%), radial-gradient(ellipse 32% 40% at 74% 40%, oklch(76% .15 64 / .15), transparent 72%); }
+        .hero-dark { position: absolute; inset: 0; background: var(--night); opacity: 0; }
+        .hero-inner { position: relative; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 128px; padding-bottom: clamp(28px, 3vw, 44px); }
+        .hero-text { max-width: 760px; }
+        h1 { font-size: clamp(2.75rem, 5.1vw, 5.1rem); line-height: .98; max-width: 12.5em; }
+        .lead { margin-top: 22px; max-width: 46ch; font-size: clamp(1.125rem, 1.35vw, 1.25rem); line-height: 1.6; }
 
-        .hero { position:relative; background:var(--ink); }
-        .hero-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:0% 20%; filter:sepia(.08) saturate(.94); }
-        .hero-toggle { right:var(--gutter); bottom:var(--gutter); z-index:2; }
-        .hero-shade { position:absolute; inset:0; background:linear-gradient(oklch(23% .02 155 / .8), oklch(23% .02 155 / 0) 32%), linear-gradient(to top, oklch(23% .02 155 / .35), oklch(23% .02 155 / 0) 35%); }
-        .hero-inner { position:relative; min-height:100svh; display:flex; flex-direction:column; padding-top:88px; padding-bottom:var(--gutter); }
-        .hero-box { margin-top:auto; width:min(700px,100%); padding:clamp(26px,3vw,44px); background:var(--paper); }
-        h1 { font-weight:700; font-size:clamp(2.6rem,4vw,3.75rem); line-height:1.02; }
-        .hero-copy { margin:22px 0 0; font-size:clamp(1.125rem,1.3vw,1.1875rem); line-height:1.5; max-width:46ch; }
-        .hero-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px 28px; margin-top:26px; }
-        .button { display:inline-flex; align-items:center; min-height:52px; padding:14px 24px; background:var(--green); color:var(--paper); border-radius:2px; font-weight:600; text-decoration:none; transition:background .2s; }
-        .button:hover { background:var(--ink); }
-        .textlink { padding:12px 0; font-weight:600; text-underline-offset:5px; }
+        /* The ask box: the one lit field in the dark. */
+        .ask { margin-top: 34px; max-width: 640px; }
+        .ask-label { display: block; margin-bottom: 12px; font-weight: 700; font-size: 1.1875rem; line-height: 1.35; }
+        .ask-field { position: relative; display: flex; align-items: flex-end; gap: 10px; padding: 6px 6px 6px 18px; background: var(--field); border: 1px solid oklch(86% .115 80 / .8); border-radius: 3px; transition: border-color .5s var(--ease); }
+        .ask-field::before { content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; pointer-events: none; box-shadow: 0 0 22px -2px oklch(75% .15 62 / .42), 0 0 80px -6px oklch(75% .15 62 / .3), 0 18px 120px -10px oklch(75% .15 62 / .22), inset 0 0 28px oklch(75% .15 62 / .08); }
+        .ask-field::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 34px 0 oklch(80% .14 70 / .5), 0 0 120px 0 oklch(75% .15 62 / .32); opacity: 0; transition: opacity .5s var(--ease); }
+        .ask-field:focus-within { border-color: var(--lamp-core); }
+        .ask-field:focus-within::after { opacity: 1; }
+        .ask-input { flex: 1; min-width: 0; min-height: 52px; max-height: 9.5em; field-sizing: content; resize: none; margin: 0; padding: 12px 0; background: transparent; border: 0; color: var(--cream); caret-color: var(--lamp); font: 400 1.125rem/1.5 var(--sans); }
+        .ask-input::placeholder { color: var(--faint); opacity: 1; }
+        .ask-input:focus-visible { outline: none; }
+        .ask-send { flex: none; min-height: 52px; min-width: 76px; padding: 0 22px; border: 0; border-radius: 2px; background: var(--lamp); color: var(--night); font: 700 1.0625rem/1 var(--sans); white-space: nowrap; cursor: pointer; transition: background .3s; }
+        .ask-send:hover { background: var(--lamp-core); }
+        .ask-send[aria-disabled="true"] { background: var(--line); color: var(--dim); cursor: default; }
+        .ask-send:focus-visible { outline-offset: 3px; }
+        .ask-note { margin-top: 10px; color: var(--dim); font-size: 1.0625rem; line-height: 1.5; }
+        .ask-notes:not(:empty) { margin-bottom: 22px; }
+        .ask-q { color: var(--dim); font-size: 1.0625rem; line-height: 1.5; overflow-wrap: anywhere; }
+        .ask-a { margin: 8px 0 18px; padding-bottom: 18px; border-bottom: 1px solid var(--line); font-size: 1.125rem; line-height: 1.62; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .ask-wait { color: var(--dim); }
+        .ask-error, .ask-full { margin-top: 14px; font-weight: 700; }
+        .ask-error a { color: var(--lamp); }
+        /* Each word arrives warm and cools to the reading colour, like a filament settling. */
+        .w { animation: cool 1.4s var(--ease) both; }
+        @keyframes cool { from { color: var(--lamp-core); text-shadow: 0 0 10px oklch(75% .15 62 / .9); } to { color: var(--cream); text-shadow: 0 0 10px oklch(75% .15 62 / 0); } }
 
-        /* The hero ledger: one client at a time, turning every few seconds, with the active tab's red rule filling as it waits. */
-        .hl { margin-top:18px; }
-        .hl-caption { margin:0 0 6px; font:italic 400 1.0625rem/1.4 'Besley',serif; }
-        .hl-tabs { display:flex; flex-wrap:wrap; gap:0 18px; border-bottom:1px solid var(--line); }
-        .hl-tab { position:relative; margin:0; padding:14px 0; background:none; border:0; font:600 .875rem/1.2 'Libre Franklin',sans-serif; color:var(--muted); cursor:pointer; transition:color .2s; }
-        .hl-tab:hover { color:var(--ink); }
-        .hl-tab[aria-selected="true"] { color:var(--ink); }
-        .hl-tab[aria-selected="true"]::after { content:''; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--ink); transform-origin:left; animation:fill 7s linear both; }
-        .hl-paused .hl-tab::after { animation-play-state:paused; }
-        .hl-panels { display:grid; }
-        .hl-panel { grid-area:1 / 1; display:grid; grid-template-columns:220px minmax(0,1fr); gap:0 22px; align-items:start; padding-top:16px; visibility:hidden; }
-        .hl-panel[data-active] { visibility:visible; animation:settle .35s ease both; }
-        .hl-image { display:block; width:100%; height:auto; border:1px solid var(--line); background:var(--line); }
-        .hl-improved { margin:0; color:var(--muted); font-size:.9375rem; line-height:1.5; max-width:46ch; }
-        .hl .ledger { margin-top:12px; }
-        @media (max-width:560px) { .hl-panel { grid-template-columns:1fr; gap:14px 0; } .hl-image { aspect-ratio:16/8; object-fit:cover; object-position:top; } }
-        .hl .ledger td { font-size:1.25rem; }
-        @media (prefers-reduced-motion:reduce) { .hl-tab[aria-selected="true"]::after, .hl-panel { animation:none; } .hl-tab[aria-selected="true"]::after { transform:none; } }
-        .ledger { width:100%; margin-top:34px; border-collapse:collapse; border-top:1px solid var(--ink); border-bottom:3px double var(--ink); font-variant-numeric:lining-nums tabular-nums; }
-        .ledger caption { caption-side:top; text-align:left; padding-bottom:10px; font:italic 400 1.0625rem/1.4 'Besley',serif; }
-        .ledger th { text-align:left; font-weight:400; padding:11px 16px 11px 0; color:var(--muted); }
-        .ledger td { width:1%; white-space:nowrap; text-align:right; padding:8px 0 8px 18px; border-left:3px double var(--red); font:600 1.375rem/1.2 'Besley',serif; }
-        .ledger tr + tr > * { border-top:1px solid var(--rule); }
-        /* The money row is the loudest thing in its chapter. Headlines step down from it. */
-        .ledger-lg td { padding:14px 0 14px 24px; font-size:clamp(2.4rem,4.5vw,4rem); line-height:1; }
-        .ledger-lg th { padding:16px 20px 16px 0; font-size:1.0625rem; }
+        .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; margin-top: 30px; }
+        .button-quiet { display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border: 1px solid oklch(93% .02 82 / .7); border-radius: 2px; color: var(--cream); font-weight: 700; font-size: 1.0625rem; text-decoration: none; transition: border-color .3s, background .3s; }
+        .button-quiet:hover { border-color: var(--cream); background: oklch(93% .02 82 / .06); }
 
-        .photo { display:block; width:100%; height:auto; background:var(--line); filter:sepia(.08) saturate(.94); }
-        .shot { position:relative; }
-        .shot video { display:block; width:100%; height:auto; aspect-ratio:16/10; object-fit:cover; background:var(--paper); }
-        .shot-toggle { position:absolute; right:8px; bottom:8px; z-index:2; display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px solid var(--ink); border-radius:2px; background:var(--paper); color:var(--ink); cursor:pointer; }
+        /* A few dated lines from the day book along the foot of the window, like the counter. A record, not a feed. */
+        .log { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 13fr); gap: 0 clamp(24px, 3vw, 48px); margin-top: clamp(36px, 4.4vw, 60px); padding-top: 18px; border-top: 1px solid oklch(86% .115 80 / .4); }
+        .log h2 { font: 700 1.0625rem/1.4 var(--sans); }
+        .log-sub { margin-top: 2px; color: var(--dim); font-size: 1.0625rem; line-height: 1.45; }
+        .log .textlink { margin-top: 4px; }
+        .log ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(24px, 3vw, 48px); list-style: none; margin: 0; padding: 0; }
+        .log li { padding-left: clamp(24px, 3vw, 48px); border-left: 1px solid var(--line); }
+        .log-when { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; font-size: 1.0625rem; }
+        .log-when time { font-weight: 700; }
+        .log-when > span { color: var(--dim); }
+        .log-did { margin-top: 4px; font-size: 1.0625rem; line-height: 1.5; }
+        .log-for { margin-top: 2px; color: var(--dim); font-size: 1.0625rem; line-height: 1.45; }
 
-        .folio { display:flex; justify-content:space-between; gap:20px; margin:0; padding:10px 0; border-top:1px solid var(--ink); border-bottom:1px solid var(--line); font-size:.9375rem; font-weight:600; font-variant-numeric:lining-nums tabular-nums; }
-        .folio span + span { font-weight:400; color:var(--muted); }
-        .contact .folio { border-color:var(--paper); }
-        .contact .folio span + span { color:inherit; opacity:.75; }
+        /* Client figures are lit like signs in a window. */
+        .signs { padding: clamp(96px, 12vw, 190px) 0 clamp(80px, 10vw, 160px); }
+        .client + .client { margin-top: clamp(120px, 15vw, 240px); }
+        .client h2 { font-size: clamp(2.5rem, 4.4vw, 4.25rem); line-height: 1; }
+        .client-where { margin-top: 10px; color: var(--dim); font-size: 1.125rem; }
+        .client-where a { display: inline-flex; align-items: center; min-height: 44px; color: var(--cream); font-weight: 700; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+        .sign { margin: 0; }
+        .sign-fig { display: block; font-family: var(--display); font-weight: 400; line-height: .8; letter-spacing: -.02em; font-variant-numeric: lining-nums; color: var(--lamp-core); text-shadow: 0 0 .03em oklch(90% .1 82 / .85), 0 0 .14em oklch(75% .15 62 / .55), 0 0 .42em oklch(75% .15 62 / .32); }
+        .sign-label { display: block; font-weight: 700; font-size: 1.25rem; line-height: 1.35; }
+        .client-story h3 { font-size: clamp(1.75rem, 2.4vw, 2.25rem); line-height: 1.08; max-width: 18ch; }
+        .client-story > p:not(.more) { margin-top: 16px; max-width: 54ch; }
+        .figs { width: 100%; margin-top: 30px; border-collapse: collapse; border-top: 1px solid oklch(86% .115 80 / .45); font-variant-numeric: lining-nums tabular-nums; }
+        .figs th { padding: 14px 20px 14px 0; text-align: left; font-weight: 400; color: var(--dim); }
+        .figs td { width: 1%; padding: 10px 0; white-space: nowrap; text-align: right; font: 400 2.125rem/1 var(--display); color: var(--lamp); }
+        .figs tr + tr > * { border-top: 1px solid var(--line); }
+        .parts { margin: 28px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+        .parts li { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr); gap: 4px 20px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 1.0625rem; line-height: 1.5; }
+        .parts b { font-weight: 700; }
+        .parts span { color: var(--dim); }
+        .quote { margin: 34px 0 0; max-width: 32ch; font: 400 clamp(1.5rem, 2vw, 1.875rem)/1.2 var(--display); }
+        .quote cite { display: block; margin-top: 14px; font: 400 1.0625rem/1.4 var(--sans); font-style: normal; color: var(--dim); }
+        .screen { position: relative; }
+        .screen video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: var(--night-2); filter: brightness(.86) saturate(.92); }
+        .screen-toggle { position: absolute; right: 10px; bottom: 10px; min-width: 64px; min-height: 44px; padding: 0 14px; border: 1px solid var(--cream); border-radius: 2px; background: var(--night); color: var(--cream); font: 700 1.0625rem/1 var(--sans); cursor: pointer; }
 
-        /* The chapter rail: a small index down the left edge on wide screens. */
-        .rail { position:fixed; left:clamp(10px,1.4vw,22px); top:50%; z-index:4; transform:translateY(-50%); opacity:0; transition:opacity .3s; pointer-events:none; }
-        .rail-on { opacity:1; pointer-events:auto; }
-        .rail ol { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; }
-        .rail a { display:flex; align-items:baseline; gap:10px; padding:6px 8px; font-size:.8125rem; text-decoration:none; color:var(--muted); border-left:2px solid transparent; transition:color .2s, border-color .2s; }
-        .rail-no { font-variant-numeric:lining-nums tabular-nums; }
-        .rail-name { opacity:0; transform:translateX(-4px); transition:opacity .2s, transform .2s; }
-        .rail:hover .rail-name, .rail:focus-within .rail-name { opacity:1; transform:none; }
-        .rail a[aria-current] { color:var(--ink); border-color:var(--ink); font-weight:600; }
-        .rail-dark a { color:#f3f0e8b3; }
-        .rail-dark a[aria-current] { color:var(--paper); border-color:var(--paper); }
-        @media (max-width:1180px) { .rail { display:none; } }
+        /* Adventureline: the sign spans the page, the story and the screen sit under it. */
+        .client-a .sign { display: grid; grid-template-columns: auto minmax(0, 16ch); justify-content: start; align-items: end; gap: 0 clamp(20px, 3vw, 48px); margin-top: clamp(24px, 3vw, 44px); }
+        .client-a .sign-fig { font-size: clamp(8rem, 24vw, 22rem); }
+        .client-a .sign-label { padding-bottom: .9em; }
+        .client-a .client-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 110px); margin-top: clamp(40px, 5vw, 80px); align-items: start; }
 
-        /* Chapter one: a short introduction over a photo band. */
-        .about { padding:clamp(56px,7vw,96px) 0 0; }
-        .about-grid { display:grid; grid-template-columns:1.1fr .9fr; gap:clamp(30px,5vw,80px); align-items:end; margin-top:clamp(28px,4vw,48px); padding-bottom:clamp(56px,7vw,96px); }
-        .about h2 { font-size:clamp(2.2rem,4vw,3.6rem); line-height:1.04; max-width:16ch; }
-        .about-copy { font-size:clamp(1.0625rem,1.4vw,1.25rem); line-height:1.6; max-width:48ch; margin:0; }
-        .about-copy + .about-copy { margin-top:1em; }
+        /* Playday: screen first and large, the sign inside the narrower column. */
+        .client-b { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(32px, 5vw, 96px); align-items: start; }
+        .client-b .screen { position: sticky; top: 40px; }
+        .client-b .sign { margin-top: clamp(28px, 3.4vw, 48px); }
+        .client-b .sign-fig { font-size: clamp(5.5rem, 11vw, 10.5rem); }
+        .client-b .sign-label { margin-top: 18px; max-width: 22ch; }
+        .client-b .client-story { margin-top: 40px; }
 
-        /* Case chapters: media pinned on one side, steps scroll past on the other. */
-        .case { padding-top:clamp(80px,10vw,140px); }
-        .case-grid { display:grid; grid-template-columns:1fr 1fr; gap:clamp(30px,5vw,80px); margin-top:clamp(20px,3vw,36px); }
-        .case-media { position:sticky; top:0; align-self:start; height:100svh; display:flex; flex-direction:column; justify-content:center; padding:24px 0; }
-        .case-media h2 { font-size:clamp(2.2rem,3.6vw,3.4rem); line-height:1.02; margin-bottom:6px; }
-        .case-media > p { color:var(--muted); margin:0 0 18px; }
-        .site-link { font-size:.9375rem; font-weight:600; color:var(--green); text-underline-offset:5px; text-decoration-thickness:1px; white-space:nowrap; }
-        .case-media .site-link { display:block; width:fit-content; padding:10px 0; }
-        /* The video is sized from the viewport height so the heading, video and quote all fit beside the steps. */
-        .case-media .shot { width:min(100%,64svh); border:1px solid var(--line); }
-        .quote { margin:28px 0 0; font:italic 400 1.3125rem/1.4 'Besley',serif; max-width:420px; }
-        .quote cite { display:block; margin-top:14px; font:600 .9375rem/1.4 'Libre Franklin',sans-serif; font-style:normal; color:var(--muted); }
-        .steps { padding-bottom:0; }
-        .step { min-height:72svh; display:flex; align-items:center; padding:6svh 0; }
-        /* The last step sits at the foot of its chapter so the pinned media is still in view when the ledger arrives. */
-        .step:last-child { min-height:100svh; align-items:flex-end; padding-bottom:10svh; }
-        .step-in { max-width:52ch; }
-        .step-kicker { margin:0 0 14px; padding-bottom:8px; border-bottom:1px solid var(--ink); font-size:.9375rem; font-weight:600; font-variant-numeric:lining-nums tabular-nums; }
-        .step h3 { font-size:clamp(1.75rem,2.6vw,2.4rem); line-height:1.1; }
-        .step p { font-size:clamp(1.0625rem,1.4vw,1.25rem); line-height:1.6; margin:16px 0 0; }
-        .step ul { margin:16px 0 0; padding:0; list-style:none; border-top:1px solid var(--ink); }
-        .step li { display:grid; grid-template-columns:minmax(0,.55fr) minmax(0,1fr); gap:16px; padding:10px 0; border-bottom:1px solid var(--line); font-size:1.0625rem; line-height:1.45; }
-        .step li b { font-weight:600; }
-        .step li span { color:var(--muted); }
-        .step .ledger { margin-top:24px; }
-        .more a { font-weight:600; text-decoration:underline; text-underline-offset:5px; text-decoration-thickness:1px; }
-        .case + .case { margin-top:0; }
-        .case-end { border-bottom:3px double var(--ink); }
+        /* More builds: a dense ruled index after the two big stories. Figures stay lamp coloured but unlit. */
+        .builds { padding: 0 0 clamp(80px, 9vw, 140px); }
+        .builds h2 { font-size: clamp(2rem, 3vw, 2.75rem); line-height: 1.04; }
+        .build-list { margin: clamp(24px, 3vw, 40px) 0 0; padding: 0; list-style: none; border-top: 1px solid oklch(86% .115 80 / .45); }
+        .build { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr); gap: 6px clamp(20px, 3vw, 48px); align-items: start; padding: 18px 0; border-bottom: 1px solid var(--line); }
+        .build h3 { font-size: clamp(1.5rem, 2vw, 1.875rem); line-height: 1.1; }
+        .build h3 a { display: inline-block; min-width: 44px; padding-block: 9px; text-decoration: none; }
+        .build h3 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+        .build-site { color: var(--dim); font-size: 1.0625rem; }
+        .build-desc { padding-top: 8px; color: var(--dim); max-width: 46ch; }
+        .build-figs { margin: 0; padding-top: 4px; font-variant-numeric: lining-nums tabular-nums; }
+        .build-figs div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 4px 0; }
+        .build-figs div + div { border-top: 1px solid var(--line); }
+        .build-figs dt { color: var(--dim); font-size: 1.0625rem; line-height: 1.4; }
+        .build-figs dd { margin: 0; white-space: nowrap; font: 400 1.5rem/1.2 var(--display); color: var(--lamp); }
 
-        /* Chapter four: a short ruled list of what is on offer. */
-        .services { padding:clamp(48px,6vw,80px) 0; border-bottom:1px solid var(--ink); }
-        .services-grid { display:grid; grid-template-columns:.8fr 1.2fr; gap:clamp(30px,5vw,80px); align-items:start; margin-top:clamp(28px,4vw,48px); }
-        .services h2 { font-size:clamp(2.2rem,3.6vw,3.4rem); line-height:1.04; max-width:14ch; }
-        .services-text > p { font-size:clamp(1.0625rem,1.4vw,1.25rem); line-height:1.6; max-width:40ch; margin:22px 0 0; }
-        .offers { margin:0; padding:0; list-style:none; border-top:1px solid var(--ink); }
-        .offer { display:grid; grid-template-columns:minmax(0,.5fr) minmax(0,1fr); gap:8px clamp(20px,3vw,40px); padding:22px 0; border-bottom:1px solid var(--line); }
-        .offer h3 { font-size:clamp(1.35rem,1.9vw,1.75rem); line-height:1.15; }
-        .offer p { margin:0; max-width:52ch; font-size:1.0625rem; line-height:1.55; }
+        /* The day book, under a pool of lamplight. Dense and plain. */
+        .daybook-sec { padding: clamp(64px, 8vw, 116px) 0 clamp(72px, 9vw, 128px); background: radial-gradient(ellipse 56% 380px at 50% 0, oklch(75% .15 62 / .11), transparent 100%), var(--night-2); }
+        .daybook-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px clamp(32px, 6vw, 110px); align-items: end; margin-bottom: clamp(28px, 3.4vw, 48px); }
+        .daybook-head h2 { font-size: clamp(2.25rem, 3.8vw, 3.5rem); line-height: 1.02; max-width: 15ch; }
+        .daybook-head p { max-width: 50ch; }
+        .daybook { width: 100%; border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; }
+        .daybook caption { caption-side: top; padding-bottom: 12px; text-align: left; color: var(--dim); font-size: 1.0625rem; }
+        .daybook th, .daybook td { padding: 16px 28px 16px 0; text-align: left; vertical-align: top; }
+        .daybook th:last-child, .daybook td:last-child { padding-right: 0; }
+        .daybook thead th { padding-top: 12px; padding-bottom: 12px; border-top: 1px solid oklch(86% .115 80 / .45); border-bottom: 1px solid var(--line); color: var(--dim); font-size: 1.0625rem; font-weight: 700; }
+        .daybook tbody tr + tr > td { border-top: 1px solid var(--line); }
+        .daybook tbody tr:last-child > td { border-bottom: 1px solid var(--line); }
+        .db-date { width: 12em; white-space: nowrap; }
+        .db-date time { font: 600 1.5rem/1.1 var(--display); }
+        .db-time { display: block; margin-top: 2px; color: var(--dim); font-size: 1.0625rem; }
+        .db-for { width: 26%; color: var(--dim); }
 
-        /* Chapter five: a dense index. */
-        .builds { padding:clamp(40px,5vw,64px) 0 clamp(56px,7vw,96px); border-bottom:1px solid var(--ink); }
-        .builds h2 { font-size:clamp(1.9rem,3vw,2.8rem); line-height:1.08; max-width:16ch; margin:clamp(28px,4vw,48px) 0 clamp(26px,3vw,40px); }
-        .work-list { border-top:1px solid var(--ink); }
-        .project { position:relative; display:grid; grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr) 280px; gap:clamp(20px,3vw,48px); align-items:center; padding:18px 0; border-bottom:1px solid var(--line); }
-        .project-link { text-decoration:none; outline:none; }
-        .project-link::after { content:''; position:absolute; inset:0; z-index:1; }
-        .project-link:focus-visible::after { outline:3px solid var(--green); outline-offset:4px; }
-        .project-name { font-size:clamp(1.35rem,1.9vw,1.75rem); line-height:1.1; }
-        .project-desc { display:block; color:var(--muted); max-width:34ch; }
-        .project-site { display:block; margin-top:6px; font-size:.9375rem; font-weight:600; color:var(--green); text-decoration:underline; text-underline-offset:5px; text-decoration-thickness:1px; }
-        .project:hover .project-name { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:6px; }
+        /* What I do: a tight ruled list. The agents line is the one that stays lit after closing. */
+        .services { padding: clamp(64px, 8vw, 120px) 0 clamp(56px, 7vw, 96px); }
+        .services-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 110px); align-items: start; }
+        .services h2 { font-size: clamp(2.25rem, 3.8vw, 3.5rem); line-height: 1.02; max-width: 12ch; }
+        .services-text { position: sticky; top: 48px; }
+        .services-text > p:not(.more) { margin-top: 22px; max-width: 38ch; }
+        .services-text .more { max-width: 38ch; }
+        .offers { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+        .offer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px clamp(20px, 3vw, 48px); padding: 26px 0; border-bottom: 1px solid var(--line); }
+        .offer h3 { font-size: clamp(1.625rem, 2.2vw, 2.125rem); line-height: 1.06; }
+        .offer p { max-width: 52ch; color: var(--dim); }
+        .offer-lit h3 { color: var(--lamp-core); text-shadow: 0 0 18px oklch(75% .15 62 / .45); }
+        .offer-lit p { color: var(--cream); }
 
-        .contact { background:var(--green-deep); color:var(--paper); }
-        .contact-inner { width:min(1440px,100%); margin:auto; padding:clamp(60px,8vw,110px) var(--gutter) clamp(75px,10vw,140px); }
-        .contact-grid { display:grid; grid-template-columns:1.2fr .8fr; gap:clamp(40px,8vw,130px); margin-top:clamp(40px,6vw,80px); }
-        .contact h2 { font-size:clamp(3rem,6.4vw,6rem); line-height:1; max-width:14ch; }
-        .contact-me { display:grid; grid-template-columns:clamp(150px,15vw,220px) minmax(0,1fr); gap:clamp(20px,3vw,40px); align-items:start; margin-top:30px; }
-        .contact-me .contact-copy { margin-top:0; }
-        .contact-book { margin:0 0 30px; }
-        .contact .button, .contact .button:hover { background:var(--paper); color:var(--green-deep); }
-        .contact-copy { font-size:1.1875rem; line-height:1.55; max-width:44ch; margin:30px 0; }
-        .email { display:inline-block; padding:12px 0; font-weight:600; text-underline-offset:5px; }
-        .form-wrap { align-self:end; }
-        .wa-form { display:flex; flex-direction:column; gap:0; border-top:1px solid var(--paper); }
-        .wa-label { padding-top:20px; font-size:.9375rem; font-weight:600; }
-        .wa-input { width:100%; color:var(--paper); background:transparent; border:0; border-bottom:1px solid var(--paper); border-radius:0; padding:10px 0 16px; font:400 1.0625rem 'Libre Franklin',sans-serif; resize:vertical; }
-        .wa-input::placeholder { color:#f3f0e8d9; }
-        .wa-button { align-self:flex-start; min-height:52px; margin-top:26px; border:1px solid var(--paper); border-radius:2px; background:var(--paper); color:var(--green-deep); padding:14px 24px; font:600 1rem 'Libre Franklin',sans-serif; cursor:pointer; transition:background .2s, color .2s; }
-        .wa-button:hover { background:transparent; color:var(--paper); }
+        /* The free site report: a smaller way in, said in one sentence. */
+        .report { padding: clamp(56px, 7vw, 104px) 0; background: radial-gradient(ellipse 40% 90% at 100% 50%, oklch(75% .15 62 / .07), transparent 100%), var(--night-2); }
+        .report h2 { font-size: clamp(2.25rem, 4.6vw, 4.25rem); line-height: 1.04; max-width: 25ch; }
+        .report h2 a { text-decoration-line: underline; text-decoration-color: var(--lamp); text-decoration-thickness: 2px; text-underline-offset: .14em; transition: color .3s; }
+        .report h2 a:hover { color: var(--lamp-core); }
+        .report p { margin-top: 22px; max-width: 54ch; color: var(--dim); }
 
-        footer { background:var(--ink); color:var(--paper); }
-        .footer { width:min(1440px,100%); margin:auto; padding:28px var(--gutter); display:flex; justify-content:space-between; gap:20px; font-size:.9375rem; }
-        /* Room for the chapter rail. Sits after the padding shorthands above so it wins. */
-        @media (min-width:1181px) and (max-width:1560px) { .page, .contact-inner, .footer { padding-left:calc(var(--gutter) + 34px); } }
+        /* Close: the biggest words on the page, and the one lit button. */
+        .contact { padding: clamp(80px, 10vw, 156px) 0 clamp(80px, 10vw, 140px); background: radial-gradient(ellipse 50% 60% at 18% 100%, oklch(75% .15 62 / .09), transparent 100%), var(--night); }
+        .contact h2 { font-size: clamp(3.25rem, 8vw, 8rem); line-height: .92; max-width: 11ch; }
+        .contact-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(40px, 7vw, 130px); margin-top: clamp(40px, 5vw, 72px); align-items: start; }
+        .me { display: grid; grid-template-columns: clamp(150px, 15vw, 230px) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: end; }
+        .me-photo { position: relative; }
+        .me-photo img { display: block; width: 100%; height: auto; background: var(--night-2); filter: sepia(.32) saturate(.88) brightness(.82) contrast(1.06); }
+        .me-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(200deg, oklch(78% .14 66 / .14), transparent 45%), linear-gradient(0deg, oklch(16.5% .014 55 / .7), transparent 40%); }
+        .me p + p { margin-top: 14px; }
+        .contact-copy { font-size: 1.25rem; line-height: 1.55; max-width: 40ch; }
+        .contact-ways { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 28px; }
+        .button { display: inline-flex; align-items: center; min-height: 56px; padding: 0 28px; border-radius: 2px; background: var(--lamp); color: var(--night); font-weight: 700; font-size: 1.125rem; text-decoration: none; box-shadow: 0 0 40px -6px oklch(75% .15 62 / .55); transition: background .3s, box-shadow .3s; }
+        .button:hover { background: var(--lamp-core); box-shadow: 0 0 56px -4px oklch(75% .15 62 / .7); }
+        .email { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
+        .wa { margin-top: 44px; border-top: 1px solid var(--line); }
+        .wa-title { padding-top: 20px; font-weight: 700; }
+        .wa-label { display: block; margin-top: 18px; color: var(--dim); font-size: 1.0625rem; }
+        .wa-input { display: block; width: 100%; min-height: 48px; margin: 0; padding: 10px 0 12px; background: transparent; border: 0; border-bottom: 1px solid var(--dim); border-radius: 0; color: var(--cream); font: 400 1.125rem/1.5 var(--sans); resize: vertical; }
+        .wa-input:focus-visible { outline: none; border-bottom: 2px solid var(--lamp); padding-bottom: 11px; }
+        .wa-input::placeholder { color: var(--faint); opacity: 1; }
+        .wa-button { min-height: 52px; margin-top: 24px; padding: 0 24px; background: transparent; border: 1px solid oklch(93% .02 82 / .7); border-radius: 2px; color: var(--cream); font: 700 1.0625rem/1 var(--sans); cursor: pointer; }
+        .wa-button:hover { border-color: var(--cream); }
 
-        /* Scroll-linked motion. Tied to the reader's own scrolling, never to a clock, and only where the browser supports it natively. */
-        @property --n { syntax:'<integer>'; inherits:false; initial-value:0; }
-        @keyframes fill { to { transform:scaleX(1); } }
-        @keyframes rise { from { opacity:0; transform:translateY(28px); } to { opacity:1; transform:none; } }
-        @keyframes settle { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
-        @keyframes count { from { --n:0; } to { --n:var(--to); } }
-        @supports (animation-timeline: scroll()) {
-          @media (prefers-reduced-motion: no-preference) {
-            .progress { animation:fill linear both; animation-timeline:scroll(root); }
-            .step-in { animation:rise linear both; animation-timeline:view(); animation-range:entry 10% entry 45%; }
-            .offer, .about-grid > *, .builds .project, .ledger-lg tr { animation:settle linear both; animation-timeline:view(); animation-range:entry 0% entry 30%; }
-            .count-static { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); }
-            .count::before { content:attr(data-prefix); }
-            .count::after { content:counter(n) attr(data-suffix); counter-reset:n var(--n); animation:count linear both; animation-timeline:view(); animation-range:entry 15% entry 70%; }
+        footer { border-top: 1px solid var(--line); }
+        .footer { display: flex; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; padding-top: 28px; padding-bottom: 28px; color: var(--dim); font-size: 1.0625rem; }
+
+        /* Motion: the lights come up once on arrival, the signs warm as they come into view, and nothing else moves on its own. */
+        @keyframes lightsOn { from { opacity: 1; } to { opacity: 0; } }
+        @keyframes settle { from { transform: scale(1.07); } to { transform: none; } }
+        @keyframes glowOn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes signOn {
+          from { color: oklch(48% .06 66); text-shadow: 0 0 .03em oklch(90% .1 82 / 0), 0 0 .14em oklch(75% .15 62 / 0), 0 0 .42em oklch(75% .15 62 / 0); }
+          to { color: var(--lamp-core); text-shadow: 0 0 .03em oklch(90% .1 82 / .85), 0 0 .14em oklch(75% .15 62 / .55), 0 0 .42em oklch(75% .15 62 / .32); }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          .hero-dark { animation: lightsOn 2.8s var(--ease) .15s both; }
+          .hero-photo { animation: settle 22s var(--ease) both; }
+          .ask-field::before { animation: glowOn 2.4s var(--ease) 1.1s both; }
+          @supports (animation-timeline: view()) {
+            .sign-fig { animation: signOn linear both; animation-timeline: view(); animation-range: entry 30% cover 45%; }
           }
         }
+        @media (prefers-reduced-motion: reduce) {
+          html { scroll-behavior: auto; }
+          .w { animation: none; }
+          * { transition: none !important; }
+        }
 
-        /* Tablets and small laptops: the chapters stack, media first, and the steps read as plain sections. */
-        @media (max-width:1023px) {
-          .case-grid, .services-grid { grid-template-columns:1fr; gap:0; }
-          .case-media { position:static; height:auto; padding:0 0 10px; }
-          .case-media .shot { width:min(100%,720px); }
-          .services-text > p { margin-bottom:30px; }
-          .step, .step:last-child { min-height:0; align-items:flex-start; padding:28px 0; }
-          .steps { padding-bottom:20px; }
+        /* Below 1081px the text column covers the cabinet, so the window sits above the words as a band, as on phones. */
+        @media (max-width: 1080px) {
+          .hero { display: block; min-height: 0; }
+          .hero-scene { bottom: auto; height: 46svh; }
+          .hero-photo { object-position: 90% 46%; filter: brightness(.6) contrast(1.42) saturate(1.3) sepia(.42) hue-rotate(-7deg); -webkit-mask-image: radial-gradient(ellipse 80% 72% at 62% 36%, #000 38%, rgb(0 0 0 / .35) 72%, transparent 100%); mask-image: radial-gradient(ellipse 80% 72% at 62% 36%, #000 38%, rgb(0 0 0 / .35) 72%, transparent 100%); }
+          .hero-grade { background:
+            linear-gradient(0deg, oklch(16.5% .014 55) 0%, oklch(16.5% .014 55 / .55) 34%, oklch(16.5% .014 55 / 0) 70%),
+            linear-gradient(180deg, oklch(16.5% .014 55 / .85) 0%, oklch(16.5% .014 55 / 0) 30%); }
+          .hero-light { background: radial-gradient(ellipse 70% 50% at 60% 40%, oklch(78% .15 66 / .18), transparent 72%); }
+          .hero-inner { padding-top: calc(46svh - 96px); padding-bottom: 56px; }
+          .log { grid-template-columns: 1fr; gap: 14px; max-width: 640px; margin-top: 48px; }
+          .log ol { grid-template-columns: 1fr; }
+          .log li { padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+          .log li + li { margin-top: 14px; }
+          .client-a .client-body, .client-b, .services-grid, .contact-grid { grid-template-columns: 1fr; }
+          .client-b .screen { position: relative; top: auto; }
+          .services-text { position: static; }
+          .daybook-head { grid-template-columns: 1fr; }
+          .build { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+          .build-desc { grid-column: 1; }
+          .build-figs { grid-column: 2; grid-row: 1 / span 2; }
         }
-        @media (max-width:980px) {
-          .project { grid-template-columns:minmax(0,1fr) 220px; }
-          .project-desc { grid-column:1; }
-          .project .shot { grid-column:2; grid-row:1 / span 2; }
+
+        /* Tablets: a wide, short band shows the whole photo, so the figure at its left edge fades out. */
+        @media (min-width: 761px) and (max-width: 1080px) {
+          .hero-photo { -webkit-mask-image: radial-gradient(ellipse 58% 78% at 68% 36%, #000 40%, rgb(0 0 0 / .35) 72%, transparent 100%); mask-image: radial-gradient(ellipse 58% 78% at 68% 36%, #000 40%, rgb(0 0 0 / .35) 72%, transparent 100%); }
         }
-        @media (max-width:800px) {
-          .nav { grid-template-columns:1fr auto; } .nav-mid { display:none; }
-          .hero { background:var(--paper); }
-          .hero-img, .hero-shade { bottom:auto; height:48svh; }
-          .hero-img { object-position:50% 20%; }
-          .hero-toggle { top:100px; bottom:auto; }
-          .hero-inner { min-height:0; }
-          .hero-box { margin-top:24svh; }
-          h1 { font-size:clamp(2.25rem,9.5vw,4rem); }
-          .about-grid, .contact-grid { grid-template-columns:1fr; }
-          .step li { grid-template-columns:1fr; gap:2px; }
-          .offer { grid-template-columns:1fr; }
-          .project { grid-template-columns:1fr; gap:14px; padding:22px 0 26px; }
-          .project .shot { grid-column:1; grid-row:auto; }
-          .contact-grid { gap:60px; }
-          .contact-me { grid-template-columns:1fr; }
-          .contact-me .photo { width:160px; }
-          .footer { flex-direction:column; }
+
+        /* Small laptops: the conversation and the note under the ask box stay in the dark left of the window. */
+        @media (min-width: 1081px) and (max-width: 1279px) {
+          .ask-notes { max-width: 500px; }
+          .ask-note { max-width: 44ch; }
         }
-        @media (max-width:520px) {
-          .ledger td { font-size:1.25rem; }
-          .ledger-lg td { font-size:1.9rem; }
+
+        /* Phone */
+        @media (max-width: 760px) {
+          .top-inner { height: 68px; }
+          .mark { font-size: 1.5rem; }
+          .top nav { display: none; }
+          h1 { font-size: clamp(2.6rem, 11.4vw, 3.4rem); line-height: 1; }
+          .lead { margin-top: 18px; }
+          .ask { margin-top: 28px; }
+          .ask-field { padding-left: 14px; }
+          .ask-send { padding: 0 18px; min-width: 64px; }
+          .hero-actions { margin-top: 26px; gap: 6px 24px; }
+          .client-a .sign { grid-template-columns: 1fr; }
+          .client-a .sign-fig { font-size: clamp(7.5rem, 38vw, 10rem); }
+          .client-a .sign-label { padding: 10px 0 0; }
+          .client-b .sign-fig { font-size: clamp(5rem, 26vw, 7rem); }
+          .figs td { font-size: 1.75rem; }
+          .parts li { grid-template-columns: 1fr; }
+          .build { grid-template-columns: 1fr; padding: 20px 0; }
+          .build-desc, .build-figs { grid-column: 1; grid-row: auto; }
+          .daybook thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
+          .daybook, .daybook tbody, .daybook tr, .daybook td { display: block; width: auto; }
+          .daybook caption { display: block; }
+          .daybook tbody { border-top: 1px solid oklch(86% .115 80 / .45); }
+          .daybook tr { padding: 16px 0; }
+          .daybook tbody tr + tr { border-top: 1px solid var(--line); }
+          .daybook td, .daybook tbody tr + tr > td, .daybook tbody tr:last-child > td { padding: 0; border: 0; }
+          .db-date { display: flex !important; flex-wrap: wrap; align-items: baseline; gap: 0 12px; white-space: normal; }
+          .db-time { display: inline; margin: 0; }
+          .db-for { margin-top: 6px; }
+          .daybook td:last-child { margin-top: 2px; }
+          .offer { grid-template-columns: 1fr; padding: 22px 0; }
+          .me { grid-template-columns: 1fr; }
+          .me-photo { width: 180px; }
+          .contact h2 { font-size: clamp(3.25rem, 15vw, 4.5rem); }
+          .footer { flex-direction: column; }
         }
-        @media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto!important; transition:none!important; } }
       `}</style>
 
-      <div className="progress" aria-hidden="true" />
-      <TourRail chapters={chapters} />
+      <a className="skip" href="#content">Skip to the page</a>
 
-      <header className="site-header page">
-        <nav className="nav" aria-label="Main navigation">
-          <div className="wordmark">Alexander Grant</div>
-          <div className="nav-mid">Marketing and software for independent studios and shops</div>
-          <a href="/book">Book a call</a>
-        </nav>
+      <header className="top">
+        <div className="wrap top-inner">
+          <p className="mark">Alexander Grant</p>
+          <nav aria-label="Main navigation">
+            <a href="#work">Client work</a>
+            {hasNightShift && <a href="#daybook">The day book</a>}
+            <a href="#services">How I work</a>
+          </nav>
+          <a className="top-call" href="/book">Book a call</a>
+        </div>
       </header>
 
       <main id="content">
-      <section className="hero">
-        {heroImage()}
-        <div className="hero-shade" aria-hidden="true" />
-        <div className="page hero-inner">
-          <div className="hero-box">
-            <h1>I help independent studios and shops sell more.</h1>
-            <p className="hero-copy">I run your ads, search and email, and build software made to measure, fitted to the way your business already runs. Every month you get a plain report on what it did to your sales.</p>
-            <div className="hero-actions"><a className="button" href="/book">Book a 15 minute call</a><a className="textlink" href="#contact">Or send me a message</a></div>
-            <HeroLedger tabs={heroTabs} />
+        <section className="hero">
+          <div className="hero-scene">
+            {band && <Image className="hero-photo" src={band.src} alt={band.alt} fill sizes="(max-width: 1080px) max(100vw, 108vh), max(100vw, 233vh)" loading="eager" fetchPriority="high" />}
+            <div className="hero-grade" aria-hidden="true" />
+            <div className="hero-light" aria-hidden="true" />
+            <div className="hero-dark" aria-hidden="true" />
           </div>
-        </div>
-      </section>
 
-      <div className="page">
-        <section className="about" id="about">
-          <Folio name="Who I am" note="New York" />
-          <div className="about-grid">
-            <div>
-              <h2>One person for the marketing and the software.</h2>
-              <p className="about-copy" style={{ marginTop: 22 }}>I’m Alex. I work from New York with a small number of independent businesses at a time: shops, studios and services that are too big for off-the-shelf tools and too small for an agency.</p>
-              <p className="about-copy">I run the ads, search and email that bring customers in, and I build the booking, store and back-office software that keeps them. You get one report a month that covers both.</p>
-              <p className="about-copy">The software is made to measure. I start from how your staff and customers already do things and build to fit that, so nobody has to relearn their job.</p>
+          <div className="wrap hero-inner">
+            <div className="hero-text">
+              <h1>I put AI to work for independent shops and studios.</h1>
+              <p className="lead">I run your ads, search and email and build your software, with AI agents doing the routine work around the clock. You get what used to take a team, and a plain report each month on what it did to your sales.</p>
+              <AskBox />
+              <div className="hero-actions">
+                <a className="button-quiet" href="/book">Book a 15 minute call</a>
+                <a className="textlink" href="#contact">Or send me a message</a>
+              </div>
             </div>
-            <div>
-              {alex && <Image className="photo" src={alex.src} width={alex.width} height={alex.height} alt={alex.alt} sizes="(max-width: 800px) 100vw, (min-width: 1440px) 560px, 40vw" />}
-            </div>
+
+            {hasNightShift && (
+              <aside className="log" aria-labelledby="log-title">
+                <div>
+                  <h2 id="log-title">From my day book</h2>
+                  <p className="log-sub">Dated jobs done by my agents and scheduled runs.</p>
+                  <a className="textlink" href="#daybook">Read the day book</a>
+                </div>
+                <NightShiftLatest />
+              </aside>
+            )}
           </div>
-          {band && <Image className="photo" src={band.src} width={band.width} height={band.height} alt={band.alt} sizes="(min-width: 1440px) 1350px, 100vw" />}
         </section>
 
-        <section className="case" id="adventureline">
-          <Folio name="Client work" note="Marketing: ads, search and email" />
-          <div className="case-grid">
-            <div className="case-media">
-              <h2>Adventureline</h2>
-              <p>Outdoor apparel on Shopify, Australia<a className="site-link" href="https://adventureline.com.au" target="_blank" rel="noopener noreferrer">adventureline.com.au<span className="sr-only"> (opens in a new tab)</span></a></p>
-              <ProductVideo slug="adventureline" label="Adventureline" className="shot" />
-              <blockquote className="quote">“Numbers are moving in the right direction which is great. Thanks again for steering us in the right direction!”<cite>Matt Browne, Owner</cite></blockquote>
-            </div>
-            <div className="steps">
-              <Step kicker="Where they started" title="Ads that nobody could tie to sales.">
-                <p>A well-loved outdoor brand with a Shopify store, spending on Google and Meta every month without a clear line from the spend to the orders. The owners wanted to spend less and sell more, and to understand which was which.</p>
-              </Step>
-              <Step kicker="What I run" title="Ads, search and email, reported monthly.">
-                <p>I took over the Google and Meta accounts, rebuilt the campaigns around the products that actually sell, rewrote 22 collections and 57 products for search, and fixed the email automations that had been promising a discount code that didn’t exist. Once a month the owners get a one-page report in plain words: what we spent, what it brought in, what changes next.</p>
+        <section className="signs" id="work" aria-label="Client work">
+          <article className="wrap client client-a" aria-labelledby="adventureline">
+            <h2 id="adventureline">Adventureline</h2>
+            <p className="client-where">Outdoor apparel on Shopify, Australia. <a href="https://adventureline.com.au" target="_blank" rel="noopener noreferrer">adventureline.com.au{opensNewTab}</a></p>
+            <p className="sign"><span className="sign-fig">+69%</span><span className="sign-label">July sales, year on year</span></p>
+            <div className="client-body">
+              <div className="client-story">
+                <h3>The biggest month in the brand’s history.</h3>
+                <p>A well-loved outdoor brand was spending on Google and Meta every month without a clear line from the spend to the orders. I took over the accounts, rebuilt the campaigns around the products that actually sell, rewrote 22 collections and 57 products for search, and fixed the email automations that had been promising a discount code that didn’t exist.</p>
+                <p>June set a record. When the owners asked to spend less, I cut Google ad spend by 29% from June to July and each dollar of ads brought in more sales than before. Once a month they get a one-page report in plain words: what we spent, what it brought in, what changes next.</p>
                 <p className="more">More on <Link href="/shopify-marketing-for-independent-stores">Shopify SEO, ads and email for independent stores</Link>.</p>
-              </Step>
-              <Step kicker="What changed" title="The biggest month in the brand’s history.">
-                <p>June set a record. When the owners asked to spend less, I cut Google ad spend by 29% from June to July and each dollar of ads brought in more sales than before. Organic search position roughly halved year on year.</p>
-                <Ledger rows={adventureline} large />
-              </Step>
+                <table className="figs">
+                  <caption className="sr-only">Adventureline, more figures</caption>
+                  <tbody>
+                    <tr><th scope="row">July orders, year on year</th><td>+84%</td></tr>
+                    <tr><th scope="row">Winter season sales</th><td>+34%</td></tr>
+                    <tr><th scope="row">Search position, July, year on year</th><td>31 to 17</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <ScreenVideo slug="adventureline" label="Adventureline" />
+                <blockquote className="quote">“Numbers are moving in the right direction which is great. Thanks again for steering us in the right direction!”<cite>Matt Browne, Owner</cite></blockquote>
+              </div>
             </div>
-          </div>
-        </section>
+          </article>
 
-        <section className="case case-end" id="playday">
-          <Folio name="Client work" note="Software: bookings and payments" />
-          <div className="case-grid">
-            <div className="case-media">
-              <h2>Playday</h2>
-              <p>Children’s art studios, New York and Hoboken<a className="site-link" href="https://www.playday.com" target="_blank" rel="noopener noreferrer">playday.com<span className="sr-only"> (opens in a new tab)</span></a></p>
-              <ProductVideo slug="playday" label="Playday" className="shot" />
-              <blockquote className="quote">“Thanks so much for the incredible work you are putting into this.”<cite>Megan Smith, Director of Family Relations</cite></blockquote>
-            </div>
-            <div className="steps">
-              <Step kicker="Where they started" title="Six studios, a Wix site for each, and a lot done by hand.">
-                <p>Classes, camps and birthday parties across six studios, booked through forms and phone calls, paid in a mix of ways, and tracked by staff in spreadsheets. Every new studio meant more of the same work.</p>
-              </Step>
-              <Step kicker="What I built" title="One booking system, written for how the studios actually work.">
-                <p>I replaced the Wix sites with one platform I built for them. Families book and pay online. Staff run every studio from one admin.</p>
+          <article className="wrap client client-b" aria-labelledby="playday">
+            <ScreenVideo slug="playday" label="Playday" />
+            <div>
+              <h2 id="playday">Playday</h2>
+              <p className="client-where">Children’s art studios, New York and Hoboken. <a href="https://www.playday.com" target="_blank" rel="noopener noreferrer">playday.com{opensNewTab}</a></p>
+              <p className="sign"><span className="sign-fig">30,844</span><span className="sign-label">People using it since the August launch</span></p>
+              <div className="client-story">
+                <h3>One booking system, written for how the studios actually work.</h3>
+                <p>Six studios each had a Wix site, and staff tracked classes, camps and parties in spreadsheets. I replaced them with one platform. Families book and pay online, staff run every studio from one admin, and the confirmations, reminders and review requests go out on their own.</p>
+                <p>The new Tribeca studio opened on it and was full for its first weekend.</p>
                 <p className="more">More on <Link href="/wix-booking-alternative">moving off Wix Bookings</Link> and <Link href="/custom-booking-software-for-studios">booking software for art and class studios</Link>.</p>
-                <ul>
-                  <li><b>Bookings</b><span>Classes, camps, birthday parties, class packs and memberships, with waitlists when a session fills</span></li>
-                  <li><b>Payments</b><span>Square checkout, gift cards, promo codes, sibling discounts and recurring membership billing</span></li>
-                  <li><b>Invoicing</b><span>Party deposits and final invoices, partner invoices, all tracked from enquiry to paid</span></li>
-                  <li><b>Scheduling</b><span>One calendar across every studio, with teachers, capacity and check-in per session</span></li>
+                <ul className="parts">
+                  {playdayParts.map(([name, what]) => <li key={name}><b>{name}</b><span>{what}</span></li>)}
                 </ul>
-              </Step>
-              <Step kicker="What runs on its own" title="Confirmations, reminders and review requests.">
-                <p>Confirmation emails go out with a QR code for check-in. Text reminders go the day before, inside quiet hours. Review requests follow a first visit. Staff get an alert when a party enquiry or a waitlist spot needs a human.</p>
-              </Step>
-              <Step kicker="What changed" title="The new Tribeca studio opened on it and was full for its first weekend.">
-                <p>Studios have moved onto it one by one since August, each one bringing its families across. Managers see takings per studio, bookings per class and who is coming tomorrow. Parents see their bookings, credits and receipts in one place.</p>
-                <Ledger rows={playday} large />
-              </Step>
+                <table className="figs">
+                  <caption className="sr-only">Playday, more figures</caption>
+                  <tbody>
+                    <tr><th scope="row">Studios live on it</th><td>8</td></tr>
+                    <tr><th scope="row">Families booked, Tribeca opening weekend</th><td>35</td></tr>
+                    <tr><th scope="row">Children added by their families</th><td>2,277</td></tr>
+                  </tbody>
+                </table>
+                <blockquote className="quote">“Thanks so much for the incredible work you are putting into this.”<cite>Megan Smith, Director of Family Relations</cite></blockquote>
+              </div>
             </div>
-          </div>
+          </article>
         </section>
 
-        <section className="services" id="services">
-          <Folio name="How I work" note="Marketing and software" />
-          <div className="services-grid">
-            <div className="services-text">
-              <h2>What you can hire me for.</h2>
-              <p>Everything I do for a client is measured in what shows up in the till. If a service doesn’t move that number, I’ll tell you, and we stop doing it.</p>
-              <p className="more">More on <Link href="/custom-software-for-small-business">custom software for small business</Link>, or read the <Link href="/articles">articles</Link> on how the work goes.</p>
-            </div>
-            <ul className="offers">
-              {services.map(([title, body]) => (
-                <li className="offer" key={title}>
-                  <h3>{title}</h3>
-                  <p>{body}</p>
+        <section className="builds" id="builds" aria-labelledby="builds-title">
+          <div className="wrap">
+            <h2 id="builds-title">Other sites and apps I’ve built.</h2>
+            <ul className="build-list">
+              {builds.map(b => (
+                <li className="build" key={b.name}>
+                  <div>
+                    <h3><a href={b.href} target="_blank" rel="noopener noreferrer">{b.name}{opensNewTab}</a></h3>
+                    <p className="build-site" aria-hidden="true">{b.site}</p>
+                  </div>
+                  <p className="build-desc">{b.desc}</p>
+                  {b.figs && (
+                    <dl className="build-figs">
+                      {b.figs.map(([label, figure]) => <div key={label}><dt>{label}</dt><dd>{figure}</dd></div>)}
+                    </dl>
+                  )}
                 </li>
               ))}
             </ul>
           </div>
         </section>
 
-        <section className="builds" id="builds">
-          <Folio name="More builds" note={`${work.length} sites and apps`} />
-          <h2>Other sites and apps I’ve built.</h2>
-          <div className="work-list">{work.map(([name,desc,href,slug,site])=><div className="project" key={name}><h3 className="project-name"><a className="project-link" href={href} target="_blank" rel="noopener noreferrer">{name}<span className="sr-only"> (opens in a new tab)</span></a></h3><span><span className="project-desc">{desc}</span><span className="project-site" aria-hidden="true">{site}</span></span><ProductVideo slug={slug} label={name} className="shot" /></div>)}</div>
-        </section>
-      </div>
+        {hasNightShift && (
+          <section className="daybook-sec" id="daybook" aria-labelledby="daybook-title">
+            <div className="wrap">
+              <div className="daybook-head">
+                <h2 id="daybook-title">The day book</h2>
+                <p>What the agents did, line by line. Each line is a job an AI agent did under my direction, or a scheduled run did on its own, on the date shown. It is the steady work behind the numbers above.</p>
+              </div>
+              <NightShift />
+            </div>
+          </section>
+        )}
 
-      <section className="contact" id="contact"><div className="contact-inner"><Folio name="Talk to me" note="Call, email or WhatsApp" /><div className="contact-grid"><div><h2>Tell me about your business.</h2><div className="contact-me">{seated && <Image className="photo" src={seated.src} width={seated.width} height={seated.height} alt={seated.alt} sizes="(max-width: 560px) 160px, 220px" />}<div><p className="contact-copy">Book a free 15 minute call, or send me a message about what you sell and what isn’t working. I’ll tell you honestly whether I can help.</p><p className="contact-book"><a className="button" href="/book">Book a 15 minute call</a></p><a className="email" href="mailto:alexandergrantapp@gmail.com">alexandergrantapp@gmail.com</a></div></div></div><div className="form-wrap"><WhatsAppForm /></div></div></div></section>
+        <section className="services" id="services" aria-labelledby="services-title">
+          <div className="wrap services-grid">
+            <div className="services-text">
+              <h2 id="services-title">What you can hire me for.</h2>
+              <p>Everything I do for a client is measured in what shows up in the till. If a service doesn’t move that number, I’ll tell you, and we stop doing it.</p>
+              <p className="more">More on <Link href="/custom-software-for-small-business">custom software for small business</Link>, or read the <Link href="/articles">articles</Link> on how the work goes.</p>
+            </div>
+            <ul className="offers">
+              {services.map(s => (
+                <li className={s.lit ? 'offer offer-lit' : 'offer'} key={s.title}>
+                  <h3>{s.title}</h3>
+                  <p>{s.body}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="report" aria-labelledby="report-title">
+          <div className="wrap">
+            <h2 id="report-title">Not ready to talk yet? <Link href="/site-report">Get a free report on your website.</Link></h2>
+            <p>Type in your website’s address and in about half a minute read a short report in plain English: how it shows up on Google, how easy it is to book or buy, speed and trust. Free.</p>
+          </div>
+        </section>
+
+        <section className="contact" id="contact" aria-labelledby="contact-title">
+          <div className="wrap">
+            <h2 id="contact-title">Tell me about your business.</h2>
+            <div className="contact-grid">
+              <div className="me">
+                {seated && <div className="me-photo"><Image src={seated.src} width={seated.width} height={seated.height} alt={seated.alt} sizes="(max-width: 760px) 180px, 230px" /></div>}
+                <div>
+                  <p>I’m Alex. I work from New York with a small number of independent businesses at a time: shops, studios and services that are too big for off-the-shelf tools and too small for an agency.</p>
+                  <p>I run the ads, search and email that bring customers in, and I build the booking, store and back-office software that keeps them. AI agents do the routine part of both: the checking, the chasing, the first drafts, the reminders. That is how one person covers what used to take a team, and why the work carries on after you close.</p>
+                </div>
+              </div>
+              <div>
+                <p className="contact-copy">Book a free 15 minute call, or send me a message about what you sell and what isn’t working. I’ll tell you honestly whether I can help.</p>
+                <div className="contact-ways">
+                  <a className="button" href="/book">Book a 15 minute call</a>
+                  <a className="email" href="mailto:alexandergrantapp@gmail.com">alexandergrantapp@gmail.com</a>
+                </div>
+                <div className="wa">
+                  <p className="wa-title">Or send me a message on WhatsApp</p>
+                  <WhatsAppForm />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
-      <footer><div className="footer"><span>Alexander Grant</span><span>New York, working internationally</span><span>© 2026</span></div></footer>
+
+      <footer><div className="wrap footer"><span>Alexander Grant</span><span>New York, working internationally</span><span>© 2026</span></div></footer>
     </>
   )
 }

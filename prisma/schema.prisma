@@ -529,3 +529,15 @@ model MeetupRecapItem {
 
   @@index([recapId, position])
 }
+
+/// One row per public AI request. Used for rate limits and so Alex can read what visitors asked.
+model PublicRequest {
+  id        String   @id @default(cuid())
+  kind      String   // 'ask' | 'site_report' | 'site_report_lead'
+  ipHash    String?
+  input     String   // the visitor's last message, or the address. Capped at 1000 chars.
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
+  @@index([ipHash, createdAt])
+}

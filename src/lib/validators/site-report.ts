@@ -1,0 +1,123 @@
+import { z } from 'zod'
+import { cleanText } from '@/lib/validators/ask'
+
+export type ReportArea = 'search' | 'conversion' | 'speed' | 'trust'
+export type ReportFinding = { area: ReportArea; title: string; detail: string; severity: 'high' | 'medium' | 'low' }
+export type SiteReport = {
+  url: string
+  host: string
+  fetchedAt: string
+  summary: string
+  findings: ReportFinding[]
+  firstFix: string
+}
+export type SiteReportRequest = { url: string }
+export type SiteReportLead = { email: string; name?: string; url: string; company?: string }
+
+export const REPORT_AREAS = ['search', 'conversion', 'speed', 'trust'] as const
+export const SEVERITIES = ['high', 'medium', 'low'] as const
+
+export const REPORT_LIMITS = { title: 120, detail: 700, summary: 800, firstFix: 500, minFindings: 4, maxFindings: 8 } as const
+
+export const SITE_URL_INVALID = 'Please enter a website address, like yourshop.com.'
+export const LEAD_INVALID = 'Please check your email address and try again.'
+
+// Names that only mean something on a private network. Anything else is judged by the address it resolves to.
+const LOCAL_NAMES = ['localhost', '.localhost', '.local', '.internal', '.home.arpa']
+
+/**
+ * Whether a URL is the kind of address the site report will fetch: http or https on the
+ * default port, no credentials, and a host that is an IP literal or a dotted public-looking
+ * name. Says nothing about where the name resolves; safe-fetch checks that on every hop.
+ */
+export function isAllowedUrlShape(url: URL): boolean {
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+  if (url.username || url.password || url.port !== '') return false
+  const host = url.hostname.replace(/\.$/, '')
+  if (!host || host.length > 253) return false
+  if (host.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return true
+  if (!host.includes('.')) return false
+  return !LOCAL_NAMES.some(name => (name.startsWith('.') ? host.endsWith(name) : host === name))
+}
+
+/** A typed address as an absolute URL, or null. A bare domain gets https://. The fragment is dropped. */
+export function normaliseSiteUrl(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 2048 || /\s/.test(trimmed)) return null
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  let url: URL
+  try {
+    url = new URL(withScheme)
+  } catch {
+    return null
+  }
+  if (!isAllowedUrlShape(url)) return null
+  url.hostname = url.hostname.replace(/\.$/, '')
+  url.hash = ''
+  return url.toString()
+}
+
+const siteUrl = z
+  .string()
+  .max(2048, SITE_URL_INVALID)
+  .transform((value, ctx) => {
+    const url = normaliseSiteUrl(value)
+    if (url) return url
+    ctx.addIssue({ code: 'custom', message: SITE_URL_INVALID })
+    return z.NEVER
+  })
+
+export const siteReportRequestSchema = z.object({ url: siteUrl }) satisfies z.ZodType<SiteReportRequest>
+
+export const reportFindingSchema = z.object({
+  area: z.enum(REPORT_AREAS),
+  title: z.string().min(1).max(REPORT_LIMITS.title),
+  detail: z.string().min(1).max(REPORT_LIMITS.detail),
+  severity: z.enum(SEVERITIES),
+}) satisfies z.ZodType<ReportFinding>
+
+export const siteReportSchema = z.object({
+  url: z.string().min(1),
+  host: z.string().min(1),
+  fetchedAt: z.iso.datetime(),
+  summary: z.string().min(1).max(REPORT_LIMITS.summary),
+  findings: z.array(reportFindingSchema).min(REPORT_LIMITS.minFindings).max(REPORT_LIMITS.maxFindings),
+  firstFix: z.string().min(1).max(REPORT_LIMITS.firstFix),
+}) satisfies z.ZodType<SiteReport>
+
+/** `company` is a honeypot: hidden from people, so only a bot fills it in. */
+export const siteReportLeadSchema = z.object({
+  email: z
+    .string()
+    .max(254, LEAD_INVALID)
+    .transform(value => value.trim().toLowerCase())
+    .pipe(z.email(LEAD_INVALID)),
+  name: z
+    .string()
+    .max(200, 'Please shorten your name.')
+    .optional()
+    .transform(value => (value ? cleanText(value).replace(/\s+/g, ' ').trim() : ''))
+    .pipe(z.string().max(80, 'Please shorten your name.'))
+    .transform(value => value || undefined),
+  url: siteUrl,
+  company: z.string().max(500).optional(),
+}) satisfies z.ZodType<SiteReportLead>
+
+export function parseSiteReportRequest(body: unknown): { ok: true; data: SiteReportRequest } | { ok: false; error: string } {
+  const parsed = siteReportRequestSchema.safeParse(body, { error: () => SITE_URL_INVALID })
+  if (parsed.success) return { ok: true, data: parsed.data }
+  return { ok: false, error: parsed.error.issues[0]?.message ?? SITE_URL_INVALID }
+}
+
+/** Checked before the schema, so a bot that fills the honeypot is never told what else it got wrong. */
+export function isHoneypotFilled(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null || !('company' in body)) return false
+  const company = (body as { company: unknown }).company
+  return typeof company === 'string' ? company.trim() !== '' : company !== undefined && company !== null
+}
+
+export function parseSiteReportLead(body: unknown): { ok: true; data: SiteReportLead } | { ok: false; error: string } {
+  const parsed = siteReportLeadSchema.safeParse(body, { error: () => LEAD_INVALID })
+  if (parsed.success) return { ok: true, data: parsed.data }
+  return { ok: false, error: parsed.error.issues[0]?.message ?? LEAD_INVALID }
+}

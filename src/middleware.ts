@@ -10,6 +10,8 @@ const PUBLIC_API: Route[] = [
   ['POST', /^\/api\/portal\/billing-portal$/],
   ['POST', /^\/api\/work-logs$/],
   ['POST', /^\/api\/resources(\/analyze)?$/],
+  ['POST', /^\/api\/ask$/],
+  ['POST', /^\/api\/site-report(\/lead)?$/],
 ]
 
 // Client portal calls. The handler compares x-portal-token to the owning client's token.

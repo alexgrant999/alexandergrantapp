@@ -8,7 +8,7 @@ export default function PrivacyPage() {
   return (
     <main className="max-w-2xl mx-auto px-6 py-16 text-sm text-gray-700 leading-relaxed">
       <h1 className="text-2xl font-semibold text-gray-900 mb-2">Privacy Policy</h1>
-      <p className="text-gray-500 mb-8">Last updated: July 2026</p>
+      <p className="text-gray-500 mb-8">Last updated: December 2026</p>
 
       <section className="mb-8">
         <h2 className="font-semibold text-gray-900 mb-2">Who We Are</h2>
@@ -86,6 +86,20 @@ export default function PrivacyPage() {
           you tick the box asking for a text reminder, we also collect your mobile number and send
           one text an hour before the call. The number is used for that reminder only, and you can
           reply STOP to opt out.
+        </p>
+        <p className="mt-3">
+          <strong>Questions on the homepage:</strong> when you type a question into the box on the
+          homepage, your messages are sent to our AI provider (Anthropic) to write the reply. Each
+          question is saved with the date and time and a one-way hash of your IP address, so that
+          we can read what people ask and stop misuse. The raw IP address is not retained.
+        </p>
+        <p className="mt-3">
+          <strong>Website reports:</strong> when you enter a website address at
+          alexandergrant.app/site-report, we fetch that page once and send its content to the same
+          AI provider (Anthropic) to write the report. The address is saved with the date and time
+          and a one-way hash of your IP address, so that we can stop misuse. The report itself is
+          not saved. If you leave your email address to ask for the full report, your email address
+          and name (if you give one) are saved with the request and sent to Alexander Grant only.
         </p>
       </section>
 
