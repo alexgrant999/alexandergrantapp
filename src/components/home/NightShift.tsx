@@ -1,10 +1,9 @@
 import { NIGHT_SHIFT, type NightShiftEntry } from '@/lib/night-shift'
 
 const MIN_ENTRIES = 4
-const SHOWN = 8
-const IN_HERO = 3
+const SHOWN = 5
 
-/** The day book, its strip in the hero and its menu link only appear once there is enough real work to show. */
+/** The day book and its menu link only appear once there is enough real work to show. */
 export const hasNightShift = NIGHT_SHIFT.length >= MIN_ENTRIES
 
 const dayFormat = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -46,24 +45,5 @@ export function NightShift() {
         ))}
       </tbody>
     </table>
-  )
-}
-
-// The three latest lines of the same record, set along the foot of the hero.
-export function NightShiftLatest() {
-  if (!hasNightShift) return null
-  return (
-    <ol>
-      {latest(IN_HERO).map(e => (
-        <li key={`${stamp(e)}-${e.did}`}>
-          <p className="log-when">
-            <When e={e} />
-            {e.time && <span><span className="sr-only">, </span>{e.time}<span className="sr-only"> New York time</span></span>}
-          </p>
-          <p className="log-did">{curl(e.did)}</p>
-          <p className="log-for">For {curl(e.client.charAt(0).toLowerCase() + e.client.slice(1))}</p>
-        </li>
-      ))}
-    </ol>
   )
 }

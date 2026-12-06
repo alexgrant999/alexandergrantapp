@@ -20,7 +20,7 @@ An ongoing growth partnership: paid advertising (Google, Meta), SEO, email and S
 
 ## Brand voice
 
-Plain-spoken, seasoned, commercial. Three physical-object words: a shop window lit after closing, a day book open on the counter, a firm handshake. Warm and dark, with light only on what is switched on. Numbers are the star; adjectives are suspect. First person singular ("I run your ads"), never agency-speak ("we leverage synergies").
+Plain-spoken, seasoned, commercial. Three physical-object words: a shop window lit after closing, a day book open on the counter, a firm handshake. Warm and dark, with light only on what is switched on. The homepage speaks to the gut first: how it felt before, how it feels now, in the owner's words where there are any. One figure per client at most, and adjectives are still suspect. First person singular ("I run your ads"), never agency-speak ("we leverage synergies").
 
 ## Tone rules
 
@@ -38,7 +38,7 @@ Plain-spoken, seasoned, commercial. Three physical-object words: a shop window l
 
 ## Strategic principles
 
-- Real numbers from real engagements beat any amount of copy. Client-approved figures only.
+- A real outcome from a real engagement beats any amount of copy, told as a feeling with one figure behind it. Client-approved figures only.
 - One call to action: start a conversation (a booked call, WhatsApp or email). The ask box in the hero and the free site report are ways into that same conversation, not rival actions: each one ends at the call. No pricing pages, no funnels.
 - AI is shown at work, not described. The ask box answers, the day book lists dated jobs. A record is never dressed up as a live feed.
 - The site itself is a work sample. It should feel considered and fast.

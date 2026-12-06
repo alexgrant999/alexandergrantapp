@@ -53,7 +53,7 @@ Nothing on the page is smaller than 1.0625rem (17px).
 | lead | clamp(1.125rem, 1.35vw, 1.25rem) | hero lead, contact copy (1.25rem) |
 | h3 | clamp(1.5rem, 2.4vw, 2.25rem) | story headings, offers, builds |
 | h2 | clamp(2.25rem, 4.4vw, 4.25rem) | section headings |
-| h1 | clamp(2.75rem, 5.1vw, 5.1rem), 2.6rem floor on phones | the one H1 |
+| h1 | clamp(3rem, 6.2vw, 6.25rem), 2.6rem floor on phones | the one H1 |
 | close | clamp(3.25rem, 8vw, 8rem) | "Tell me about your business." only |
 | sign | clamp(5.5rem, 24vw, 22rem) | a client's headline figure |
 
@@ -71,14 +71,13 @@ Headings: line-height .92 to 1.1, `text-wrap: balance`. Figures: `font-variant-n
 ## Components
 
 - **Header**: over the hero, wordmark left, three section links in dim, "Book a call" in lamp, underlined. On phones the section links go.
-- **Hero**: the bakery window photo (`band`), graded warm and masked so only the cabinet stays lit, with a warm light over it. The H1, the lead, the ask box, then a quiet outline "Book a 15 minute call" and an underlined "Or send me a message". The photo layer keeps one screen's height so a long conversation grows the hero without moving the window.
+- **Hero**: the bakery window photo (`band`), graded warm and masked so only the cabinet stays lit, with a warm light over it. The H1 is a feeling, not a list of services ("Lock up and go home. The work carries on."). Then the lead, the ask box, a quiet outline "Book a 15 minute call" and an underlined "Or send me a message". The photo layer keeps one screen's height so a long conversation grows the hero without moving the window.
 - **Ask box**: one lit field. Bold label above ("What do you sell, and what isn't working?", then "Write back"), the field with a lamp border and a bloom glow, the Ask button inside it on the right. The button is lamp when there is something to send and goes to `--line` with dim text while the box is empty or writing back (the `aria-disabled` pattern, so focus is never lost). The note under it says who answers and that questions are saved. Each question sits above its reply in dim; the reply is body text, each word arriving lamp-core and cooling to cream. Replies are plain text, never parsed or linked. Errors show the server's sentence plus one booking link. No bubbles, avatars, typing dots or icons.
-- **Day book strip**: along the foot of the hero, under a faint lamp rule. "From my day book", one line saying what it is, "Read the day book", then the three latest entries from `src/lib/night-shift.ts` in three ruled columns. Stacks on tablets.
-- **Day book**: a ruled table on `--night-2` under a pool of lamplight. Date in Imbue 600 with the time beneath in dim, who it was for in dim, what was done in cream. Latest 8 entries. On phones each entry stacks. The section, the strip and the menu link are all left out under 4 entries. It is a dated record, never a live feed.
-- **Client sign**: the client's headline figure in Imbue 400, lamp-core, glowing, with a bold label beside or under it. One per client, and the loudest thing in its view.
-- **Figures table**: label left in dim, figure right in Imbue lamp, unlit. Opens with a lamp rule, `--line` between rows.
+- **Day book**: a ruled table on `--night-2` under a pool of lamplight. Date in Imbue 600 with the time beneath in dim, who it was for in dim, what was done in cream. Latest 5 entries from `src/lib/night-shift.ts`. On phones each entry stacks. The section and the menu link are left out under 4 entries. It is a dated record, never a live feed.
+- **Client sign**: one figure or one word ("+69%", "Full") in Imbue 400, lamp-core, glowing, with a bold label beside or under it. One per client, and the loudest thing in its view. On the homepage it is the only number a client gets: the story under it is two short paragraphs about how it felt before and after, then the client's own words set large. No figures tables or feature lists there.
+- **Figures table**: label left in dim, figure right in Imbue lamp, unlit. Opens with a lamp rule, `--line` between rows. Used on the booking pages, not on the homepage.
 - **Screen video**: 16 by 10, muted, loop, plays only while 40% in view, never under reduced motion. A worded Play or Pause button in the corner on `--night` with a cream border, 44px tall.
-- **Builds index**: name (link, new tab) and site in the left column, one sentence in the middle, figures on the right where there are any, as a compact figures list. Ruled rows.
+- **Builds index**: name (link, new tab) and site in the left column, one sentence on the right. No figures. Ruled rows.
 - **Offers**: ruled list, name left in Imbue, description right in dim. The agents line is the lit one: lamp-core heading with a soft glow, cream description.
 - **Site report line**: on `--night-2`, one large sentence whose second half is the link, underlined in lamp.
 - **Close**: the largest heading on the page, the photo of Alex graded warm, the copy, the one lamp button ("Book a 15 minute call") with a bloom, the email, then the WhatsApp form with underlined fields and an outline button.
@@ -91,7 +90,7 @@ A client's sign figure, and the ask field while it is lit. Headlines are the nex
 
 ## Rhythm
 
-Consecutive sections differ in at least two of density, column count, background and headline size. Hero (photo, full screen), signs (airy, huge figures), builds (dense three-column index), day book (lifted background, table), services (two columns, sticky heading), site report (lifted background, one sentence), close (largest heading, two columns).
+Consecutive sections differ in at least two of density, column count, background and headline size. Hero (photo, full screen), signs (airy, huge figures), builds (ruled two-column index), day book (lifted background, table), services (two columns, sticky heading), site report (lifted background, one sentence), close (largest heading, two columns).
 
 ## Motion
 
