@@ -8,11 +8,11 @@ The homepage (`src/app/page.tsx`), the free site report (`src/app/site-report`, 
 
 ## Direction: After hours
 
-The shop is shut, the lights are low, and the work is still getting done. A bakery window at night with the cabinet light left on, and a day book open on the counter.
+The shop is shut, the lights are low, and the work is still getting done. A bakery window at night with the cabinet light left on.
 
 Light carries meaning. Only what is switched on is lit: the ask box, a client's figure, the booking button in the close, and the agents line in the services list. Everything else sits in the dark at full reading contrast. One lit thing per view.
 
-Reference objects: a lit shop window after closing, a cabinet light, a dated day book.
+Reference objects: a lit shop window after closing, a cabinet light.
 
 ## Colour
 
@@ -21,7 +21,7 @@ Defined once on `:root` in the page's own style block. These names and values ar
 | Token | Value | Use |
 |---|---|---|
 | `--night` | `oklch(16.5% .014 55)` | Page background. Warm brown-black, never neutral black. |
-| `--night-2` | `oklch(20% .017 58)` | Lifted sections: the day book, the site report line. |
+| `--night-2` | `oklch(20% .017 58)` | Lifted sections: the site report line. |
 | `--field` | `oklch(21.5% .02 65)` | Inside the ask field. |
 | `--line` | `oklch(34% .02 62)` | Rules between rows, the disabled button. |
 | `--cream` | `oklch(93% .02 82)` | Text, headings, outline buttons. |
@@ -41,7 +41,7 @@ Light comes from radial glows and box shadows in `--bloom`. A warm radial pool a
 
 Two families, loaded from Google Fonts in `src/app/layout.tsx`.
 
-- **Imbue** (display): headings, client figures, figures in tables, quotations, the wordmark. Weight 500 for headings, 400 for figures and quotes, 600 for the wordmark and the day book dates. Optical size follows the font size.
+- **Imbue** (display): headings, client figures, figures in tables, quotations, the wordmark. Weight 500 for headings, 400 for figures and quotes, 600 for the wordmark. Optical size follows the font size.
 - **Commissioner** (sans): body, labels, navigation, form controls, buttons. Weight 400 and 700 only. No italics: it has no italic files and the browser would fake them.
 
 Nothing on the page is smaller than 1.0625rem (17px).
@@ -57,12 +57,12 @@ Nothing on the page is smaller than 1.0625rem (17px).
 | close | clamp(3.25rem, 8vw, 8rem) | "Tell me about your business." only |
 | sign | clamp(5.5rem, 24vw, 22rem) | a client's headline figure |
 
-Headings: line-height .92 to 1.1, `text-wrap: balance`. Figures: `font-variant-numeric: lining-nums tabular-nums`. Day book apostrophes are set as typographic ones.
+Headings: line-height .92 to 1.1, `text-wrap: balance`. Figures: `font-variant-numeric: lining-nums tabular-nums`.
 
 ## Space and shape
 
 - Page width `min(1440px, 100%)` with `--gutter` each side.
-- Section padding varies on purpose: the client signs are the most generous, `clamp(96px, 12vw, 190px)`; the builds index, day book and services are tighter. Equal padding everywhere is the tell of an averaged layout.
+- Section padding varies on purpose: the client signs are the most generous, `clamp(96px, 12vw, 190px)`; the builds index and services are tighter. Equal padding everywhere is the tell of an averaged layout.
 - Lists are separated by rules, not gaps or cards.
 - Radius: 2px on buttons, 3px on the ask field. 0 everywhere else. No cards, no pills.
 - Shadows: none for elevation. The only shadows are glows on lit things.
@@ -73,12 +73,12 @@ Headings: line-height .92 to 1.1, `text-wrap: balance`. Figures: `font-variant-n
 - **Header**: over the hero, wordmark left, three section links in dim, "Book a call" in lamp, underlined. On phones the section links go.
 - **Hero**: the bakery window photo (`band`), graded warm and masked so only the cabinet stays lit, with a warm light over it. The H1 is a feeling, not a list of services ("Lock up and go home. The work carries on."). Then the lead, the ask box, a quiet outline "Book a 15 minute call" and an underlined "Or send me a message". The photo layer keeps one screen's height so a long conversation grows the hero without moving the window.
 - **Ask box**: one lit field. Bold label above ("What do you sell, and what isn't working?", then "Write back"), the field with a lamp border and a bloom glow, the Ask button inside it on the right. The button is lamp when there is something to send and goes to `--line` with dim text while the box is empty or writing back (the `aria-disabled` pattern, so focus is never lost). The note under it says who answers and that questions are saved. Each question sits above its reply in dim; the reply is body text, each word arriving lamp-core and cooling to cream. Replies are plain text, never parsed or linked. Errors show the server's sentence plus one booking link. No bubbles, avatars, typing dots or icons.
-- **Day book**: a ruled table on `--night-2` under a pool of lamplight. Date in Imbue 600 with the time beneath in dim, who it was for in dim, what was done in cream. Latest 5 entries from `src/lib/night-shift.ts`. On phones each entry stacks. The section and the menu link are left out under 4 entries. It is a dated record, never a live feed.
 - **Client sign**: one figure or one word ("+69%", "Full") in Imbue 400, lamp-core, glowing, with a bold label beside or under it. One per client, and the loudest thing in its view. On the homepage it is the only number a client gets: the story under it is two short paragraphs about how it felt before and after, then the client's own words set large. No figures tables or feature lists there.
 - **Figures table**: label left in dim, figure right in Imbue lamp, unlit. Opens with a lamp rule, `--line` between rows. Used on the booking pages, not on the homepage.
 - **Screen video**: 16 by 10, muted, loop, plays only while 40% in view, never under reduced motion. A worded Play or Pause button in the corner on `--night` with a cream border, 44px tall.
 - **Builds index**: name (link, new tab) and site in the left column, one sentence on the right. No figures. Ruled rows.
 - **Offers**: ruled list, name left in Imbue, description right in dim. The agents line is the lit one: lamp-core heading with a soft glow, cream description.
+- **Landing pages** (`src/components/landing`): the same gut level rule as the homepage. The H1 keeps the words people search for, the lead says how it feels today. Each proof is a screenshot, the client's name, one lit sign (a figure or a word), two sentences and the client's words where there are any. No figures tables. Lists stay to five lines or fewer.
 - **Site report line**: on `--night-2`, one large sentence whose second half is the link, underlined in lamp.
 - **Close**: the largest heading on the page, the photo of Alex graded warm, the copy, the one lamp button ("Book a 15 minute call") with a bloom, the email, then the WhatsApp form with underlined fields and an outline button.
 - **Booking pages** (`/book`, thanks, manage, and the flow embedded in landing pages; `src/components/booking/BookingStyles.tsx`): a ruled folio under a faint lamp rule, then the heading and what has been chosen on the left, the one decision on the right. In the calendar, open days and times are quiet outlined buttons (cream border at 55%), dates and times in Imbue; closed days sit in dim with no box; today is a short rule above its number, never a dot. The chosen day is the lit thing: lamp fill, night text, bloom. Fields are underlined in dim; the one being typed in gets a 2px lamp underline and a soft glow beneath it. An invalid field gets a cream double rule and a bold cream message under it. The summary of choices is a figures table (lamp values, unlit; cream in the left column, where it is context). A booked time is the one lit sign on its screen, and any button beside it goes to the outline. The lamp button is the main action ("Book Monday at 10:00 am", "Move to ..."); cancelling is always the outline button, never lit. A confirmation after a move or cancel is one line of Imbue, no box.
@@ -91,7 +91,7 @@ A client's sign figure, and the ask field while it is lit. Headlines are the nex
 
 ## Rhythm
 
-Consecutive sections differ in at least two of density, column count, background and headline size. Hero (photo, full screen), signs (airy, huge figures), builds (ruled two-column index), day book (lifted background, table), services (two columns, sticky heading), site report (lifted background, one sentence), close (largest heading, two columns).
+Consecutive sections differ in at least two of density, column count, background and headline size. Hero (photo, full screen), signs (airy, huge figures), builds (ruled two-column index), services (two columns, sticky heading), site report (lifted background, one sentence), close (largest heading, two columns).
 
 ## Motion
 

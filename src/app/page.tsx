@@ -3,7 +3,6 @@ import Link from 'next/link'
 import type { Metadata, Viewport } from 'next'
 import { WhatsAppForm } from '@/components/WhatsAppForm'
 import { AskBox } from '@/components/home/AskBox'
-import { NightShift, hasNightShift } from '@/components/home/NightShift'
 import { ScreenVideo } from '@/components/home/ScreenVideo'
 import photos from '../../public/images/home/images.json'
 
@@ -188,23 +187,6 @@ export default function HomePage() {
         .build-site { color: var(--dim); font-size: 1.0625rem; }
         .build-desc { padding-top: 8px; color: var(--dim); max-width: 46ch; }
 
-        /* The day book, under a pool of lamplight. Dense and plain. */
-        .daybook-sec { padding: clamp(64px, 8vw, 116px) 0 clamp(72px, 9vw, 128px); background: radial-gradient(ellipse 56% 380px at 50% 0, oklch(75% .15 62 / .11), transparent 100%), var(--night-2); }
-        .daybook-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px clamp(32px, 6vw, 110px); align-items: end; margin-bottom: clamp(28px, 3.4vw, 48px); }
-        .daybook-head h2 { font-size: clamp(2.25rem, 3.8vw, 3.5rem); line-height: 1.02; max-width: 15ch; }
-        .daybook-head p { max-width: 50ch; }
-        .daybook { width: 100%; border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; }
-        .daybook caption { caption-side: top; padding-bottom: 12px; text-align: left; color: var(--dim); font-size: 1.0625rem; }
-        .daybook th, .daybook td { padding: 16px 28px 16px 0; text-align: left; vertical-align: top; }
-        .daybook th:last-child, .daybook td:last-child { padding-right: 0; }
-        .daybook thead th { padding-top: 12px; padding-bottom: 12px; border-top: 1px solid oklch(86% .115 80 / .45); border-bottom: 1px solid var(--line); color: var(--dim); font-size: 1.0625rem; font-weight: 700; }
-        .daybook tbody tr + tr > td { border-top: 1px solid var(--line); }
-        .daybook tbody tr:last-child > td { border-bottom: 1px solid var(--line); }
-        .db-date { width: 12em; white-space: nowrap; }
-        .db-date time { font: 600 1.5rem/1.1 var(--display); }
-        .db-time { display: block; margin-top: 2px; color: var(--dim); font-size: 1.0625rem; }
-        .db-for { width: 26%; color: var(--dim); }
-
         /* What I do: a tight ruled list. The agents line is the one that stays lit after closing. */
         .services { padding: clamp(64px, 8vw, 120px) 0 clamp(56px, 7vw, 96px); }
         .services-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 110px); align-items: start; }
@@ -287,7 +269,6 @@ export default function HomePage() {
           .client-a .client-body, .client-b, .services-grid, .contact-grid { grid-template-columns: 1fr; }
           .client-b .screen { position: relative; top: auto; }
           .services-text { position: static; }
-          .daybook-head { grid-template-columns: 1fr; }
         }
 
         /* Tablets: a wide, short band shows the whole photo, so the figure at its left edge fades out. */
@@ -317,17 +298,6 @@ export default function HomePage() {
           .client-a .sign-label { padding: 10px 0 0; }
           .client-b .sign-fig { font-size: clamp(5rem, 26vw, 7rem); }
           .build { grid-template-columns: 1fr; padding: 20px 0; }
-          .daybook thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
-          .daybook, .daybook tbody, .daybook tr, .daybook td { display: block; width: auto; }
-          .daybook caption { display: block; }
-          .daybook tbody { border-top: 1px solid oklch(86% .115 80 / .45); }
-          .daybook tr { padding: 16px 0; }
-          .daybook tbody tr + tr { border-top: 1px solid var(--line); }
-          .daybook td, .daybook tbody tr + tr > td, .daybook tbody tr:last-child > td { padding: 0; border: 0; }
-          .db-date { display: flex !important; flex-wrap: wrap; align-items: baseline; gap: 0 12px; white-space: normal; }
-          .db-time { display: inline; margin: 0; }
-          .db-for { margin-top: 6px; }
-          .daybook td:last-child { margin-top: 2px; }
           .offer { grid-template-columns: 1fr; padding: 22px 0; }
           .me { grid-template-columns: 1fr; }
           .me-photo { width: 180px; }
@@ -343,7 +313,6 @@ export default function HomePage() {
           <p className="mark">Alexander Grant</p>
           <nav aria-label="Main navigation">
             <a href="#work">Client work</a>
-            {hasNightShift && <a href="#daybook">The day book</a>}
             <a href="#services">How I work</a>
           </nav>
           <a className="top-call" href="/book">Book a call</a>
@@ -424,18 +393,6 @@ export default function HomePage() {
             </ul>
           </div>
         </section>
-
-        {hasNightShift && (
-          <section className="daybook-sec" id="daybook" aria-labelledby="daybook-title">
-            <div className="wrap">
-              <div className="daybook-head">
-                <h2 id="daybook-title">The day book</h2>
-                <p>The small jobs nobody sees, written down as they get done. Each line is something an AI agent did under my direction, or a scheduled run did on its own.</p>
-              </div>
-              <NightShift />
-            </div>
-          </section>
-        )}
 
         <section className="services" id="services" aria-labelledby="services-title">
           <div className="wrap services-grid">

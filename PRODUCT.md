@@ -16,11 +16,11 @@ They have heard that AI can do a lot of the routine work in a business and want 
 
 ## What Alex sells
 
-An ongoing growth partnership: paid advertising (Google, Meta), SEO, email and SMS automation, and custom-built platforms (bookings, ecommerce, portals) when off-the-shelf tools hold the business back. AI agents do the routine part of all of it around the clock: answering enquiries, chasing follow-ups, watching the ad accounts, drafting the monthly report. That is how one person gives a small business what used to take a team. Proof is year-on-year revenue numbers reported to clients monthly, and a dated record of the work the agents did.
+An ongoing growth partnership: paid advertising (Google, Meta), SEO, email and SMS automation, and custom-built platforms (bookings, ecommerce, portals) when off-the-shelf tools hold the business back. AI agents do the routine part of all of it around the clock: answering enquiries, chasing follow-ups, watching the ad accounts, drafting the monthly report. That is how one person gives a small business what used to take a team. Proof is year-on-year revenue numbers reported to clients monthly, and what the clients say about it.
 
 ## Brand voice
 
-Plain-spoken, seasoned, commercial. Three physical-object words: a shop window lit after closing, a day book open on the counter, a firm handshake. Warm and dark, with light only on what is switched on. The homepage speaks to the gut first: how it felt before, how it feels now, in the owner's words where there are any. One figure per client at most, and adjectives are still suspect. First person singular ("I run your ads"), never agency-speak ("we leverage synergies").
+Plain-spoken, seasoned, commercial. Three physical-object words: a shop window lit after closing, a cabinet light left on, a firm handshake. Warm and dark, with light only on what is switched on. The homepage speaks to the gut first: how it felt before, how it feels now, in the owner's words where there are any. One figure per client at most, and adjectives are still suspect. First person singular ("I run your ads"), never agency-speak ("we leverage synergies").
 
 ## Tone rules
 
@@ -40,5 +40,5 @@ Plain-spoken, seasoned, commercial. Three physical-object words: a shop window l
 
 - A real outcome from a real engagement beats any amount of copy, told as a feeling with one figure behind it. Client-approved figures only.
 - One call to action: start a conversation (a booked call, WhatsApp or email). The ask box in the hero and the free site report are ways into that same conversation, not rival actions: each one ends at the call. No pricing pages, no funnels.
-- AI is shown at work, not described. The ask box answers, the day book lists dated jobs. A record is never dressed up as a live feed.
+- AI is shown at work, not described. The ask box answers. Nothing is dressed up as a live feed.
 - The site itself is a work sample. It should feel considered and fast.
