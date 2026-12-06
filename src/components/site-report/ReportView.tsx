@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { Ref } from 'react'
 import type { ReportArea, ReportFinding, SiteReport } from '@/lib/validators/site-report'
 
@@ -15,7 +16,7 @@ const SEVERITY: Record<ReportFinding['severity'], string> = {
   low: 'When you can',
 }
 
-/** One report. Every string came from the model by way of the server, so it is rendered as plain text and never linked. */
+/** One report. The model's strings are rendered as plain text and never linked. Only the setup section links, to fixed pages the server chose. */
 export function ReportView({
   report,
   headingRef,
@@ -67,6 +68,54 @@ export function ReportView({
           ))}
         </ol>
       </section>
+
+      {report.setup.checks.length > 0 && (
+        <section className="rp-setup" aria-labelledby="rp-setup-h">
+          <div className="rp-found-head">
+            <h3 id="rp-setup-h">What your site is running</h3>
+            <p>Read from this page only</p>
+          </div>
+          <ul className="rp-checks">
+            {report.setup.checks.map(c => (
+              <li key={c.name} className={c.found ? 'is-found' : undefined}>
+                <span>{c.name}</span>
+                <span className="rp-check-state">{c.found ? 'Found' : 'Not found on this page'}</span>
+              </li>
+            ))}
+            {report.setup.also.length > 0 && (
+              <li className="is-found">
+                <span>Also in use</span>
+                <span className="rp-check-state">{report.setup.also.join(', ')}</span>
+              </li>
+            )}
+          </ul>
+          <p className="rp-setup-note">
+            {report.setup.viaTagManager
+              ? 'Your page uses Google Tag Manager, which can load tags I cannot see from outside, so “not found” may only mean hidden.'
+              : 'Some tags load in ways a reader like this cannot see, and Search Console can be set up without leaving a mark, so “not found” is not proof.'}
+          </p>
+        </section>
+      )}
+
+      {report.setup.help.length > 0 && (
+        <section className="rp-help" aria-labelledby="rp-help-h">
+          <div className="rp-found-head">
+            <h3 id="rp-help-h">Where I could help</h3>
+            <p>From what this page shows</p>
+          </div>
+          <ul className="rp-helps">
+            {report.setup.help.map(h => (
+              <li key={h.title} className="rp-helpitem">
+                <h4 className="rp-help-title">{h.title}</h4>
+                <div>
+                  <p className="rp-help-detail">{h.detail}</p>
+                  <p className="rp-help-link"><Link href={h.href}>{h.href.startsWith('/book') ? `Book a free ${callMinutes} minute call` : 'See how that works'}</Link></p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="rp-tools">
         <button type="button" className="rp-textbutton" onClick={() => window.print()}>Print or save</button>

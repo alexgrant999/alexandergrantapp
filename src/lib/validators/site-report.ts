@@ -3,6 +3,9 @@ import { cleanText } from '@/lib/validators/ask'
 
 export type ReportArea = 'search' | 'conversion' | 'speed' | 'trust'
 export type ReportFinding = { area: ReportArea; title: string; detail: string; severity: 'high' | 'medium' | 'low' }
+export type SetupHelp = { title: string; detail: string; href: (typeof HELP_LINKS)[number] }
+/** What the page is running, and where Alex could help. Fixed words chosen by the server, never the model's or the page's. */
+export type SiteSetup = { checks: { name: string; found: boolean }[]; viaTagManager: boolean; also: string[]; help: SetupHelp[] }
 export type SiteReport = {
   url: string
   host: string
@@ -10,11 +13,18 @@ export type SiteReport = {
   summary: string
   findings: ReportFinding[]
   firstFix: string
+  setup: SiteSetup
 }
 export type SiteReportRequest = { url: string }
 export type SiteReportLead = { email: string; name?: string; url: string; company?: string }
 
 export const REPORT_AREAS = ['search', 'conversion', 'speed', 'trust'] as const
+export const HELP_LINKS = [
+  '/shopify-marketing-for-independent-stores',
+  '/custom-booking-software-for-studios',
+  '/wix-booking-alternative',
+  '/book?source=site-report',
+] as const
 export const SEVERITIES = ['high', 'medium', 'low'] as const
 
 export const REPORT_LIMITS = { title: 120, detail: 700, summary: 800, firstFix: 500, minFindings: 4, maxFindings: 8 } as const
@@ -83,6 +93,12 @@ export const siteReportSchema = z.object({
   summary: z.string().min(1).max(REPORT_LIMITS.summary),
   findings: z.array(reportFindingSchema).min(REPORT_LIMITS.minFindings).max(REPORT_LIMITS.maxFindings),
   firstFix: z.string().min(1).max(REPORT_LIMITS.firstFix),
+  setup: z.object({
+    checks: z.array(z.object({ name: z.string().max(80), found: z.boolean() })).max(10),
+    viaTagManager: z.boolean(),
+    also: z.array(z.string().max(40)).max(20),
+    help: z.array(z.object({ title: z.string().max(120), detail: z.string().max(500), href: z.enum(HELP_LINKS) })).max(4),
+  }),
 }) satisfies z.ZodType<SiteReport>
 
 /** `company` is a honeypot: hidden from people, so only a bot fills it in. */

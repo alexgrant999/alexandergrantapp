@@ -102,6 +102,21 @@ const STYLES = `
   .rp-found-head h3 { font: 700 1.0625rem/1.4 var(--sans); letter-spacing: 0; }
   .rp-found-head p { color: var(--dim); font-size: 1.0625rem; font-variant-numeric: lining-nums tabular-nums; }
   .rp-findings { margin: 0; padding: 0; list-style: none; }
+
+  /* What the page is running, then where I could help. Only a tag that was found is lit. */
+  .rp-setup, .rp-help { margin-top: clamp(48px, 6vw, 88px); }
+  .rp-checks, .rp-helps { margin: 0; padding: 0; list-style: none; }
+  .rp-checks li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 24px; padding: 14px 0; border-bottom: 1px solid var(--line); color: var(--dim); }
+  .rp-checks li.is-found { color: var(--cream); }
+  .rp-checks li.is-found .rp-check-state { color: var(--lamp); font-weight: 700; }
+  .rp-setup-note { max-width: 60ch; margin-top: 14px; color: var(--dim); font-size: 1.0625rem; }
+  .rp-helpitem { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px clamp(20px, 3vw, 48px); padding: clamp(20px, 2.2vw, 28px) 0; border-bottom: 1px solid var(--line); }
+  .rp-help-title { font-size: clamp(1.5rem, 2vw, 1.875rem); line-height: 1.08; }
+  .rp-help-detail { max-width: 60ch; }
+  .rp-help-link { margin-top: 6px; }
+  .rp-help-link a { display: inline-block; padding-block: 12px; color: var(--lamp); font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+  @media (max-width: 760px) { .rp-helpitem { grid-template-columns: minmax(0, 1fr); } }
+  @media print { .rp-checks li, .rp-checks li.is-found .rp-check-state, .rp-help-link a { color: inherit; } .rp-helpitem { break-inside: avoid; } }
   .rp-finding { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "tag title detail"; gap: 8px clamp(20px, 3vw, 48px); padding: clamp(20px, 2.2vw, 28px) 0; border-bottom: 1px solid var(--line); }
   .rp-finding-title { grid-area: title; font-size: clamp(1.5rem, 2vw, 1.875rem); line-height: 1.08; }
   .rp-tag { grid-area: tag; display: flex; flex-direction: column; padding-top: .3em; font-size: 1.0625rem; line-height: 1.45; }
