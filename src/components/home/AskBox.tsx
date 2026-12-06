@@ -1,13 +1,33 @@
 'use client'
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { sendGAEvent } from '@next/third-parties/google'
 import { ASK_MAX_CHARS, ASK_MAX_USER_TURNS, type AskMessage } from '@/lib/validators/ask'
+import { HANDOFF_KEY } from '@/components/site-report/SiteReport'
 
 const FALLBACK_ERROR = 'That did not go through.'
+
+const ADDRESS = /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?$/i
+
+/** The first web address in what the visitor wrote, if there is one. */
+function addressIn(text: string): string | null {
+  return text.split(/\s+/).map(word => word.replace(/[.,;:!?)]+$/, '')).find(word => ADDRESS.test(word)) ?? null
+}
+
+// This box cannot read a website, the site report can. Hand the address over and start it there.
+function readSite(address: string) {
+  sendGAEvent('event', 'ask_to_site_report')
+  window.sessionStorage.setItem(HANDOFF_KEY, address)
+  window.location.assign('/site-report')
+}
 
 // Each word gets its own span so it can arrive warm and cool to the reading colour. Still plain text: nothing is parsed or linked.
 function Words({ text }: { text: string }) {
   return text.split(/(\s+)/).map((part, n) => <span key={n} className={/^\s*$/.test(part) ? undefined : 'w'}>{part}</span>)
+}
+
+function ReadLink({ address }: { address: string | null }) {
+  if (!address) return null
+  return <p className="ask-read"><button type="button" onClick={() => readSite(address)}>Read {address.replace(/^https?:\/\//i, '').replace(/\/$/, '')} in the free site report</button></p>
 }
 
 // The visitor writes what they sell and what is stuck, and a reply is written back underneath, in the one lit field in the hero.
@@ -35,6 +55,7 @@ export function AskBox() {
   async function send() {
     const text = draft.trim()
     if (!text || busy || turns >= ASK_MAX_USER_TURNS) return
+    if (ADDRESS.test(text)) return readSite(text)
     if (turns === 0) sendGAEvent('event', 'ask_submit')
 
     const history: AskMessage[] = [...messages, { role: 'user', content: text }]
@@ -98,7 +119,10 @@ export function AskBox() {
       <div className="ask-notes">
         {messages.map((m, n) => m.role === 'user'
           ? <p className="ask-q" key={n}><span className="sr-only">You wrote: </span>{m.content}</p>
-          : <p className="ask-a" key={n}><span className="sr-only">Reply: </span>{m.content ? <Words text={m.content} /> : <span className="ask-wait">Writing back</span>}</p>)}
+          : <Fragment key={n}>
+              <p className="ask-a"><span className="sr-only">Reply: </span>{m.content ? <Words text={m.content} /> : <span className="ask-wait">Writing back</span>}</p>
+              {m.content && !(busy && n === messages.length - 1) && <ReadLink address={addressIn(messages[n - 1]?.content ?? '')} />}
+            </Fragment>)}
       </div>
       <p className="sr-only" aria-live="polite">{announcement}</p>
       {!full && (

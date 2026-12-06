@@ -144,6 +144,8 @@ export default function HomePage() {
         .ask-wait { color: var(--dim); }
         .ask-error, .ask-full { margin-top: 14px; font-weight: 700; }
         .ask-error a { color: var(--lamp); }
+        .ask-read { margin: -6px 0 18px; }
+        .ask-read button { padding-block: 12px; color: var(--lamp); font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; cursor: pointer; }
         /* Each word arrives warm and cools to the reading colour, like a filament settling. */
         .w { animation: cool 1.4s var(--ease) both; }
         @keyframes cool { from { color: var(--lamp-core); text-shadow: 0 0 10px oklch(75% .15 62 / .9); } to { color: var(--cream); text-shadow: 0 0 10px oklch(75% .15 62 / 0); } }
