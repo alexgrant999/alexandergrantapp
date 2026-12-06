@@ -19,9 +19,10 @@ import { isAllowedUrlShape } from '@/lib/validators/site-report'
 export const FETCH_TIMEOUT_MS = 8_000
 export const MAX_BYTES = 1_000_000
 export const MAX_REDIRECTS = 3
-const USER_AGENT = 'Mozilla/5.0 (compatible; SiteReportBot/1.0)'
+// Says plainly what is reading the page and where it comes from. Some hosts hang up on a name that only pretends to be a browser.
+const USER_AGENT = 'AlexanderGrantSiteReport/1.0 (+https://alexandergrant.app/site-report)'
 
-export type SafeFetchErrorCode = 'blocked' | 'unreachable' | 'timeout' | 'too_many_redirects' | 'http_error' | 'not_html'
+export type SafeFetchErrorCode = 'blocked' | 'unreachable' | 'refused' | 'timeout' | 'too_many_redirects' | 'http_error' | 'not_html'
 
 export class SafeFetchError extends Error {
   constructor(
@@ -349,6 +350,8 @@ export async function safeFetch(rawUrl: string): Promise<FetchedPage> {
   } catch (err) {
     if (err instanceof SafeFetchError) throw err
     if (signal.aborted) throw new SafeFetchError('timeout')
-    throw new SafeFetchError('unreachable')
+    // The site was found and then hung up, which is how some hosts turn away automated readers.
+    const code = err instanceof Error && 'code' in err ? err.code : undefined
+    throw new SafeFetchError(code === 'ECONNRESET' ? 'refused' : 'unreachable')
   }
 }

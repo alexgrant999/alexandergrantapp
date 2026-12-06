@@ -533,6 +533,7 @@ export class ReportUnavailableError extends Error {}
 const UNREACHABLE = 'That address could not be reached. Please check it and try again.'
 // Statuses a site sends when it turns away readers like this one, not when it is broken.
 const REFUSED_STATUSES = [401, 403, 429]
+const REFUSED = 'That site would not let my reader in, so I could not check it from here. Book a free 15 minute call and I can look at it by hand.'
 
 /** The sentence a visitor sees when the page could not be read. */
 export function fetchErrorMessage(err: SafeFetchError): string {
@@ -546,10 +547,10 @@ export function fetchErrorMessage(err: SafeFetchError): string {
       return 'That address redirects too many times to read.'
     case 'not_html':
       return 'That address did not return a web page.'
+    case 'refused':
+      return REFUSED
     case 'http_error':
-      if (err.status !== undefined && REFUSED_STATUSES.includes(err.status)) {
-        return 'That site would not let my reader in, so I could not check it from here. Book a free 15 minute call and I can look at it by hand.'
-      }
+      if (err.status !== undefined && REFUSED_STATUSES.includes(err.status)) return REFUSED
       return `That site answered with an error${err.status ? ` (${err.status})` : ''}, so the page could not be read.`
   }
 }

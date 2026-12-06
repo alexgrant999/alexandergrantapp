@@ -11,6 +11,7 @@ import { ReportView } from './ReportView'
 const TIMEOUT_MS = 75_000
 const FALLBACK = 'That did not go through. Check the address and your connection, then try again.'
 const TIMED_OUT = 'That took longer than a minute, so I stopped waiting. Try again in a moment.'
+export const HANDOFF_KEY = 'site-report-address'
 const EMPTY = 'Type your website’s address first.'
 const NOT_AN_ADDRESS = 'That doesn’t look like a web address yet. Try something like yourshop.com.'
 
@@ -69,10 +70,22 @@ export function SiteReport({ intro, aside, callMinutes }: { intro: ReactNode; as
     reportRef.current?.focus({ preventScroll: true })
   }, [phase])
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  // An address typed into the homepage ask box is handed over here, so the visitor does not type it twice.
+  useEffect(() => {
+    const handed = window.sessionStorage.getItem(HANDOFF_KEY)
+    if (!handed) return
+    window.sessionStorage.removeItem(HANDOFF_KEY)
+    setAddress(handed)
+    void run(handed)
+  }, [])
+
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (working) return
-    const url = address.trim()
+    void run(address.trim())
+  }
+
+  async function run(url: string) {
     if (!url.includes('.')) {
       setPhase({ kind: 'error', message: url ? NOT_AN_ADDRESS : EMPTY, field: true })
       inputRef.current?.focus()
