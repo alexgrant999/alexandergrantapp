@@ -399,7 +399,7 @@ export default function HomePage() {
             <div className="services-text">
               <h2 id="services-title">What I take off your plate.</h2>
               <p>You should feel it in the till. If something I’m doing isn’t helping, I’ll tell you, and we stop.</p>
-              <p className="more">More on <Link href="/custom-software-for-small-business">custom software for small business</Link>, or read the <Link href="/articles">articles</Link> on how the work goes.</p>
+              <p className="more">More on <Link href="/ai-consulting-for-small-business">AI help for small business</Link> and <Link href="/custom-software-for-small-business">custom software for small business</Link>, or read the <Link href="/articles">articles</Link> on how the work goes.</p>
             </div>
             <ul className="offers">
               {services.map(s => (
