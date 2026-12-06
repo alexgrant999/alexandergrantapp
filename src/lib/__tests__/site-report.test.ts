@@ -80,6 +80,7 @@ const validReport = {
   summary: 'Your page loads fast but does not say what you sell.',
   findings: [finding('high'), finding('medium', 'conversion'), finding('low', 'speed'), finding('low', 'trust')],
   firstFix: 'Rewrite your title to say what you sell and where.',
+  setup: { checks: [{ name: 'Google Analytics', found: true }], viaTagManager: false, also: [], help: [] },
 }
 
 describe('siteReportSchema', () => {

@@ -1,10 +1,11 @@
 import Link from 'next/link'
-import { ArticleShell, articleMetadata } from '@/components/articles/ArticleShell'
+import { ArticleShell, articleMetadata, articleViewport } from '@/components/articles/ArticleShell'
 import { getArticle } from '@/components/articles/articles'
 
 const article = getArticle('birthday-party-booking-system-for-studios')
 
 export const metadata = articleMetadata(article)
+export const viewport = articleViewport
 
 const related = [
   { href: '/custom-booking-software-for-studios', label: 'Booking software built around how your studio runs' },

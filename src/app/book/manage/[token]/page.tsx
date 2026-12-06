@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import Link from 'next/link'
 import { CALL_MINUTES, getAvailableSlots, getBookingByToken } from '@/lib/services/booking'
 import { BookingShell } from '@/components/booking/BookingShell'
@@ -15,6 +15,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   // The token is in this page's URL; no referrer, so following the meeting link never hands it to that site.
   referrer: 'no-referrer',
+}
+
+export const viewport: Viewport = {
+  colorScheme: 'dark',
+  themeColor: '#130d09',
 }
 
 type Query = Record<string, string | string[] | undefined>

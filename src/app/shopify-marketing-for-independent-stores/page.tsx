@@ -1,4 +1,4 @@
-import { LandingPage, landingMetadata, type LandingContent } from '@/components/landing/LandingPage'
+import { LandingPage, landingMetadata, landingViewport, type LandingContent } from '@/components/landing/LandingPage'
 import { ADVENTURELINE } from '@/components/landing/proofs'
 
 const content: LandingContent = {
@@ -7,13 +7,13 @@ const content: LandingContent = {
   title: 'Shopify SEO Consultant: SEO, Ads and Email | Alex Grant',
   description: 'One person for your Shopify store’s Google and Meta ads, SEO and email. Adventureline: July sales up 69% year on year. Book a 15 minute call.',
   h1: 'A Shopify SEO consultant who also runs your ads and email',
-  lead: 'One person runs your Google and Meta ads, your search and your email. Every month you get a plain report on what it did to your sales.',
+  lead: 'You should know what your marketing is doing for you. One person runs your Google and Meta ads, your search and your email, and each month you get one plain page on what it did to your sales.',
   before: [
     {
       heading: 'Why one person for all three',
       body: [
-        'Ads, search and email reach the same customers. When three different people run them, each one claims the same sale and nobody decides where the next dollar should go.',
-        'With one person, there’s one set of priorities and one report, measured against your sales and not against clicks.',
+        'Ads, search and email reach the same customers. With three people running them, each one claims the same sale and you’re left guessing where the next dollar should go.',
+        'With one person there’s one plan and one report, measured against your sales and not clicks.',
       ],
     },
   ],
@@ -44,6 +44,7 @@ const content: LandingContent = {
 }
 
 export const metadata = landingMetadata(content)
+export const viewport = landingViewport
 
 export default function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return <LandingPage content={content} searchParams={searchParams} />

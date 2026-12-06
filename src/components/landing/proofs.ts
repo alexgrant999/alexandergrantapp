@@ -1,14 +1,15 @@
 import type { Proof } from './LandingPage'
 
-// The same client figures the homepage shows. Change them in both places.
+// The same clients, signs and words the homepage shows. Change them in both places.
 export const PLAYDAY: Proof = {
   name: 'Playday',
   url: 'https://www.playday.com',
   site: 'playday.com',
   image: '/videos/playday.jpg',
   alt: 'The Playday booking site',
-  summary: 'Replaced a Wix site with a booking platform for a chain of children’s art studios: bookings, Square payments, invoicing and automated follow-up.',
-  rows: [['Studios live on it', '8'], ['People using it since the August launch', '30,844'], ['Children added by their families', '2,277']],
+  sign: ['Full', 'The new Tribeca studio, on its first weekend'],
+  summary: 'Six children’s art studios, six Wix sites and a pile of spreadsheets became one place. Families book and pay online, and the reminders send themselves.',
+  quote: ['Thanks so much for the incredible work you are putting into this.', 'Megan Smith, Director of Family Relations'],
 }
 
 export const TRNZK: Proof = {
@@ -17,8 +18,8 @@ export const TRNZK: Proof = {
   site: 'trnzk.org',
   image: '/videos/sewing-class.jpg',
   alt: 'The TRNZK sewing class booking site',
-  summary: 'Term bookings with deposits, payment plans and class caps for a sewing school in Lennox Head. The owner now changes dates each term and little else.',
-  rows: [['Terms booked through it', '3'], ['Weekly class slots', '7'], ['Pay by', 'Deposit and balance']],
+  sign: ['3', 'Terms booked through it'],
+  summary: 'Term bookings, deposits and payment plans for a sewing school in Lennox Head. The owner now changes the dates each term and little else.',
 }
 
 export const ADVENTURELINE: Proof = {
@@ -27,8 +28,9 @@ export const ADVENTURELINE: Proof = {
   site: 'adventureline.com.au',
   image: '/videos/adventureline.jpg',
   alt: 'The Adventureline online store',
-  summary: 'Took over Google and Meta ads, SEO and email for an outdoor apparel store on Shopify. Rewrote 22 collections and 57 products for search.',
-  rows: [['July sales, year on year', '+69%'], ['July orders, year on year', '+84%'], ['Search position, July, year on year', '31 to 17']],
+  sign: ['+69%', 'July sales, year on year'],
+  summary: 'They were paying for ads every month and couldn’t tell what came back. I took over the ads, search and email. June was the biggest month the brand has had.',
+  quote: ['Numbers are moving in the right direction which is great. Thanks again for steering us in the right direction!', 'Matt Browne, Owner'],
 }
 
 export const BALI_SPIRIT: Proof = {
@@ -37,6 +39,6 @@ export const BALI_SPIRIT: Proof = {
   site: 'balispiritfestival.com',
   image: '/videos/balispirit.jpg',
   alt: 'The Bali Spirit Festival schedule app',
-  summary: 'A festival schedule that works offline on the field, replacing scheduling software that cost the festival more than $7,000 a year.',
-  rows: [['People using it during festival week', '4,941'], ['Sessions scheduled', '450+'], ['Average time in the app per visit', '8 min']],
+  sign: ['Offline', 'It keeps working out on the field, with no signal'],
+  summary: 'A festival schedule people carry in their pocket all week. It took the place of scheduling software the festival was paying for every year.',
 }

@@ -2,9 +2,10 @@ import Anthropic from '@anthropic-ai/sdk'
 import { Resend } from 'resend'
 import { z } from 'zod'
 import { noDashes } from '@/lib/services/ask'
+import { detectSetup } from '@/lib/services/site-setup'
 import { safeFetch, type FetchedPage, type SafeFetchError } from '@/lib/services/safe-fetch'
 import { cleanText } from '@/lib/validators/ask'
-import { REPORT_AREAS, REPORT_LIMITS, SEVERITIES, siteReportSchema, type SiteReport, type SiteReportLead } from '@/lib/validators/site-report'
+import { REPORT_AREAS, REPORT_LIMITS, SEVERITIES, siteReportSchema, type SiteReport, type SiteReportLead, type SiteSetup } from '@/lib/validators/site-report'
 
 /**
  * The free site report: read one public page through safe-fetch, pull out what a report
@@ -511,7 +512,7 @@ function tidy(text: string, max: number): string {
  * findings sorted most severe first and cut to the maximum. Null when what is left still does
  * not pass siteReportSchema (too few findings, say).
  */
-export function finaliseReport(raw: ModelReport, meta: { url: string; host: string; fetchedAt: string }): SiteReport | null {
+export function finaliseReport(raw: ModelReport, meta: { url: string; host: string; fetchedAt: string; setup?: SiteSetup }): SiteReport | null {
   const findings = raw.findings
     .map(f => ({ area: f.area, severity: f.severity, title: tidy(f.title, REPORT_LIMITS.title), detail: tidy(f.detail, REPORT_LIMITS.detail) }))
     .filter(f => f.title && f.detail)
@@ -519,6 +520,7 @@ export function finaliseReport(raw: ModelReport, meta: { url: string; host: stri
     .slice(0, REPORT_LIMITS.maxFindings)
   const parsed = siteReportSchema.safeParse({
     ...meta,
+    setup: meta.setup ?? { checks: [], viaTagManager: false, also: [], help: [] },
     summary: tidy(raw.summary, REPORT_LIMITS.summary),
     findings,
     firstFix: tidy(raw.firstFix, REPORT_LIMITS.firstFix),
@@ -583,7 +585,7 @@ export async function createSiteReport(url: string, deadline?: AbortSignal): Pro
   // A refusal or a cut-off at max_tokens leaves text that is not the report.
   const text = response.stop_reason === 'end_turn' ? response.content.find(block => block.type === 'text')?.text : undefined
   const raw = text ? parseModelReport(text) : null
-  const report = raw && finaliseReport(raw, { url: page.url, host: page.host, fetchedAt: new Date().toISOString() })
+  const report = raw && finaliseReport(raw, { url: page.url, host: page.host, fetchedAt: new Date().toISOString(), setup: detectSetup(page.html) })
   if (!report) throw new ReportUnavailableError(`The report came back unusable (stop reason ${response.stop_reason})`)
   return report
 }

@@ -3,7 +3,6 @@ import Link from 'next/link'
 import type { Metadata, Viewport } from 'next'
 import { WhatsAppForm } from '@/components/WhatsAppForm'
 import { AskBox } from '@/components/home/AskBox'
-import { NightShift, NightShiftLatest, hasNightShift } from '@/components/home/NightShift'
 import { ScreenVideo } from '@/components/home/ScreenVideo'
 import photos from '../../public/images/home/images.json'
 
@@ -22,29 +21,21 @@ export const viewport: Viewport = {
 const photo = (slot: string) => photos.find(p => p.slot === slot)
 
 const services = [
-  { title: 'Ads and search', body: 'Google and Meta ads, SEO and email. I judge them by what shows up in your sales each month, and you get the same report I read.' },
-  { title: 'Agents that answer, follow up and report', body: 'AI agents reply to enquiries, chase the follow-ups, watch the ad accounts and write the first draft of your monthly report. They keep going after you close. Anything that needs a person is passed to one.', lit: true },
-  { title: 'Software made to measure', body: 'You already have a way of working. It just lives in a Wix or Squarespace site, Google Docs, Mailchimp and a few spreadsheets. I replace them with one system built around it from the ground up: bookings, store, invoicing and customer portal. Your staff keep working the way they do, without the copying between tabs.' },
-  { title: 'Email and text follow-up', body: 'Welcome emails, review requests, cart reminders and text messages that go out on their own, including after you close for the day.' },
+  { title: 'Ads and search', body: 'People find you, and you can see it working. No more wondering where the money went.' },
+  { title: 'Agents that answer, follow up and report', body: 'The enquiry at 11pm gets an answer. The follow-up gets chased. Nothing sits waiting for you to find a spare hour, and anything that needs a person goes to one.', lit: true },
+  { title: 'Software made to measure', body: 'One system that fits the way you already work, in place of the Wix site, the spreadsheets and the copying between tabs.' },
+  { title: 'Email and text follow-up', body: 'The thank you, the reminder, the nudge to come back. They go out on their own, including after you close for the day.' },
 ]
 
-type Build = { name: string; href: string; site: string; desc: string; figs?: [string, string][] }
+type Build = { name: string; href: string; site: string; desc: string }
 
-// Client-approved figures only, exactly as reported.
 const builds: Build[] = [
-  { name: 'Find Yoga Australia', href: 'https://www.findyoga.com.au', site: 'findyoga.com.au', desc: 'Rebuilt Australia’s yoga directory from a legacy site into a fast, searchable one, with every studio, class and event in one place.', figs: [['Listings', '6,478'], ['Events published', '15,727'], ['Google impressions, August to October', '400,000']] },
-  { name: 'Bali Spirit Festival', href: 'https://schedule.balispiritfestival.com', site: 'balispiritfestival.com', desc: 'A festival schedule that works offline on the field, replacing scheduling software that cost the festival more than $7,000 a year.', figs: [['People using it during festival week', '4,941'], ['Sessions scheduled', '450+'], ['Average time in the app per visit', '8 min']] },
-  { name: 'TRNZK Sewing Classes', href: 'https://trnzk.org', site: 'trnzk.org', desc: 'Term bookings with deposits, payment plans and class caps for a sewing school in Lennox Head. The owner now changes dates each term and little else.', figs: [['Terms booked through it', '3'], ['Weekly class slots', '7']] },
+  { name: 'Find Yoga Australia', href: 'https://www.findyoga.com.au', site: 'findyoga.com.au', desc: 'Australia’s yoga directory, rebuilt from a tired old site into one that is quick and easy to search.' },
+  { name: 'Bali Spirit Festival', href: 'https://schedule.balispiritfestival.com', site: 'balispiritfestival.com', desc: 'A festival schedule that keeps working out on the field, with no signal.' },
+  { name: 'TRNZK Sewing Classes', href: 'https://trnzk.org', site: 'trnzk.org', desc: 'Term bookings for a sewing school in Lennox Head. The owner now changes the dates each term and little else.' },
   { name: 'Teddy', href: 'https://www.teddycalls.com', site: 'teddycalls.com', desc: 'Check-in calls between coaching sessions.' },
   { name: 'AcuApp', href: 'https://www.acuapp.io', site: 'acuapp.io', desc: 'Board exam prep for acupuncturists.' },
   { name: 'iEmerge', href: 'https://apps.apple.com/pl/app/iemerge-app/id6503445578', site: 'App Store', desc: 'A wellness app on the iOS App Store.' },
-]
-
-const playdayParts = [
-  ['Bookings', 'Classes, camps, birthday parties, class packs and memberships, with waitlists when a session fills'],
-  ['Payments', 'Square checkout, gift cards, promo codes, sibling discounts and recurring membership billing'],
-  ['Invoicing', 'Party deposits and final invoices, partner invoices, all tracked from enquiry to paid'],
-  ['Scheduling', 'One calendar across every studio, with teachers, capacity and check-in per session'],
 ]
 
 const opensNewTab = <span className="sr-only"> (opens in a new tab)</span>
@@ -117,10 +108,10 @@ export default function HomePage() {
           linear-gradient(180deg, oklch(16.5% .014 55 / .7) 0%, oklch(16.5% .014 55 / 0) 20%); }
         .hero-light { position: absolute; inset: 0; mix-blend-mode: screen; background: radial-gradient(ellipse 40% 24% at 72% 14%, oklch(80% .15 70 / .24), transparent 70%), radial-gradient(ellipse 32% 40% at 74% 40%, oklch(76% .15 64 / .15), transparent 72%); }
         .hero-dark { position: absolute; inset: 0; background: var(--night); opacity: 0; }
-        .hero-inner { position: relative; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 128px; padding-bottom: clamp(28px, 3vw, 44px); }
+        .hero-inner { position: relative; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 128px; padding-bottom: clamp(48px, 6vw, 88px); }
         .hero-text { max-width: 760px; }
-        h1 { font-size: clamp(2.75rem, 5.1vw, 5.1rem); line-height: .98; max-width: 12.5em; }
-        .lead { margin-top: 22px; max-width: 46ch; font-size: clamp(1.125rem, 1.35vw, 1.25rem); line-height: 1.6; }
+        h1 { font-size: clamp(3rem, 6.2vw, 6.25rem); line-height: .96; max-width: 9em; }
+        .lead { margin-top: 24px; max-width: 40ch; font-size: clamp(1.125rem, 1.35vw, 1.25rem); line-height: 1.6; }
 
         /* The ask box: the one lit field in the dark. */
         .ask { margin-top: 34px; max-width: 640px; }
@@ -154,20 +145,7 @@ export default function HomePage() {
         .button-quiet { display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border: 1px solid oklch(93% .02 82 / .7); border-radius: 2px; color: var(--cream); font-weight: 700; font-size: 1.0625rem; text-decoration: none; transition: border-color .3s, background .3s; }
         .button-quiet:hover { border-color: var(--cream); background: oklch(93% .02 82 / .06); }
 
-        /* A few dated lines from the day book along the foot of the window, like the counter. A record, not a feed. */
-        .log { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 13fr); gap: 0 clamp(24px, 3vw, 48px); margin-top: clamp(36px, 4.4vw, 60px); padding-top: 18px; border-top: 1px solid oklch(86% .115 80 / .4); }
-        .log h2 { font: 700 1.0625rem/1.4 var(--sans); }
-        .log-sub { margin-top: 2px; color: var(--dim); font-size: 1.0625rem; line-height: 1.45; }
-        .log .textlink { margin-top: 4px; }
-        .log ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(24px, 3vw, 48px); list-style: none; margin: 0; padding: 0; }
-        .log li { padding-left: clamp(24px, 3vw, 48px); border-left: 1px solid var(--line); }
-        .log-when { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; font-size: 1.0625rem; }
-        .log-when time { font-weight: 700; }
-        .log-when > span { color: var(--dim); }
-        .log-did { margin-top: 4px; font-size: 1.0625rem; line-height: 1.5; }
-        .log-for { margin-top: 2px; color: var(--dim); font-size: 1.0625rem; line-height: 1.45; }
-
-        /* Client figures are lit like signs in a window. */
+        /* One sign per client, lit like a sign in a window. A figure or a single word. */
         .signs { padding: clamp(96px, 12vw, 190px) 0 clamp(80px, 10vw, 160px); }
         .client + .client { margin-top: clamp(120px, 15vw, 240px); }
         .client h2 { font-size: clamp(2.5rem, 4.4vw, 4.25rem); line-height: 1; }
@@ -177,17 +155,9 @@ export default function HomePage() {
         .sign-fig { display: block; font-family: var(--display); font-weight: 400; line-height: .8; letter-spacing: -.02em; font-variant-numeric: lining-nums; color: var(--lamp-core); text-shadow: 0 0 .03em oklch(90% .1 82 / .85), 0 0 .14em oklch(75% .15 62 / .55), 0 0 .42em oklch(75% .15 62 / .32); }
         .sign-label { display: block; font-weight: 700; font-size: 1.25rem; line-height: 1.35; }
         .client-story h3 { font-size: clamp(1.75rem, 2.4vw, 2.25rem); line-height: 1.08; max-width: 18ch; }
-        .client-story > p:not(.more) { margin-top: 16px; max-width: 54ch; }
-        .figs { width: 100%; margin-top: 30px; border-collapse: collapse; border-top: 1px solid oklch(86% .115 80 / .45); font-variant-numeric: lining-nums tabular-nums; }
-        .figs th { padding: 14px 20px 14px 0; text-align: left; font-weight: 400; color: var(--dim); }
-        .figs td { width: 1%; padding: 10px 0; white-space: nowrap; text-align: right; font: 400 2.125rem/1 var(--display); color: var(--lamp); }
-        .figs tr + tr > * { border-top: 1px solid var(--line); }
-        .parts { margin: 28px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-        .parts li { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr); gap: 4px 20px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 1.0625rem; line-height: 1.5; }
-        .parts b { font-weight: 700; }
-        .parts span { color: var(--dim); }
-        .quote { margin: 34px 0 0; max-width: 32ch; font: 400 clamp(1.5rem, 2vw, 1.875rem)/1.2 var(--display); }
-        .quote cite { display: block; margin-top: 14px; font: 400 1.0625rem/1.4 var(--sans); font-style: normal; color: var(--dim); }
+        .client-story > p:not(.more) { margin-top: 16px; max-width: 44ch; font-size: 1.25rem; line-height: 1.55; }
+        .quote { margin: 40px 0 0; max-width: 24ch; font: 400 clamp(1.875rem, 2.8vw, 2.75rem)/1.12 var(--display); }
+        .quote cite { display: block; margin-top: 16px; font: 400 1.0625rem/1.4 var(--sans); font-style: normal; color: var(--dim); }
         .screen { position: relative; }
         .screen video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: var(--night-2); filter: brightness(.86) saturate(.92); }
         .screen-toggle { position: absolute; right: 10px; bottom: 10px; min-width: 64px; min-height: 44px; padding: 0 14px; border: 1px solid var(--cream); border-radius: 2px; background: var(--night); color: var(--cream); font: 700 1.0625rem/1 var(--sans); cursor: pointer; }
@@ -206,38 +176,16 @@ export default function HomePage() {
         .client-b .sign-label { margin-top: 18px; max-width: 22ch; }
         .client-b .client-story { margin-top: 40px; }
 
-        /* More builds: a dense ruled index after the two big stories. Figures stay lamp coloured but unlit. */
+        /* More builds: a ruled index after the two big stories. A name and one line each. */
         .builds { padding: 0 0 clamp(80px, 9vw, 140px); }
         .builds h2 { font-size: clamp(2rem, 3vw, 2.75rem); line-height: 1.04; }
         .build-list { margin: clamp(24px, 3vw, 40px) 0 0; padding: 0; list-style: none; border-top: 1px solid oklch(86% .115 80 / .45); }
-        .build { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr); gap: 6px clamp(20px, 3vw, 48px); align-items: start; padding: 18px 0; border-bottom: 1px solid var(--line); }
+        .build { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 6px clamp(20px, 3vw, 48px); align-items: start; padding: 18px 0; border-bottom: 1px solid var(--line); }
         .build h3 { font-size: clamp(1.5rem, 2vw, 1.875rem); line-height: 1.1; }
         .build h3 a { display: inline-block; min-width: 44px; padding-block: 9px; text-decoration: none; }
         .build h3 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
         .build-site { color: var(--dim); font-size: 1.0625rem; }
         .build-desc { padding-top: 8px; color: var(--dim); max-width: 46ch; }
-        .build-figs { margin: 0; padding-top: 4px; font-variant-numeric: lining-nums tabular-nums; }
-        .build-figs div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 4px 0; }
-        .build-figs div + div { border-top: 1px solid var(--line); }
-        .build-figs dt { color: var(--dim); font-size: 1.0625rem; line-height: 1.4; }
-        .build-figs dd { margin: 0; white-space: nowrap; font: 400 1.5rem/1.2 var(--display); color: var(--lamp); }
-
-        /* The day book, under a pool of lamplight. Dense and plain. */
-        .daybook-sec { padding: clamp(64px, 8vw, 116px) 0 clamp(72px, 9vw, 128px); background: radial-gradient(ellipse 56% 380px at 50% 0, oklch(75% .15 62 / .11), transparent 100%), var(--night-2); }
-        .daybook-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px clamp(32px, 6vw, 110px); align-items: end; margin-bottom: clamp(28px, 3.4vw, 48px); }
-        .daybook-head h2 { font-size: clamp(2.25rem, 3.8vw, 3.5rem); line-height: 1.02; max-width: 15ch; }
-        .daybook-head p { max-width: 50ch; }
-        .daybook { width: 100%; border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; }
-        .daybook caption { caption-side: top; padding-bottom: 12px; text-align: left; color: var(--dim); font-size: 1.0625rem; }
-        .daybook th, .daybook td { padding: 16px 28px 16px 0; text-align: left; vertical-align: top; }
-        .daybook th:last-child, .daybook td:last-child { padding-right: 0; }
-        .daybook thead th { padding-top: 12px; padding-bottom: 12px; border-top: 1px solid oklch(86% .115 80 / .45); border-bottom: 1px solid var(--line); color: var(--dim); font-size: 1.0625rem; font-weight: 700; }
-        .daybook tbody tr + tr > td { border-top: 1px solid var(--line); }
-        .daybook tbody tr:last-child > td { border-bottom: 1px solid var(--line); }
-        .db-date { width: 12em; white-space: nowrap; }
-        .db-date time { font: 600 1.5rem/1.1 var(--display); }
-        .db-time { display: block; margin-top: 2px; color: var(--dim); font-size: 1.0625rem; }
-        .db-for { width: 26%; color: var(--dim); }
 
         /* What I do: a tight ruled list. The agents line is the one that stays lit after closing. */
         .services { padding: clamp(64px, 8vw, 120px) 0 clamp(56px, 7vw, 96px); }
@@ -249,7 +197,7 @@ export default function HomePage() {
         .offers { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
         .offer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px clamp(20px, 3vw, 48px); padding: 26px 0; border-bottom: 1px solid var(--line); }
         .offer h3 { font-size: clamp(1.625rem, 2.2vw, 2.125rem); line-height: 1.06; }
-        .offer p { max-width: 52ch; color: var(--dim); }
+        .offer p { max-width: 40ch; color: var(--dim); font-size: 1.25rem; line-height: 1.5; }
         .offer-lit h3 { color: var(--lamp-core); text-shadow: 0 0 18px oklch(75% .15 62 / .45); }
         .offer-lit p { color: var(--cream); }
 
@@ -318,17 +266,9 @@ export default function HomePage() {
             linear-gradient(180deg, oklch(16.5% .014 55 / .85) 0%, oklch(16.5% .014 55 / 0) 30%); }
           .hero-light { background: radial-gradient(ellipse 70% 50% at 60% 40%, oklch(78% .15 66 / .18), transparent 72%); }
           .hero-inner { padding-top: calc(46svh - 96px); padding-bottom: 56px; }
-          .log { grid-template-columns: 1fr; gap: 14px; max-width: 640px; margin-top: 48px; }
-          .log ol { grid-template-columns: 1fr; }
-          .log li { padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--line); }
-          .log li + li { margin-top: 14px; }
           .client-a .client-body, .client-b, .services-grid, .contact-grid { grid-template-columns: 1fr; }
           .client-b .screen { position: relative; top: auto; }
           .services-text { position: static; }
-          .daybook-head { grid-template-columns: 1fr; }
-          .build { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-          .build-desc { grid-column: 1; }
-          .build-figs { grid-column: 2; grid-row: 1 / span 2; }
         }
 
         /* Tablets: a wide, short band shows the whole photo, so the figure at its left edge fades out. */
@@ -357,21 +297,7 @@ export default function HomePage() {
           .client-a .sign-fig { font-size: clamp(7.5rem, 38vw, 10rem); }
           .client-a .sign-label { padding: 10px 0 0; }
           .client-b .sign-fig { font-size: clamp(5rem, 26vw, 7rem); }
-          .figs td { font-size: 1.75rem; }
-          .parts li { grid-template-columns: 1fr; }
           .build { grid-template-columns: 1fr; padding: 20px 0; }
-          .build-desc, .build-figs { grid-column: 1; grid-row: auto; }
-          .daybook thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
-          .daybook, .daybook tbody, .daybook tr, .daybook td { display: block; width: auto; }
-          .daybook caption { display: block; }
-          .daybook tbody { border-top: 1px solid oklch(86% .115 80 / .45); }
-          .daybook tr { padding: 16px 0; }
-          .daybook tbody tr + tr { border-top: 1px solid var(--line); }
-          .daybook td, .daybook tbody tr + tr > td, .daybook tbody tr:last-child > td { padding: 0; border: 0; }
-          .db-date { display: flex !important; flex-wrap: wrap; align-items: baseline; gap: 0 12px; white-space: normal; }
-          .db-time { display: inline; margin: 0; }
-          .db-for { margin-top: 6px; }
-          .daybook td:last-child { margin-top: 2px; }
           .offer { grid-template-columns: 1fr; padding: 22px 0; }
           .me { grid-template-columns: 1fr; }
           .me-photo { width: 180px; }
@@ -387,7 +313,6 @@ export default function HomePage() {
           <p className="mark">Alexander Grant</p>
           <nav aria-label="Main navigation">
             <a href="#work">Client work</a>
-            {hasNightShift && <a href="#daybook">The day book</a>}
             <a href="#services">How I work</a>
           </nav>
           <a className="top-call" href="/book">Book a call</a>
@@ -405,25 +330,14 @@ export default function HomePage() {
 
           <div className="wrap hero-inner">
             <div className="hero-text">
-              <h1>I put AI to work for independent shops and studios.</h1>
-              <p className="lead">I run your ads, search and email and build your software, with AI agents doing the routine work around the clock. You get what used to take a team, and a plain report each month on what it did to your sales.</p>
+              <h1>Lock up and go home. The work carries on.</h1>
+              <p className="lead">I look after the ads, the website and the follow-up for independent shops and studios. AI agents keep at it after you close, so nothing sits waiting for you.</p>
               <AskBox />
               <div className="hero-actions">
                 <a className="button-quiet" href="/book">Book a 15 minute call</a>
                 <a className="textlink" href="#contact">Or send me a message</a>
               </div>
             </div>
-
-            {hasNightShift && (
-              <aside className="log" aria-labelledby="log-title">
-                <div>
-                  <h2 id="log-title">From my day book</h2>
-                  <p className="log-sub">Dated jobs done by my agents and scheduled runs.</p>
-                  <a className="textlink" href="#daybook">Read the day book</a>
-                </div>
-                <NightShiftLatest />
-              </aside>
-            )}
           </div>
         </section>
 
@@ -434,18 +348,10 @@ export default function HomePage() {
             <p className="sign"><span className="sign-fig">+69%</span><span className="sign-label">July sales, year on year</span></p>
             <div className="client-body">
               <div className="client-story">
-                <h3>The biggest month in the brand’s history.</h3>
-                <p>A well-loved outdoor brand was spending on Google and Meta every month without a clear line from the spend to the orders. I took over the accounts, rebuilt the campaigns around the products that actually sell, rewrote 22 collections and 57 products for search, and fixed the email automations that had been promising a discount code that didn’t exist.</p>
-                <p>June set a record. When the owners asked to spend less, I cut Google ad spend by 29% from June to July and each dollar of ads brought in more sales than before. Once a month they get a one-page report in plain words: what we spent, what it brought in, what changes next.</p>
+                <h3>They stopped wondering where the money went.</h3>
+                <p>A well-loved outdoor brand was paying for Google and Meta ads every month and couldn’t tell what it was getting back. That is a hard way to run a shop.</p>
+                <p>I took the accounts over and put the money behind the things people actually buy. June was the biggest month the brand has had. Now one page lands each month in plain words, and nobody has to guess.</p>
                 <p className="more">More on <Link href="/shopify-marketing-for-independent-stores">Shopify SEO, ads and email for independent stores</Link>.</p>
-                <table className="figs">
-                  <caption className="sr-only">Adventureline, more figures</caption>
-                  <tbody>
-                    <tr><th scope="row">July orders, year on year</th><td>+84%</td></tr>
-                    <tr><th scope="row">Winter season sales</th><td>+34%</td></tr>
-                    <tr><th scope="row">Search position, July, year on year</th><td>31 to 17</td></tr>
-                  </tbody>
-                </table>
               </div>
               <div>
                 <ScreenVideo slug="adventureline" label="Adventureline" />
@@ -459,23 +365,12 @@ export default function HomePage() {
             <div>
               <h2 id="playday">Playday</h2>
               <p className="client-where">Children’s art studios, New York and Hoboken. <a href="https://www.playday.com" target="_blank" rel="noopener noreferrer">playday.com{opensNewTab}</a></p>
-              <p className="sign"><span className="sign-fig">30,844</span><span className="sign-label">People using it since the August launch</span></p>
+              <p className="sign"><span className="sign-fig">Full</span><span className="sign-label">The new Tribeca studio, on its first weekend</span></p>
               <div className="client-story">
-                <h3>One booking system, written for how the studios actually work.</h3>
-                <p>Six studios each had a Wix site, and staff tracked classes, camps and parties in spreadsheets. I replaced them with one platform. Families book and pay online, staff run every studio from one admin, and the confirmations, reminders and review requests go out on their own.</p>
-                <p>The new Tribeca studio opened on it and was full for its first weekend.</p>
+                <h3>One place for everything, and it fits how they work.</h3>
+                <p>Six studios, six Wix sites, and a pile of spreadsheets holding it together. Staff kept track of classes, camps and parties by hand.</p>
+                <p>Now families book and pay online, the reminders send themselves, and the team runs every studio from one screen. The new Tribeca studio opened on it.</p>
                 <p className="more">More on <Link href="/wix-booking-alternative">moving off Wix Bookings</Link> and <Link href="/custom-booking-software-for-studios">booking software for art and class studios</Link>.</p>
-                <ul className="parts">
-                  {playdayParts.map(([name, what]) => <li key={name}><b>{name}</b><span>{what}</span></li>)}
-                </ul>
-                <table className="figs">
-                  <caption className="sr-only">Playday, more figures</caption>
-                  <tbody>
-                    <tr><th scope="row">Studios live on it</th><td>8</td></tr>
-                    <tr><th scope="row">Families booked, Tribeca opening weekend</th><td>35</td></tr>
-                    <tr><th scope="row">Children added by their families</th><td>2,277</td></tr>
-                  </tbody>
-                </table>
                 <blockquote className="quote">“Thanks so much for the incredible work you are putting into this.”<cite>Megan Smith, Director of Family Relations</cite></blockquote>
               </div>
             </div>
@@ -493,34 +388,17 @@ export default function HomePage() {
                     <p className="build-site" aria-hidden="true">{b.site}</p>
                   </div>
                   <p className="build-desc">{b.desc}</p>
-                  {b.figs && (
-                    <dl className="build-figs">
-                      {b.figs.map(([label, figure]) => <div key={label}><dt>{label}</dt><dd>{figure}</dd></div>)}
-                    </dl>
-                  )}
                 </li>
               ))}
             </ul>
           </div>
         </section>
 
-        {hasNightShift && (
-          <section className="daybook-sec" id="daybook" aria-labelledby="daybook-title">
-            <div className="wrap">
-              <div className="daybook-head">
-                <h2 id="daybook-title">The day book</h2>
-                <p>What the agents did, line by line. Each line is a job an AI agent did under my direction, or a scheduled run did on its own, on the date shown. It is the steady work behind the numbers above.</p>
-              </div>
-              <NightShift />
-            </div>
-          </section>
-        )}
-
         <section className="services" id="services" aria-labelledby="services-title">
           <div className="wrap services-grid">
             <div className="services-text">
-              <h2 id="services-title">What you can hire me for.</h2>
-              <p>Everything I do for a client is measured in what shows up in the till. If a service doesn’t move that number, I’ll tell you, and we stop doing it.</p>
+              <h2 id="services-title">What I take off your plate.</h2>
+              <p>You should feel it in the till. If something I’m doing isn’t helping, I’ll tell you, and we stop.</p>
               <p className="more">More on <Link href="/custom-software-for-small-business">custom software for small business</Link>, or read the <Link href="/articles">articles</Link> on how the work goes.</p>
             </div>
             <ul className="offers">
@@ -537,7 +415,7 @@ export default function HomePage() {
         <section className="report" aria-labelledby="report-title">
           <div className="wrap">
             <h2 id="report-title">Not ready to talk yet? <Link href="/site-report">Get a free report on your website.</Link></h2>
-            <p>Type in your website’s address and in about half a minute read a short report in plain English: how it shows up on Google, how easy it is to book or buy, speed and trust. Free.</p>
+            <p>Type in your address. About half a minute later you have a short, honest read of your site in plain English. Free.</p>
           </div>
         </section>
 
@@ -548,12 +426,12 @@ export default function HomePage() {
               <div className="me">
                 {seated && <div className="me-photo"><Image src={seated.src} width={seated.width} height={seated.height} alt={seated.alt} sizes="(max-width: 760px) 180px, 230px" /></div>}
                 <div>
-                  <p>I’m Alex. I work from New York with a small number of independent businesses at a time: shops, studios and services that are too big for off-the-shelf tools and too small for an agency.</p>
-                  <p>I run the ads, search and email that bring customers in, and I build the booking, store and back-office software that keeps them. AI agents do the routine part of both: the checking, the chasing, the first drafts, the reminders. That is how one person covers what used to take a team, and why the work carries on after you close.</p>
+                  <p>I’m Alex. I work from New York with a few independent businesses at a time, so you always get me. Shops, studios and services that have outgrown the off-the-shelf tools and don’t want an agency.</p>
+                  <p>I bring the customers in and build the software that keeps them. AI agents do the checking, the chasing and the reminders, which is why the work carries on after you close.</p>
                 </div>
               </div>
               <div>
-                <p className="contact-copy">Book a free 15 minute call, or send me a message about what you sell and what isn’t working. I’ll tell you honestly whether I can help.</p>
+                <p className="contact-copy">Book a free 15 minute call, or just tell me what’s wearing you down. I’ll tell you honestly whether I can help.</p>
                 <div className="contact-ways">
                   <a className="button" href="/book">Book a 15 minute call</a>
                   <a className="email" href="mailto:alexandergrantapp@gmail.com">alexandergrantapp@gmail.com</a>
