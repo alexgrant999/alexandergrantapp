@@ -1,11 +1,12 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArticleShell, articleMetadata } from '@/components/articles/ArticleShell'
+import { ArticleShell, articleMetadata, articleViewport } from '@/components/articles/ArticleShell'
 import { getArticle } from '@/components/articles/articles'
 
 const article = getArticle('move-off-wix-without-losing-google-rankings')
 
 export const metadata = articleMetadata(article)
+export const viewport = articleViewport
 
 const related = [
   { href: '/wix-booking-alternative', label: 'Outgrown Wix Bookings? What I replace it with' },

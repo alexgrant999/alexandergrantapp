@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { ArticleIndex } from '@/components/articles/ArticleShell'
+import { ArticleIndex, articleViewport } from '@/components/articles/ArticleShell'
 import { SITE_URL } from '@/components/articles/articles'
 
 const TITLE = 'Articles on Booking Systems and Moving Off Wix | Alex Grant'
@@ -11,6 +11,8 @@ export const metadata: Metadata = {
   alternates: { canonical: `${SITE_URL}/articles` },
   openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/articles`, type: 'website' },
 }
+
+export const viewport = articleViewport
 
 export default function ArticlesPage() {
   return <ArticleIndex />

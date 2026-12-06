@@ -4,7 +4,7 @@ The design kit for alexandergrant.app. PRODUCT.md says what the site is for and 
 
 ## Where this kit applies
 
-The homepage (`src/app/page.tsx`) and the free site report (`src/app/site-report`, `src/components/site-report`) use the After hours kit below. These pages still use the earlier paper kit until they are ported: `/book`, the landing pages (`src/components/landing`), `/articles` (`src/components/articles`) and `/privacy`. The earlier kit is kept at the end of this file so those pages stay documented. Do not mix the two on one page.
+The homepage (`src/app/page.tsx`), the free site report (`src/app/site-report`, `src/components/site-report`), `/book` (`src/components/booking`), the landing pages (`src/components/landing`) and `/articles` (`src/components/articles`) use the After hours kit below. `/privacy` still uses the earlier paper kit until it is ported. The earlier kit is kept at the end of this file so that page stays documented. Do not mix the two on one page.
 
 ## Direction: After hours
 
@@ -81,6 +81,7 @@ Headings: line-height .92 to 1.1, `text-wrap: balance`. Figures: `font-variant-n
 - **Offers**: ruled list, name left in Imbue, description right in dim. The agents line is the lit one: lamp-core heading with a soft glow, cream description.
 - **Site report line**: on `--night-2`, one large sentence whose second half is the link, underlined in lamp.
 - **Close**: the largest heading on the page, the photo of Alex graded warm, the copy, the one lamp button ("Book a 15 minute call") with a bloom, the email, then the WhatsApp form with underlined fields and an outline button.
+- **Booking pages** (`/book`, thanks, manage, and the flow embedded in landing pages; `src/components/booking/BookingStyles.tsx`): a ruled folio under a faint lamp rule, then the heading and what has been chosen on the left, the one decision on the right. In the calendar, open days and times are quiet outlined buttons (cream border at 55%), dates and times in Imbue; closed days sit in dim with no box; today is a short rule above its number, never a dot. The chosen day is the lit thing: lamp fill, night text, bloom. Fields are underlined in dim; the one being typed in gets a 2px lamp underline and a soft glow beneath it. An invalid field gets a cream double rule and a bold cream message under it. The summary of choices is a figures table (lamp values, unlit; cream in the left column, where it is context). A booked time is the one lit sign on its screen, and any button beside it goes to the outline. The lamp button is the main action ("Book Monday at 10:00 am", "Move to ..."); cancelling is always the outline button, never lit. A confirmation after a move or cancel is one line of Imbue, no box.
 - **Links**: underlined, 1px, offset 5 to 6px. Set `text-decoration: underline` explicitly: Tailwind's base layer removes it. Links inside a sentence get `padding-block: 12px` so they are 44px to tap without changing the line height.
 - **Buttons**: the lamp button (one per page, in the close), the quiet outline button (cream border at 70%), and the textlink. All at least 44px tall, the main ones 52 to 56px.
 
@@ -130,7 +131,7 @@ Before any page ships, review it as a senior designer hunting for AI tells. List
 
 ## Earlier kit (paper)
 
-Still used by `/book`, the landing pages, `/articles` and `/privacy` until they are ported. Each of those defines the tokens in its own style block (for example `src/components/booking/BookingStyles.tsx`).
+Still used by `/privacy` until it is ported, which defines the tokens in its own style block. The four landing pages (`src/components/landing/LandingPage.tsx`) and `/articles` with its articles (`src/components/articles/ArticleShell.tsx`) moved to After hours on 2026-12-06; each restates the After hours tokens in its own style block, scoped to `.lp` and `.art`. `/book` and the pages built on `BookingShell` (thanks, manage, move, cancel) moved to After hours on 2026-12-06; `src/components/booking/BookingStyles.tsx` now holds the After hours tokens.
 
 Direction: an account book kept by a careful shopkeeper. Ruled lines, tabular figures, paper, ink, one red rule reserved for money.
 

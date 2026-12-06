@@ -1,4 +1,4 @@
-import { LandingPage, landingMetadata, type LandingContent } from '@/components/landing/LandingPage'
+import { LandingPage, landingMetadata, landingViewport, type LandingContent } from '@/components/landing/LandingPage'
 import { ADVENTURELINE } from '@/components/landing/proofs'
 
 const content: LandingContent = {
@@ -44,6 +44,7 @@ const content: LandingContent = {
 }
 
 export const metadata = landingMetadata(content)
+export const viewport = landingViewport
 
 export default function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return <LandingPage content={content} searchParams={searchParams} />

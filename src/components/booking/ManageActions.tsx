@@ -26,13 +26,13 @@ function useBookingAction(run: () => Promise<Result>, done: string) {
   return { pending, message, go }
 }
 
-/** The second ask before a cancellation. Keeping the call is the quiet option beside it. */
+/** The second ask before a cancellation. Cancelling turns the call off, so its button is the outlined one, never lit. */
 export function CancelCall({ token, base }: { token: string; base: string }) {
   const { pending, message, go } = useBookingAction(() => cancelBookingAction(token), `${base}?cancelled=1`)
   return (
     <>
       <div className="bk-actions">
-        <button type="button" className="bk-button" disabled={pending} onClick={go}>
+        <button type="button" className="bk-button bk-button-quiet" disabled={pending} onClick={go}>
           {pending ? 'Cancelling…' : 'Yes, cancel the call'}
         </button>
         <Link className="bk-textlink" href={base}>No, keep it</Link>

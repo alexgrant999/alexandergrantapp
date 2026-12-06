@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { CALL_MINUTES } from '@/lib/services/booking'
 import { BookingShell } from '@/components/booking/BookingShell'
 import { BookingFlow } from '@/components/booking/BookingFlow'
@@ -7,6 +7,11 @@ export const metadata: Metadata = {
   title: 'Book a 15 minute call | Alexander Grant',
   description: 'A short conversation about how your business runs today and whether I can help.',
   robots: { index: false, follow: false },
+}
+
+export const viewport: Viewport = {
+  colorScheme: 'dark',
+  themeColor: '#130d09',
 }
 
 /** The booking flow on its own page. The ad landing pages hold the same BookingFlow with their own basePath. */

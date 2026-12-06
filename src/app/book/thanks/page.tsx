@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import Link from 'next/link'
 import { CALL_MINUTES, getPublicBooking } from '@/lib/services/booking'
 import { BookingShell } from '@/components/booking/BookingShell'
@@ -10,6 +10,11 @@ import { firstParam, formatDayLong, formatTime, zoneCity } from '@/components/bo
 export const metadata: Metadata = {
   title: 'You’re booked | Alexander Grant',
   robots: { index: false, follow: false },
+}
+
+export const viewport: Viewport = {
+  colorScheme: 'dark',
+  themeColor: '#130d09',
 }
 
 /**
