@@ -7,7 +7,8 @@ import { WhatsAppLink } from '@/components/booking/ContactLinks'
 
 const SITE_URL = 'https://alexandergrant.app'
 
-export type Proof = { name: string; url: string; site: string; image: string; alt: string; summary: string; rows: string[][] }
+/** One lit sign per client: a figure or a single word, then what it stands for. */
+export type Proof = { name: string; url: string; site: string; image: string; alt: string; summary: string; sign: [string, string]; quote?: [string, string] }
 export type Section = { heading: string; body?: string[]; bullets?: string[]; steps?: [string, string][] }
 export type LandingContent = {
   path: string
@@ -91,7 +92,7 @@ const STYLES = `
   .lp-hero .lp-lead { grid-area: lead; margin-top: clamp(24px, 3vw, 40px); }
   .lp-hero .lp-actions { grid-area: actions; }
   .lp-h1 { max-width: 12.5em; font-size: clamp(2.75rem, 5.1vw, 5.1rem); line-height: .98; }
-  .lp-lead { margin: 22px 0 0; max-width: 46ch; font-size: clamp(1.125rem, 1.35vw, 1.25rem); line-height: 1.6; text-wrap: pretty; }
+  .lp-lead { margin: 22px 0 0; max-width: 40ch; font-size: clamp(1.25rem, 1.6vw, 1.5rem); line-height: 1.5; text-wrap: pretty; }
   .lp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; margin-top: 30px; }
   .lp a.lp-quiet { display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border: 1px solid oklch(93% .02 82 / .7); border-radius: 2px; color: var(--cream); font-weight: 700; font-size: 1.0625rem; text-decoration: none; transition: border-color .3s, background .3s; }
   .lp a.lp-quiet:hover { border-color: var(--cream); background: oklch(93% .02 82 / .06); }
@@ -121,16 +122,17 @@ const STYLES = `
   .lp-proof-sec { padding: clamp(80px, 10vw, 150px) 0 clamp(88px, 11vw, 160px); background: radial-gradient(ellipse 56% 380px at 50% 0, oklch(75% .15 62 / .11), transparent 100%), var(--night-2); }
   .lp-proof-sec .lp-h2 { max-width: 16ch; font-size: clamp(2.25rem, 4.4vw, 4.25rem); line-height: 1.02; }
   .lp-proofs { display: grid; gap: clamp(72px, 9vw, 140px); margin-top: clamp(40px, 5vw, 72px); }
-  .lp-proof { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto auto auto 1fr; gap: 0 clamp(32px, 5vw, 96px); align-items: start; }
+  .lp-proof { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: repeat(5, auto) 1fr; gap: 0 clamp(32px, 5vw, 96px); align-items: start; }
   .lp-proof-img { grid-column: 1; grid-row: 1 / -1; display: block; width: 100%; height: auto; background: var(--night); filter: brightness(.86) saturate(.92); }
   .lp-proof > :not(.lp-proof-img) { grid-column: 2; }
   .lp-proof-name { font-size: clamp(2rem, 3vw, 2.75rem); line-height: 1.04; }
-  .lp-proof-summary { margin: 14px 0 0; max-width: 46ch; color: var(--dim); text-wrap: pretty; }
-  .lp-figs { width: 100%; margin-top: 28px; border-collapse: collapse; border-top: 1px solid oklch(86% .115 80 / .45); font-variant-numeric: lining-nums tabular-nums; }
-  .lp-figs th { padding: 14px 20px 14px 0; text-align: left; vertical-align: middle; font-weight: 400; color: var(--dim); }
-  .lp-figs td { width: 1%; padding: 10px 0; white-space: nowrap; text-align: right; font: 400 2.125rem/1 var(--display); color: var(--lamp); }
-  .lp-figs tr + tr > * { border-top: 1px solid var(--line); }
-  .lp-proof-site { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+  .lp-sign { margin: clamp(24px, 3vw, 40px) 0 0; }
+  .lp-sign-fig { display: block; font: 400 clamp(5rem, 10vw, 9.5rem)/.8 var(--display); letter-spacing: -.02em; font-variant-numeric: lining-nums; color: var(--lamp-core); text-shadow: 0 0 .03em oklch(90% .1 82 / .85), 0 0 .14em oklch(75% .15 62 / .55), 0 0 .42em oklch(75% .15 62 / .32); }
+  .lp-sign-label { display: block; margin-top: 18px; max-width: 22ch; font-weight: 700; font-size: 1.25rem; line-height: 1.35; }
+  .lp-proof-summary { margin: 28px 0 0; max-width: 40ch; font-size: 1.25rem; line-height: 1.55; text-wrap: pretty; }
+  .lp-quote { margin: 32px 0 0; max-width: 24ch; font: 400 clamp(1.75rem, 2.4vw, 2.375rem)/1.14 var(--display); }
+  .lp-quote cite { display: block; margin-top: 14px; font: 400 1.0625rem/1.4 var(--sans); font-style: normal; color: var(--dim); }
+  .lp-proof-site { margin: 28px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
 
   /* The close: a short promise on the left, the booking flow on the right. */
   .lp-book { scroll-margin-top: 0; padding: clamp(72px, 9vw, 136px) 0 clamp(80px, 10vw, 140px); background: radial-gradient(ellipse 50% 60% at 18% 100%, oklch(75% .15 62 / .09), transparent 100%), var(--night-2); }
@@ -162,7 +164,7 @@ const STYLES = `
     .lp-proof, .lp-book-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
     .lp-proof-img { grid-row: auto; margin-bottom: 28px; }
     .lp-proof > :not(.lp-proof-img) { grid-column: 1; }
-    .lp-proof-summary { max-width: 60ch; }
+    .lp-proof-summary { max-width: 44ch; }
   }
   @media (max-width: 860px) {
     .lp-sec-in { grid-template-columns: minmax(0, 1fr); }
@@ -173,7 +175,7 @@ const STYLES = `
     .lp-h1 { font-size: clamp(2.6rem, 11.4vw, 3.4rem); line-height: 1; }
     .lp-hero .lp-lead { margin-top: 18px; }
     .lp-actions { margin-top: 26px; gap: 6px 24px; }
-    .lp-figs td { font-size: 1.75rem; }
+    .lp-sign-fig { font-size: clamp(5rem, 26vw, 7rem); }
     .lp-book .lp-h2 { font-size: clamp(2.5rem, 12vw, 3.5rem); }
     .lp-foot-in { flex-direction: column; align-items: flex-start; gap: 0; }
   }
@@ -244,10 +246,9 @@ export function LandingPage({ content, searchParams }: { content: LandingContent
                 <article key={proof.name} className="lp-proof">
                   <Image className="lp-proof-img" src={proof.image} width={1280} height={800} alt={proof.alt} sizes="(max-width: 1080px) 100vw, 56vw" />
                   <h3 className="lp-proof-name">{proof.name}</h3>
+                  <p className="lp-sign"><span className="lp-sign-fig">{proof.sign[0]}</span><span className="lp-sign-label">{proof.sign[1]}</span></p>
                   <p className="lp-proof-summary">{proof.summary}</p>
-                  <table className="lp-figs">
-                    <tbody>{proof.rows.map(([label, figure]) => <tr key={label}><th scope="row">{label}</th><td>{figure}</td></tr>)}</tbody>
-                  </table>
+                  {proof.quote && <blockquote className="lp-quote">“{proof.quote[0]}”<cite>{proof.quote[1]}</cite></blockquote>}
                   <p className="lp-proof-site">
                     <a className="lp-textlink" href={proof.url} target="_blank" rel="noopener noreferrer">{proof.site}<span className="sr-only"> (opens in a new tab)</span></a>
                   </p>
@@ -263,7 +264,7 @@ export function LandingPage({ content, searchParams }: { content: LandingContent
           <div className="lp-wrap lp-book-in">
             <div className="lp-book-intro">
               <h2 className="lp-h2">Book a {CALL_MINUTES} minute call</h2>
-              <p>It’s free, and there’s no pitch. Tell me how the business runs today and I’ll tell you honestly whether I can help.</p>
+              <p>It’s free, and there’s no pitch. Tell me what’s wearing you down and I’ll tell you honestly whether I can help.</p>
               <p>Rather write? <WhatsAppLink>Message me on WhatsApp</WhatsAppLink></p>
             </div>
             <BookingFlow searchParams={searchParams} basePath={content.path} headingLevel={3} anchor="#book" standalone />

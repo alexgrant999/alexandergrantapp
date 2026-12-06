@@ -111,12 +111,14 @@ describe('system prompt', () => {
     }
   })
 
-  test("the figures match the ones the landing pages show", () => {
+  test("a sign that is a published figure matches it", () => {
     const byName = new Map(facts.CASES.map(c => [c.name, c]))
     for (const proof of [ADVENTURELINE, PLAYDAY, BALI_SPIRIT, TRNZK]) {
       const fact = byName.get(proof.name)
       assert.ok(fact, `no fact for ${proof.name}`)
-      for (const row of proof.rows) assert.ok(fact.figures.some(([l, v]) => l === row[0] && v === row[1]), `${proof.name}: ${row[0]}`)
+      const [value, label] = proof.sign
+      const figure = fact.figures.find(([l]) => l === label)
+      if (figure) assert.equal(figure[1], value, `${proof.name}: ${label}`)
     }
   })
 
