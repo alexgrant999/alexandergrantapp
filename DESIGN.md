@@ -1,106 +1,149 @@
 # DESIGN.md
 
-The design kit for alexandergrant.app. PRODUCT.md says what the site is for and how it talks. This file says what it looks like. Every page and component follows it. Anything not written here is a decision to make deliberately, not a gap for a default to fill.
+The design kit for alexandergrant.app. PRODUCT.md says what the site is for and how it talks. This file says what it looks like. Anything not written here is a decision to make deliberately and write back into this file, not a gap for a default to fill.
 
-## Direction
+## Where this kit applies
 
-An account book kept by a careful shopkeeper. Ruled lines, tabular figures, paper, ink, one red rule reserved for money. Photographs of real shops, slightly warmed. Nothing floats, nothing glows, nothing is a card.
+The homepage (`src/app/page.tsx`) and the free site report (`src/app/site-report`, `src/components/site-report`) use the After hours kit below. These pages still use the earlier paper kit until they are ported: `/book`, the landing pages (`src/components/landing`), `/articles` (`src/components/articles`) and `/privacy`. The earlier kit is kept at the end of this file so those pages stay documented. Do not mix the two on one page.
 
-Reference objects: a ledger, a country store counter, a firm handshake.
+## Direction: After hours
+
+The shop is shut, the lights are low, and the work is still getting done. A bakery window at night with the cabinet light left on, and a day book open on the counter.
+
+Light carries meaning. Only what is switched on is lit: the ask box, a client's figure, the booking button in the close, and the agents line in the services list. Everything else sits in the dark at full reading contrast. One lit thing per view.
+
+Reference objects: a lit shop window after closing, a cabinet light, a dated day book.
 
 ## Colour
 
-Defined once on `:root` in `src/app/page.tsx`. Use the variable, never the literal.
+Defined once on `:root` in the page's own style block. These names and values are a contract shared by every page on this kit: do not rename them or change a value on one page only. Use the variable, never the literal.
 
 | Token | Value | Use |
 |---|---|---|
-| `--paper` | `#f3f0e8` | Page background. Matches the background baked into the product videos. |
-| `--ink` | `oklch(23% .02 155)` | Text, hard rules, footer background. |
-| `--muted` | `oklch(45% .02 150)` | Secondary text, ledger labels. |
-| `--green` | `oklch(38% .075 160)` | Links, the button, focus rings. The only interactive colour. |
-| `--green-deep` | `oklch(31% .06 160)` | Contact section background. |
-| `--red` | `oklch(52% .17 27)` | The double rule beside a figure. Nothing else, ever. |
-| `--rule` | `oklch(80% .045 235)` | Ledger row lines (the blue of ruled paper). |
-| `--line` | `oklch(86% .015 120)` | Soft dividers between list rows. |
+| `--night` | `oklch(16.5% .014 55)` | Page background. Warm brown-black, never neutral black. |
+| `--night-2` | `oklch(20% .017 58)` | Lifted sections: the day book, the site report line. |
+| `--field` | `oklch(21.5% .02 65)` | Inside the ask field. |
+| `--line` | `oklch(34% .02 62)` | Rules between rows, the disabled button. |
+| `--cream` | `oklch(93% .02 82)` | Text, headings, outline buttons. |
+| `--dim` | `oklch(77% .028 75)` | Secondary text: labels, captions, "for" columns, notes. |
+| `--faint` | `oklch(66% .03 70)` | Placeholders only. |
+| `--lamp` | `oklch(86% .115 80)` | Lit things: the booking button, figures in tables, the ask field border, focus rings, links that are switched on. |
+| `--lamp-core` | `oklch(94% .06 86)` | The hottest point: sign figures, hover on lit buttons, the lit offer heading. |
+| `--bloom` | `oklch(75% .15 62)` | The glow around lit things. Only ever as a shadow or a soft radial light, never as a fill or text colour. |
 
-Four colours plus neutrals. No new colours. No gradients except the shade that keeps hero text readable over the photo.
+Other shared tokens: `--gutter: clamp(20px, 4vw, 64px)`, `--display: 'Imbue', 'Didot', serif`, `--sans: 'Commissioner', 'Helvetica Neue', sans-serif`, `--ease: cubic-bezier(.22, 1, .36, 1)`.
+
+Measured contrast on `--night`: cream 15.7, dim 9.3, faint 6.2, lamp 12.5. Night on lamp 12.5. Dim on `--line` 5.7. Over the hero photo, text was measured against the brightest pixel behind it; nothing is under 6.6.
+
+Light comes from radial glows and box shadows in `--bloom`. A warm radial pool at the top of a lifted section is allowed. No gradient on a surface otherwise, and never gradient text.
 
 ## Type
 
 Two families, loaded from Google Fonts in `src/app/layout.tsx`.
 
-- **Besley** (serif): every heading, every figure, every quotation, the wordmark. Weight 600 for headings, 700 for the H1 and wordmark, italic 400 for quotes and captions.
-- **Libre Franklin** (sans): body, labels, navigation, form controls. Weight 400 and 600 only.
+- **Imbue** (display): headings, client figures, figures in tables, quotations, the wordmark. Weight 500 for headings, 400 for figures and quotes, 600 for the wordmark and the day book dates. Optical size follows the font size.
+- **Commissioner** (sans): body, labels, navigation, form controls, buttons. Weight 400 and 700 only. No italics: it has no italic files and the browser would fake them.
 
-Scale, from quiet to loud. One oversized step, and it belongs to figures.
+Nothing on the page is smaller than 1.0625rem (17px).
 
 | Step | Size | Where |
 |---|---|---|
-| small | .9375rem | nav, footer, captions, cites, case numbers |
-| body | 1.0625rem / 1.55 | paragraphs, form fields |
-| lead | 1.125 to 1.25rem | hero copy, case body, offer body |
-| h3 | clamp(1.6rem, 2.6vw, 2.4rem) | offer and project names |
-| h2 | clamp(2.2rem, 4.2vw, 3.8rem) | section headlines, max 20ch |
-| h1 | clamp(2.6rem, 4vw, 3.75rem) | the one H1 |
-| display | clamp(3rem, 6.4vw, 6rem) | contact headline only |
-| figure | clamp(2.4rem, 4.5vw, 4rem) | the money row in a large ledger |
+| small | 1.0625rem | captions, labels, notes, nav, footer, buttons |
+| body | 1.125rem / 1.62 | paragraphs, form fields, replies |
+| lead | clamp(1.125rem, 1.35vw, 1.25rem) | hero lead, contact copy (1.25rem) |
+| h3 | clamp(1.5rem, 2.4vw, 2.25rem) | story headings, offers, builds |
+| h2 | clamp(2.25rem, 4.4vw, 4.25rem) | section headings |
+| h1 | clamp(2.75rem, 5.1vw, 5.1rem), 2.6rem floor on phones | the one H1 |
+| close | clamp(3.25rem, 8vw, 8rem) | "Tell me about your business." only |
+| sign | clamp(5.5rem, 24vw, 22rem) | a client's headline figure |
 
-Headings: line-height 1.0 to 1.1, letter-spacing -.01em. Figures: `font-variant-numeric: lining-nums tabular-nums`, always.
+Headings: line-height .92 to 1.1, `text-wrap: balance`. Figures: `font-variant-numeric: lining-nums tabular-nums`. Day book apostrophes are set as typographic ones.
 
-## Space
+## Space and shape
 
-- Page width `min(1440px, 100%)`, gutter `clamp(18px, 3.2vw, 52px)`.
-- Section padding varies on purpose. Results is the most generous, `clamp(80px, 10vw, 140px)`. Services and Builds are tighter, `clamp(56px, 7vw, 96px)`. Equal padding on every section is the single biggest tell of an averaged layout.
-- Lists are separated by rules, not gaps. Rows get `padding` and a `border-bottom`, never `margin` and a shadow.
-
-## Shape
-
-- Border radius: 2px on buttons and the one video toggle. 0 everywhere else. No rounded cards, no pills.
-- Shadows: none. Depth comes from the photo and the dark sections, not from elevation.
-- Rules: `1px solid var(--ink)` to open a section or table, `1px solid var(--line)` between rows, `3px double var(--ink)` to close a ledger, `3px double var(--red)` to the left of a figure.
-- Icons: none. No icon fonts, no emoji, no logo grids. Where a mark is needed, use a word.
+- Page width `min(1440px, 100%)` with `--gutter` each side.
+- Section padding varies on purpose: the client signs are the most generous, `clamp(96px, 12vw, 190px)`; the builds index, day book and services are tighter. Equal padding everywhere is the tell of an averaged layout.
+- Lists are separated by rules, not gaps or cards.
+- Radius: 2px on buttons, 3px on the ask field. 0 everywhere else. No cards, no pills.
+- Shadows: none for elevation. The only shadows are glows on lit things.
+- Icons: none. Controls are worded ("Play", "Pause", "Ask").
 
 ## Components
 
-- **Button**: green fill, paper text, 52px minimum height, 14px 24px padding, 2px radius. Hover goes to ink. There is one per section at most, and one call to action on the page.
-- **Ledger**: a table, for figures only. Facts that are not numbers (a city, a list of industries) go in prose. Label left in muted sans, figure right in Besley 600 with the red double rule. Opens with an ink rule, closes with a double rule. Caption in italic Besley above. Large variant for the money row.
-- **Section label**: a ruled row with the section name on the left and a plain fact about it on the right (a place, what the work covered, a count), like a page heading in an account book. Never a number for its own sake: "No. 4" tells a shop owner nothing. Not a coloured eyebrow above the headline.
-- **Inputs**: transparent, underlined only, inherit the section's text colour. No boxes.
-- **Photos**: `filter: sepia(.08) saturate(.94)`, `background: var(--line)` while loading. Never the same photo twice on a page, and no stock credit in the footer. Real shops and real hands. No stock handshakes, no laptops on white desks.
-- **Product videos**: 16 by 10, muted, loop, with a 44px play toggle in the corner.
+- **Header**: over the hero, wordmark left, three section links in dim, "Book a call" in lamp, underlined. On phones the section links go.
+- **Hero**: the bakery window photo (`band`), graded warm and masked so only the cabinet stays lit, with a warm light over it. The H1, the lead, the ask box, then a quiet outline "Book a 15 minute call" and an underlined "Or send me a message". The photo layer keeps one screen's height so a long conversation grows the hero without moving the window.
+- **Ask box**: one lit field. Bold label above ("What do you sell, and what isn't working?", then "Write back"), the field with a lamp border and a bloom glow, the Ask button inside it on the right. The button is lamp when there is something to send and goes to `--line` with dim text while the box is empty or writing back (the `aria-disabled` pattern, so focus is never lost). The note under it says who answers and that questions are saved. Each question sits above its reply in dim; the reply is body text, each word arriving lamp-core and cooling to cream. Replies are plain text, never parsed or linked. Errors show the server's sentence plus one booking link. No bubbles, avatars, typing dots or icons.
+- **Day book strip**: along the foot of the hero, under a faint lamp rule. "From my day book", one line saying what it is, "Read the day book", then the three latest entries from `src/lib/night-shift.ts` in three ruled columns. Stacks on tablets.
+- **Day book**: a ruled table on `--night-2` under a pool of lamplight. Date in Imbue 600 with the time beneath in dim, who it was for in dim, what was done in cream. Latest 8 entries. On phones each entry stacks. The section, the strip and the menu link are all left out under 4 entries. It is a dated record, never a live feed.
+- **Client sign**: the client's headline figure in Imbue 400, lamp-core, glowing, with a bold label beside or under it. One per client, and the loudest thing in its view.
+- **Figures table**: label left in dim, figure right in Imbue lamp, unlit. Opens with a lamp rule, `--line` between rows.
+- **Screen video**: 16 by 10, muted, loop, plays only while 40% in view, never under reduced motion. A worded Play or Pause button in the corner on `--night` with a cream border, 44px tall.
+- **Builds index**: name (link, new tab) and site in the left column, one sentence in the middle, figures on the right where there are any, as a compact figures list. Ruled rows.
+- **Offers**: ruled list, name left in Imbue, description right in dim. The agents line is the lit one: lamp-core heading with a soft glow, cream description.
+- **Site report line**: on `--night-2`, one large sentence whose second half is the link, underlined in lamp.
+- **Close**: the largest heading on the page, the photo of Alex graded warm, the copy, the one lamp button ("Book a 15 minute call") with a bloom, the email, then the WhatsApp form with underlined fields and an outline button.
+- **Links**: underlined, 1px, offset 5 to 6px. Set `text-decoration: underline` explicitly: Tailwind's base layer removes it. Links inside a sentence get `padding-block: 12px` so they are 44px to tap without changing the line height.
+- **Buttons**: the lamp button (one per page, in the close), the quiet outline button (cream border at 70%), and the textlink. All at least 44px tall, the main ones 52 to 56px.
 
 ## What is allowed to be loud
 
-Figures. A client's number can be the biggest thing in its section. Headlines are the next step down. Everything else is quiet. If two things in one view are competing, one of them is wrong.
+A client's sign figure, and the ask field while it is lit. Headlines are the next step down. If two lit things compete in one view, one of them is wrong.
 
 ## Rhythm
 
-Consecutive sections must differ in at least two of: density, column count, background, headline size. Results is airy and two-column. Services is a tight ruled list. Builds is a dense index. Contact is dark and large.
-
-## The tour
-
-The homepage reads as six chapters: Who I am, Adventureline, Playday, How I work, More builds, Talk to me. A case chapter pins its video, headline and quote on one side while three or four steps scroll past on the other, each step with a ruled kicker (Where they started, What I built, What runs on its own, What changed) and the ledger arriving last. From 1024px up the media is pinned; below that the chapter stacks, media first. Services is not pinned and carries no photographs: it is a ruled list, name left, description right. A chapter rail sits down the left edge from 1181px, the only place chapters are numbered, and a thin green progress line runs across the top at every width.
+Consecutive sections differ in at least two of density, column count, background and headline size. Hero (photo, full screen), signs (airy, huge figures), builds (dense three-column index), day book (lifted background, table), services (two columns, sticky heading), site report (lifted background, one sentence), close (largest heading, two columns).
 
 ## Motion
 
-Scroll-linked only. Steps rise into place, ledger rows settle, whole-number figures count up, and the progress line fills, all driven by the reader's scroll position through native `animation-timeline`, behind `@supports` and `prefers-reduced-motion: no-preference`. Browsers without support get the finished state. Hover and focus transitions at .2s. Nothing runs on a clock, with one exception: the hero ledger turns to the next client every seven seconds, the ink rule under the active tab filling as it waits. It pauses while the pointer or focus is on it, stops for good once the reader clicks or touches it, every panel shares one grid cell so the box never changes height, the tabs work with arrow keys, and under reduced motion it stays on the first client until clicked. No fade-up on load, no autoplaying reveals, no parallax.
+One arrival, then only what the reader does.
+
+- On arrival the lights come up once: a night layer over the hero fades out over 2.8s, the photo settles from a slight zoom over 22s, and the ask field's glow comes on at 1.1s.
+- Client signs warm from dark to lit as they scroll into view, through native `animation-timeline: view()` behind `@supports`.
+- Each word of a reply arrives warm and cools to cream over 1.4s.
+- Product videos play while on screen.
+- Hover and focus transitions at .3 to .5s.
+- Under `prefers-reduced-motion: reduce` none of it runs: no arrival, no warming, no cooling words, no autoplay, no smooth scroll.
+
+No fade-up or stagger on sections, no parallax, nothing on a timer.
+
+## Accessibility floors
+
+Text contrast 4.5 to 1 measured against the real background, including over the photo. UI marks 3 to 1. Nothing under 17px. Every tap target at least 44px. One H1. Status that changes after an action sits in `aria-live`. Works from 320 to 1920 wide with no sideways scroll.
 
 ## Banned
 
 Named so they cannot be averaged back in.
 
-- Purple or blue gradients, or any gradient on a surface.
+- Developer and hacker styling: monospace, terminal windows, green on black, status dots, version tags, neon grids, code-like labels.
+- A record dressed up as a live feed: no "live", no pulsing, no ticking clocks.
+- Purple or blue gradients, any gradient on a surface beyond the lamp glows above, gradient text.
 - Inter, Geist, system fonts, or any third family.
-- A centered hero with two buttons.
-- A three-column grid of equal cards, with or without icons.
-- Rounded cards with soft shadows.
-- Coloured eyebrow labels above headlines.
+- A centered hero with two buttons. A three-column grid of equal cards, with or without icons. Rounded cards with soft shadows. Glass panels.
+- Coloured eyebrow labels above headlines. All-caps labels.
 - Lucide, Heroicons, emoji, or any icon as decoration.
 - Fade-up or stagger animations on page load.
 - Copy words: seamless, unlock, elevate, empower, leverage, streamline, journey, transform. Em dashes and en dashes anywhere.
-- Dark hacker themes, monospace labels, version tags, status dots.
 - Navy and white consultant templates.
 
 ## The tells pass
 
-Before any page ships, review it as a senior designer hunting for AI tells. List every spot that looks templated, rank by how obvious it is, fix the top five, leave anything intentional alone. Then check the page against the rhythm rule and the loud rule above. Screenshot at 1440 and 390 wide and look at it.
+Before any page ships, review it as a senior designer hunting for AI tells. List every spot that looks templated, rank by how obvious it is, fix the top five, leave anything intentional alone. Then check it against the rhythm rule and the loud rule. Screenshot at 1440 and 390 wide and look at both.
+
+## Earlier kit (paper)
+
+Still used by `/book`, the landing pages, `/articles` and `/privacy` until they are ported. Each of those defines the tokens in its own style block (for example `src/components/booking/BookingStyles.tsx`).
+
+Direction: an account book kept by a careful shopkeeper. Ruled lines, tabular figures, paper, ink, one red rule reserved for money.
+
+| Token | Value | Use |
+|---|---|---|
+| `--paper` | `#f3f0e8` | Page background. Matches the background baked into the product videos. |
+| `--ink` | `oklch(23% .02 155)` | Text, hard rules, footer background. |
+| `--muted` | `oklch(45% .02 150)` | Secondary text. |
+| `--green` | `oklch(38% .075 160)` | Links, the button, focus rings. The only interactive colour. |
+| `--green-deep` | `oklch(31% .06 160)` | Dark section background. |
+| `--red` | `oklch(52% .17 27)` | The double rule beside a figure. Nothing else. |
+| `--rule` | `oklch(80% .045 235)` | Ledger row lines. |
+| `--line` | `oklch(86% .015 120)` | Soft dividers. |
+
+Type: Besley (headings, figures, quotes; 600, 700 for the H1, italic 400 for captions) and Libre Franklin (body and controls; 400 and 600). Both stay loaded in `src/app/layout.tsx`. Buttons are green with paper text, 2px radius. Ledgers are tables: label left in muted sans, figure right in Besley with a red double rule, closing with a double ink rule. Inputs are underlined only. No icons, no cards, no shadows.
