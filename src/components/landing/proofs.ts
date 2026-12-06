@@ -42,3 +42,13 @@ export const BALI_SPIRIT: Proof = {
   sign: ['Offline', 'It keeps working out on the field, with no signal'],
   summary: 'A festival schedule people carry in their pocket all week. It took the place of scheduling software the festival was paying for every year.',
 }
+
+export const TEDDY: Proof = {
+  name: 'Teddy',
+  url: 'https://www.teddycalls.com',
+  site: 'teddycalls.com',
+  image: '/videos/teddy.jpg',
+  alt: 'The Teddy check-in call service',
+  sign: ['Calls', 'Made by an AI, between coaching sessions'],
+  summary: 'A service I built for coaches. An AI rings each client to check in between sessions, and sends a text of the day’s routine if nobody picks up.',
+}
