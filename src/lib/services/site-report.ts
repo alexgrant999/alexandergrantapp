@@ -1,16 +1,18 @@
+import crypto from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
 import { Resend } from 'resend'
 import { z } from 'zod'
 import { noDashes } from '@/lib/services/ask'
+import { appUrl } from '@/lib/services/booking-email'
 import { detectSetup } from '@/lib/services/site-setup'
 import { safeFetch, type FetchedPage, type SafeFetchError } from '@/lib/services/safe-fetch'
 import { cleanText } from '@/lib/validators/ask'
-import { REPORT_AREAS, REPORT_LIMITS, SEVERITIES, siteReportSchema, type SiteReport, type SiteReportLead, type SiteSetup } from '@/lib/validators/site-report'
+import { AREA_LABELS, parseReturnedReport, REPORT_AREAS, REPORT_LIMITS, SEVERITIES, SEVERITY_LABELS, siteReportSchema, type SiteReport, type SiteReportLead, type SiteSetup } from '@/lib/validators/site-report'
 
 /**
  * The free site report: read one public page through safe-fetch, pull out what a report
  * needs without any HTML library, and ask Claude for a short plain-English report on what was
- * actually seen. Also the lead email, which only ever goes to Alex. Server only.
+ * actually seen. Also the email that sends a visitor their report, and the notice Alex gets. Server only.
  *
  * Sonnet at low effort: the judgment is light (the signals are already extracted) and the
  * whole request has to fit inside the route's 60 seconds after an 8 second fetch.
@@ -591,42 +593,151 @@ export async function createSiteReport(url: string, deadline?: AbortSignal): Pro
 }
 
 const LEAD_FROM = 'Alexander Grant <alex@alexandergrant.app>'
+const REPLY_TO = 'alexandergrantapp@gmail.com'
+/** How long after it was written a report can still be emailed. */
+const REPORT_EMAIL_HOURS = 24
 
 export function isLeadConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY && process.env.BOOKING_NOTIFY_EMAIL)
+  return Boolean(process.env.RESEND_API_KEY && process.env.BOOKING_NOTIFY_EMAIL && process.env.SESSION_SECRET)
 }
 
-/** The notice Alex gets. Addressed to `ownerEmail` only; the visitor is the reply-to, never a recipient. */
-export function buildLeadEmail(lead: SiteReportLead, ownerEmail: string) {
-  const host = new URL(lead.url).host
+/**
+ * Reports are not saved, so the form hands the report back to be emailed. The signature proves it
+ * is one this server wrote. Without it the lead endpoint would email any text to any address.
+ */
+export function signReport(report: SiteReport): string | null {
+  const secret = process.env.SESSION_SECRET
+  if (!secret) return null
+  const body = JSON.stringify([
+    report.url,
+    report.host,
+    report.fetchedAt,
+    report.summary,
+    report.firstFix,
+    report.findings.map(f => [f.area, f.severity, f.title, f.detail]),
+    report.setup.checks.map(c => [c.name, c.found]),
+    report.setup.viaTagManager,
+    report.setup.also,
+    report.setup.help.map(h => [h.title, h.detail, h.href]),
+  ])
+  return crypto.createHmac('sha256', secret).update(`site-report:${body}`).digest('base64url')
+}
+
+/** The report from a lead request, or null when it is not one this server signed in the last day. */
+export function verifyReturnedReport(body: unknown, now = Date.now()): SiteReport | null {
+  const returned = parseReturnedReport(body)
+  const expected = returned && signReport(returned.report)
+  if (!returned || !expected) return null
+  const want = Buffer.from(expected)
+  const got = Buffer.from(returned.token)
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null
+  const age = now - Date.parse(returned.report.fetchedAt)
+  return age > -60_000 && age <= REPORT_EMAIL_HOURS * 3_600_000 ? returned.report : null
+}
+
+function esc(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+/**
+ * The report, to the visitor who asked for it. The name they typed is left out: the address may
+ * not be theirs, and a stranger's words should not arrive as a greeting from Alex.
+ */
+export function buildReportEmail(lead: SiteReportLead, report: SiteReport) {
+  const checked = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(report.fetchedAt))
+  const bookUrl = `${appUrl()}/book?source=site-report-email`
+  const { checks, also, help } = report.setup
+  const running = [...checks.map(c => `${c.name}: ${c.found ? 'Found' : 'Not found on this page'}`), ...(also.length ? [`Also in use: ${also.join(', ')}`] : [])]
+  const runningNote = 'Some tags load in ways a reader like this cannot see, so "not found" is not proof.'
+  const helpUrl = (href: string) => `${appUrl()}${href.startsWith('/book') ? '/book?source=site-report-email' : href}`
+
+  const text = [
+    `Here's the report on ${report.host} you asked for.`,
+    '',
+    report.summary,
+    '',
+    'Do this first',
+    report.firstFix,
+    '',
+    'What it found',
+    ...report.findings.flatMap(f => ['', f.title, `${SEVERITY_LABELS[f.severity]}, ${AREA_LABELS[f.area]}`, f.detail]),
+    ...(running.length ? ['', 'What your site is running', ...running, runningNote] : []),
+    ...(help.length ? ['', 'Where I could help', ...help.flatMap(h => ['', h.title, h.detail, helpUrl(h.href)])] : []),
+    '',
+    `It read one page, ${report.url}, on ${checked}.`,
+    '',
+    `If you'd like me to fix any of it, reply to this email or book a free call: ${bookUrl}`,
+    '',
+    'Thanks,',
+    'Alex',
+  ].join('\n')
+
+  const p = 'margin:0 0 16px;font-size:16px;line-height:1.55;color:#2b2622'
+  const h = 'margin:32px 0 12px;font-size:13px;line-height:1.4;letter-spacing:0.08em;text-transform:uppercase;color:#7a6f66'
+  const html = [
+    '<div style="background:#f6f1ea;padding:24px 12px">',
+    '<div style="max-width:600px;margin:0 auto;padding:32px 28px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Helvetica,Arial,sans-serif">',
+    `<p style="${p}">Here&#39;s the report on <strong>${esc(report.host)}</strong> you asked for.</p>`,
+    `<p style="${p}">${esc(report.summary)}</p>`,
+    `<div style="margin:24px 0;padding:18px 20px;background:#fbf3df;border-left:4px solid #e2b04a"><p style="${h};margin:0 0 6px">Do this first</p><p style="${p};margin:0">${esc(report.firstFix)}</p></div>`,
+    `<p style="${h}">What it found</p>`,
+    ...report.findings.map(
+      f =>
+        `<div style="padding:16px 0;border-top:1px solid #e8e0d6"><p style="${p};margin:0 0 4px;font-weight:700">${esc(f.title)}</p><p style="margin:0 0 8px;font-size:14px;line-height:1.4;color:#7a6f66">${SEVERITY_LABELS[f.severity]}, ${AREA_LABELS[f.area]}</p><p style="${p};margin:0">${esc(f.detail)}</p></div>`,
+    ),
+    ...(running.length
+      ? [`<p style="${h}">What your site is running</p>`, ...running.map(line => `<p style="${p};margin:0 0 6px">${esc(line)}</p>`), `<p style="margin:12px 0 0;font-size:14px;line-height:1.5;color:#7a6f66">${esc(runningNote)}</p>`]
+      : []),
+    ...(help.length
+      ? [
+          `<p style="${h}">Where I could help</p>`,
+          ...help.map(
+            item =>
+              `<p style="${p}"><strong>${esc(item.title)}</strong><br>${esc(item.detail)}<br><a href="${esc(helpUrl(item.href))}" style="color:#8a5a00">${item.href.startsWith('/book') ? 'Book a free call' : 'See how that works'}</a></p>`,
+          ),
+        ]
+      : []),
+    `<p style="margin:32px 0 16px;font-size:14px;line-height:1.5;color:#7a6f66">It read one page, ${esc(report.url)}, on ${checked}.</p>`,
+    `<p style="${p}">If you&#39;d like me to fix any of it, reply to this email or <a href="${esc(bookUrl)}" style="color:#8a5a00">book a free call</a>.</p>`,
+    `<p style="${p};margin:0">Thanks,<br>Alex</p>`,
+    '</div></div>',
+  ].join('')
+
+  return { from: LEAD_FROM, to: lead.email, replyTo: REPLY_TO, subject: `Your website report: ${report.host}`, text, html }
+}
+
+/** The notice Alex gets. Addressed to `ownerEmail` only, with the visitor as the reply-to. */
+export function buildLeadEmail(lead: SiteReportLead, report: SiteReport, ownerEmail: string) {
   return {
     from: LEAD_FROM,
     to: ownerEmail,
     replyTo: lead.email,
-    subject: `Full site report requested: ${host}`,
+    subject: `Site report emailed: ${report.host}`,
     text: [
-      `${lead.name ?? 'Someone'} asked for the full site report on ${host}.`,
+      `${lead.name ?? 'Someone'} asked for the site report on ${report.host} by email.`,
       '',
-      `Address: ${lead.url}`,
+      `Address: ${report.url}`,
       `Name: ${lead.name ?? '(not given)'}`,
       `Email: ${lead.email}`,
       '',
-      'Nothing has been sent to them. Reply to this email to write back.',
+      'The report has been emailed to them. Reply to this email to write back.',
+      '',
+      `First fix it gave: ${report.firstFix}`,
     ].join('\n'),
   }
 }
 
-/** True once Resend has accepted the notice. Never throws. */
-export async function sendSiteReportLead(lead: SiteReportLead): Promise<boolean> {
+/** The report to the visitor and the notice to Alex, as one batch. True once Resend has accepted both. Never throws. */
+export async function sendSiteReportLead(lead: SiteReportLead, report: SiteReport): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY
-  const to = process.env.BOOKING_NOTIFY_EMAIL
-  if (!apiKey || !to) return false
+  const owner = process.env.BOOKING_NOTIFY_EMAIL
+  if (!apiKey || !owner) return false
   try {
-    const { error } = await new Resend(apiKey).emails.send(buildLeadEmail(lead, to))
-    if (error) console.warn('[site-report] lead notice failed', error.message)
+    const { error } = await new Resend(apiKey).batch.send([buildReportEmail(lead, report), buildLeadEmail(lead, report, owner)])
+    if (error) console.warn('[site-report] report email failed', error.message)
     return !error
   } catch (err) {
-    console.warn('[site-report] lead notice failed', err)
+    console.warn('[site-report] report email failed', err)
     return false
   }
 }

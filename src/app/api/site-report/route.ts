@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { checkAndRecord, clientIp } from '@/lib/services/public-limit'
 import { SafeFetchError } from '@/lib/services/safe-fetch'
-import { createSiteReport, fetchErrorMessage } from '@/lib/services/site-report'
+import { createSiteReport, fetchErrorMessage, signReport } from '@/lib/services/site-report'
 import { parseSiteReportRequest, SITE_URL_INVALID } from '@/lib/validators/site-report'
 
 export const maxDuration = 60
@@ -41,7 +41,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    return NextResponse.json(await createSiteReport(parsed.data.url, deadline))
+    const report = await createSiteReport(parsed.data.url, deadline)
+    return NextResponse.json({ ...report, token: signReport(report) })
   } catch (err) {
     if (err instanceof SafeFetchError) return fail(fetchErrorMessage(err), 422)
     console.error('[site-report] report failed', err)

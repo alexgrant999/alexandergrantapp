@@ -1,20 +1,6 @@
 import Link from 'next/link'
 import type { Ref } from 'react'
-import type { ReportArea, ReportFinding, SiteReport } from '@/lib/validators/site-report'
-
-const AREA: Record<ReportArea, string> = {
-  search: 'Search',
-  conversion: 'Getting the booking or sale',
-  speed: 'Speed',
-  trust: 'Trust',
-}
-
-// Said in words a shop owner would use, so nothing rests on colour or weight alone.
-const SEVERITY: Record<ReportFinding['severity'], string> = {
-  high: 'Fix soon',
-  medium: 'Worth doing',
-  low: 'When you can',
-}
+import { AREA_LABELS, SEVERITY_LABELS, type SiteReport } from '@/lib/validators/site-report'
 
 /** One report. The model's strings are rendered as plain text and never linked. Only the setup section links, to fixed pages the server chose. */
 export function ReportView({
@@ -59,9 +45,9 @@ export function ReportView({
             <li key={i} className="rp-finding">
               <h4 className="rp-finding-title">{f.title}</h4>
               <p className="rp-tag">
-                <span className={`rp-sev is-${f.severity}`}>{SEVERITY[f.severity]}</span>
+                <span className={`rp-sev is-${f.severity}`}>{SEVERITY_LABELS[f.severity]}</span>
                 <span className="sr-only">, </span>
-                <span className="rp-area">{AREA[f.area]}</span>
+                <span className="rp-area">{AREA_LABELS[f.area]}</span>
               </p>
               <p className="rp-finding-detail">{f.detail}</p>
             </li>

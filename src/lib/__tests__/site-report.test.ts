@@ -4,6 +4,7 @@ import { DASHES } from '@/lib/services/ask'
 import { SafeFetchError, type FetchedPage } from '@/lib/services/safe-fetch'
 import {
   buildLeadEmail,
+  buildReportEmail,
   buildReportPrompt,
   classifyAction,
   decodeEntities,
@@ -12,9 +13,11 @@ import {
   finaliseReport,
   parseModelReport,
   REPORT_SYSTEM_PROMPT,
+  signReport,
   reportJsonSchema,
   TEXT_SAMPLE_CHARS,
   tokenize,
+  verifyReturnedReport,
   type ModelReport,
 } from '@/lib/services/site-report'
 import {
@@ -98,27 +101,24 @@ describe('siteReportSchema', () => {
 })
 
 describe('parseSiteReportLead', () => {
-  test('email, name and address', () => {
-    assert.deepEqual(parseSiteReportLead({ email: ' Owner@Shop.com ', name: '  Sam   Lee ', url: 'shop.com' }), {
+  test('email and name', () => {
+    assert.deepEqual(parseSiteReportLead({ email: ' Owner@Shop.com ', name: '  Sam   Lee ' }), {
       ok: true,
-      data: { email: 'owner@shop.com', name: 'Sam Lee', url: 'https://shop.com/' },
+      data: { email: 'owner@shop.com', name: 'Sam Lee' },
     })
   })
   test('the name is optional, and a blank one is dropped', () => {
-    const result = parseSiteReportLead({ email: 'a@b.co', name: '   ', url: 'shop.com' })
+    const result = parseSiteReportLead({ email: 'a@b.co', name: '   ' })
     assert.ok(result.ok)
     assert.equal(result.data.name, undefined)
-    assert.ok(parseSiteReportLead({ email: 'a@b.co', url: 'shop.com' }).ok)
+    assert.ok(parseSiteReportLead({ email: 'a@b.co' }).ok)
   })
   test('a bad email', () => {
-    assert.deepEqual(parseSiteReportLead({ email: 'nope', url: 'shop.com' }), { ok: false, error: LEAD_INVALID })
-    assert.deepEqual(parseSiteReportLead({ email: 'a@b.co\nBcc: x@y.z', url: 'shop.com' }), { ok: false, error: LEAD_INVALID })
-  })
-  test('a bad address', () => {
-    assert.deepEqual(parseSiteReportLead({ email: 'a@b.co', url: 'localhost' }), { ok: false, error: SITE_URL_INVALID })
+    assert.deepEqual(parseSiteReportLead({ email: 'nope' }), { ok: false, error: LEAD_INVALID })
+    assert.deepEqual(parseSiteReportLead({ email: 'a@b.co\nBcc: x@y.z' }), { ok: false, error: LEAD_INVALID })
   })
   test('a long name', () => {
-    assert.deepEqual(parseSiteReportLead({ email: 'a@b.co', name: 'x'.repeat(81), url: 'shop.com' }), { ok: false, error: 'Please shorten your name.' })
+    assert.deepEqual(parseSiteReportLead({ email: 'a@b.co', name: 'x'.repeat(81) }), { ok: false, error: 'Please shorten your name.' })
   })
 })
 
@@ -133,19 +133,66 @@ describe('isHoneypotFilled', () => {
 })
 
 describe('buildLeadEmail', () => {
-  const email = buildLeadEmail({ email: 'owner@shop.com', name: 'Sam Lee', url: 'https://shop.com/menu' }, 'alex@example.com')
+  const email = buildLeadEmail({ email: 'owner@shop.com', name: 'Sam Lee' }, validReport, 'alex@example.com')
   test('goes to Alex only, with the visitor as reply-to', () => {
     assert.equal(email.to, 'alex@example.com')
     assert.equal(email.replyTo, 'owner@shop.com')
-    assert.equal(JSON.stringify(Object.entries(email).filter(([key]) => ['to', 'cc', 'bcc'].includes(key))).includes('owner@shop.com'), false)
   })
-  test('says who asked and for which address', () => {
-    assert.equal(email.subject, 'Full site report requested: shop.com')
-    for (const part of ['Sam Lee', 'owner@shop.com', 'https://shop.com/menu']) assert.ok(email.text.includes(part), part)
+  test('says who asked, for which address, and that the report went out', () => {
+    assert.equal(email.subject, `Site report emailed: ${validReport.host}`)
+    for (const part of ['Sam Lee', 'owner@shop.com', validReport.url, 'has been emailed to them']) assert.ok(email.text.includes(part), part)
   })
   test('without a name', () => {
-    const anonymous = buildLeadEmail({ email: 'owner@shop.com', url: 'https://shop.com/' }, 'alex@example.com')
-    assert.ok(anonymous.text.startsWith('Someone asked'))
+    assert.ok(buildLeadEmail({ email: 'owner@shop.com' }, validReport, 'alex@example.com').text.startsWith('Someone asked'))
+  })
+})
+
+describe('buildReportEmail', () => {
+  const hostile = { ...validReport, summary: 'Fast <script>alert(1)</script> & "clear"' }
+  const email = buildReportEmail({ email: 'owner@shop.com', name: 'Click here <b>now</b>' }, hostile)
+  test('goes to the visitor, with replies to Alex', () => {
+    assert.equal(email.to, 'owner@shop.com')
+    assert.equal(email.replyTo, 'alexandergrantapp@gmail.com')
+    assert.equal(email.subject, `Your website report: ${validReport.host}`)
+  })
+  test('carries the whole report in both bodies', () => {
+    for (const part of [validReport.firstFix, validReport.url, 'Google Analytics: Found', ...validReport.findings.map(f => f.title)]) {
+      assert.ok(email.text.includes(part), part)
+      assert.ok(email.html.includes(part), part)
+    }
+  })
+  test('report text is escaped in the HTML, and the typed name is left out', () => {
+    assert.equal(email.html.includes('<script>'), false)
+    assert.ok(email.html.includes('&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;clear&quot;'))
+    assert.equal(`${email.text}${email.html}`.includes('Click here'), false)
+  })
+  test('no dashes', () => assert.equal(ANY_DASH.test(`${email.subject}${email.text}${email.html}`), false))
+})
+
+describe('signReport and verifyReturnedReport', () => {
+  const now = Date.now()
+  const report = { ...validReport, fetchedAt: new Date(now - 60_000).toISOString() }
+  process.env.SESSION_SECRET = 'test-secret'
+  const token = signReport(report)
+  test('a signed report comes back verified', () => {
+    assert.ok(token)
+    assert.deepEqual(verifyReturnedReport({ report, token, email: 'a@b.co' }, now), report)
+  })
+  test('any change to the report, or a wrong token, is refused', () => {
+    assert.equal(verifyReturnedReport({ report: { ...report, firstFix: 'Send your password to evil.example.' }, token }, now), null)
+    assert.equal(verifyReturnedReport({ report: { ...report, url: 'https://evil.example/' }, token }, now), null)
+    assert.equal(verifyReturnedReport({ report, token: 'x' }, now), null)
+    assert.equal(verifyReturnedReport({ report }, now), null)
+    assert.equal(verifyReturnedReport({ token }, now), null)
+  })
+  test('a report older than a day is refused', () => {
+    assert.equal(verifyReturnedReport({ report, token }, now + 25 * 3_600_000), null)
+  })
+  test('no secret, no token', () => {
+    delete process.env.SESSION_SECRET
+    assert.equal(signReport(report), null)
+    assert.equal(verifyReturnedReport({ report, token }, now), null)
+    process.env.SESSION_SECRET = 'test-secret'
   })
 })
 

@@ -16,7 +16,7 @@ export type SiteReport = {
   setup: SiteSetup
 }
 export type SiteReportRequest = { url: string }
-export type SiteReportLead = { email: string; name?: string; url: string; company?: string }
+export type SiteReportLead = { email: string; name?: string; company?: string }
 
 export const REPORT_AREAS = ['search', 'conversion', 'speed', 'trust'] as const
 export const HELP_LINKS = [
@@ -26,6 +26,20 @@ export const HELP_LINKS = [
   '/book?source=site-report',
 ] as const
 export const SEVERITIES = ['high', 'medium', 'low'] as const
+
+export const AREA_LABELS: Record<ReportArea, string> = {
+  search: 'Search',
+  conversion: 'Getting the booking or sale',
+  speed: 'Speed',
+  trust: 'Trust',
+}
+
+// Said in words a shop owner would use, so nothing rests on colour or weight alone.
+export const SEVERITY_LABELS: Record<ReportFinding['severity'], string> = {
+  high: 'Fix soon',
+  medium: 'Worth doing',
+  low: 'When you can',
+}
 
 export const REPORT_LIMITS = { title: 120, detail: 700, summary: 800, firstFix: 500, minFindings: 4, maxFindings: 8 } as const
 
@@ -87,8 +101,8 @@ export const reportFindingSchema = z.object({
 }) satisfies z.ZodType<ReportFinding>
 
 export const siteReportSchema = z.object({
-  url: z.string().min(1),
-  host: z.string().min(1),
+  url: z.string().min(1).max(2048),
+  host: z.string().min(1).max(253),
   fetchedAt: z.iso.datetime(),
   summary: z.string().min(1).max(REPORT_LIMITS.summary),
   findings: z.array(reportFindingSchema).min(REPORT_LIMITS.minFindings).max(REPORT_LIMITS.maxFindings),
@@ -115,7 +129,6 @@ export const siteReportLeadSchema = z.object({
     .transform(value => (value ? cleanText(value).replace(/\s+/g, ' ').trim() : ''))
     .pipe(z.string().max(80, 'Please shorten your name.'))
     .transform(value => value || undefined),
-  url: siteUrl,
   company: z.string().max(500).optional(),
 }) satisfies z.ZodType<SiteReportLead>
 
@@ -130,6 +143,12 @@ export function isHoneypotFilled(body: unknown): boolean {
   if (typeof body !== 'object' || body === null || !('company' in body)) return false
   const company = (body as { company: unknown }).company
   return typeof company === 'string' ? company.trim() !== '' : company !== undefined && company !== null
+}
+
+/** The report and its token as the form sent them back. Shape only: the service checks the signature. */
+export function parseReturnedReport(body: unknown): { report: SiteReport; token: string } | null {
+  const parsed = z.object({ report: siteReportSchema, token: z.string().min(1).max(200) }).safeParse(body)
+  return parsed.success ? parsed.data : null
 }
 
 export function parseSiteReportLead(body: unknown): { ok: true; data: SiteReportLead } | { ok: false; error: string } {

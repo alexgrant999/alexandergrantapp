@@ -28,13 +28,13 @@ type Phase =
   | { kind: 'idle' }
   | { kind: 'working' }
   | { kind: 'error'; message: string; field: boolean }
-  | { kind: 'done'; report: Report }
+  | { kind: 'done'; report: Report; token: string }
 
 function stageAt(seconds: number) {
   return STAGES.reduce((words, [from, w]) => (seconds >= from ? w : words), STAGES[0][1])
 }
 
-function isReport(body: unknown): body is Report {
+function isReport(body: unknown): body is Report & { token?: unknown } {
   if (!body || typeof body !== 'object') return false
   const b = body as Record<string, unknown>
   return ['url', 'host', 'fetchedAt', 'summary', 'firstFix'].every(k => typeof b[k] === 'string') && Array.isArray(b.findings)
@@ -112,7 +112,7 @@ export function SiteReport({ intro, aside, callMinutes }: { intro: ReactNode; as
       })
       const body: unknown = await res.json().catch(() => null)
       if (res.ok && isReport(body)) {
-        setPhase({ kind: 'done', report: body })
+        setPhase({ kind: 'done', report: body, token: typeof body.token === 'string' ? body.token : '' })
       } else {
         setPhase({ kind: 'error', message: errorFrom(body, FALLBACK), field: res.status === 400 })
         if (res.status === 400) inputRef.current?.focus()
@@ -206,7 +206,7 @@ export function SiteReport({ intro, aside, callMinutes }: { intro: ReactNode; as
                 Book a free {callMinutes} minute call. Bring this report and I’ll tell you what I’d fix first, and whether you need me for it.
               </p>
               <Link className="rp-button" href="/book?source=site-report">Book a {callMinutes} minute call</Link>
-              <LeadForm url={phase.report.url} />
+              <LeadForm report={phase.report} token={phase.token} />
             </div>
           </div>
         </section>
