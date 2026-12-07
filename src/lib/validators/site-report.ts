@@ -14,6 +14,8 @@ export type SiteReport = {
   findings: ReportFinding[]
   firstFix: string
   setup: SiteSetup
+  /** A JPEG data URI of the top of the page on a phone. Missing when it could not be taken. */
+  screenshot?: string
 }
 export type SiteReportRequest = { url: string }
 export type SiteReportLead = { email: string; name?: string; company?: string }
@@ -100,6 +102,12 @@ export const reportFindingSchema = z.object({
   severity: z.enum(SEVERITIES),
 }) satisfies z.ZodType<ReportFinding>
 
+/** Only a base64 JPEG data URI, so nothing else can ride in as the picture. About 450 KB at most. */
+export const screenshotSchema = z
+  .string()
+  .max(600_000)
+  .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/)
+
 export const siteReportSchema = z.object({
   url: z.string().min(1).max(2048),
   host: z.string().min(1).max(253),
@@ -113,6 +121,7 @@ export const siteReportSchema = z.object({
     also: z.array(z.string().max(40)).max(20),
     help: z.array(z.object({ title: z.string().max(120), detail: z.string().max(500), href: z.enum(HELP_LINKS) })).max(4),
   }),
+  screenshot: screenshotSchema.optional(),
 }) satisfies z.ZodType<SiteReport>
 
 /** `company` is a honeypot: hidden from people, so only a bot fills it in. */

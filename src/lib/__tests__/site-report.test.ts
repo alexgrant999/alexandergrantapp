@@ -20,6 +20,7 @@ import {
   verifyReturnedReport,
   type ModelReport,
 } from '@/lib/services/site-report'
+import { pickScreenshot } from '@/lib/services/site-screenshot'
 import {
   isHoneypotFilled,
   LEAD_INVALID,
@@ -167,6 +168,36 @@ describe('buildReportEmail', () => {
     assert.equal(`${email.text}${email.html}`.includes('Click here'), false)
   })
   test('no dashes', () => assert.equal(ANY_DASH.test(`${email.subject}${email.text}${email.html}`), false))
+})
+
+describe('the screenshot', () => {
+  const shot = `data:image/jpeg;base64,${Buffer.from('not really a jpeg').toString('base64')}`
+  const psi = (data: unknown) => ({ lighthouseResult: { audits: { 'final-screenshot': { details: { data } } } } })
+  test('is picked out of a PageSpeed answer', () => assert.equal(pickScreenshot(psi(shot)), shot))
+  test('anything that is not a base64 JPEG is dropped', () => {
+    for (const data of ['https://evil.example/x.jpg', 'data:image/svg+xml;base64,AAAA', 'data:image/jpeg;base64,AA"onerror="x', `${shot}\n`, 7, undefined]) assert.equal(pickScreenshot(psi(data)), null)
+    assert.equal(pickScreenshot({ error: { code: 429 } }), null)
+    assert.equal(pickScreenshot(null), null)
+  })
+  test('goes into the email as an inline attachment, not a data URI', () => {
+    const email = buildReportEmail({ email: 'owner@shop.com' }, { ...validReport, screenshot: shot })
+    assert.ok(email.html.includes('src="cid:page-screenshot"'))
+    assert.equal(email.html.includes('data:image'), false)
+    assert.deepEqual(email.attachments, [{ filename: 'your-page.jpg', content: shot.split(',')[1], contentType: 'image/jpeg', contentId: 'page-screenshot' }])
+  })
+  test('no picture, no attachment', () => {
+    const email = buildReportEmail({ email: 'owner@shop.com' }, validReport)
+    assert.equal(email.attachments, undefined)
+    assert.equal(email.html.includes('<img'), false)
+  })
+  test('is covered by the signature', () => {
+    process.env.SESSION_SECRET = 'test-secret'
+    const report = { ...validReport, fetchedAt: new Date().toISOString(), screenshot: shot }
+    const token = signReport(report)
+    assert.deepEqual(verifyReturnedReport({ report, token }), report)
+    assert.equal(verifyReturnedReport({ report: { ...report, screenshot: `${shot.slice(0, -4)}AAAA` }, token }), null)
+    assert.equal(verifyReturnedReport({ report: { ...report, screenshot: undefined }, token }), null)
+  })
 })
 
 describe('signReport and verifyReturnedReport', () => {

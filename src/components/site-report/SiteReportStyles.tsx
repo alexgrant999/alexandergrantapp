@@ -92,6 +92,9 @@ const STYLES = `
   .rp-top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px clamp(40px, 7vw, 120px); align-items: start; padding: clamp(28px, 3.4vw, 48px) 0 clamp(64px, 8vw, 112px); }
   .rp-summary { max-width: 44ch; font-size: clamp(1.125rem, 1.35vw, 1.25rem); line-height: 1.6; }
   .rp-read { margin-top: 16px; color: var(--dim); font-size: 1.0625rem; overflow-wrap: anywhere; }
+  .rp-shot { margin: 28px 0 0; }
+  .rp-shot img { display: block; width: min(100%, 240px); height: auto; border: 1px solid var(--line); border-radius: 18px; }
+  .rp-shot figcaption { margin-top: 10px; color: var(--dim); font-size: 1.0625rem; }
   .rp-first { position: relative; padding-top: 18px; border-top: 1px solid oklch(86% .115 80 / .45); }
   /* A pool of lamplight under the one lit instruction. */
   .rp-first::before { content: ''; position: absolute; inset: -40px -60px -60px -40px; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 60% 60% at 35% 45%, oklch(75% .15 62 / .1), transparent 72%); }
@@ -209,6 +212,8 @@ const STYLES = `
     .rp-report-h, .rp-first, .rp-found-head { border-top-color: var(--cream); }
     .rp-top { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 18px 0 26px; }
     .rp-summary, .rp-read, .rp-finding-detail { max-width: none; }
+    .rp-shot { break-inside: avoid; }
+    .rp-shot img { width: 150px; }
     .rp-first { break-inside: avoid; }
     .rp-first-text { max-width: none; font-size: 1.75rem; text-shadow: none; animation: none; }
     .rp-found-head { break-after: avoid; }

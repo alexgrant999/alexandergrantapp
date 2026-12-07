@@ -4,6 +4,7 @@ import { Resend } from 'resend'
 import { z } from 'zod'
 import { noDashes } from '@/lib/services/ask'
 import { appUrl } from '@/lib/services/booking-email'
+import { capturePageScreenshot } from '@/lib/services/site-screenshot'
 import { detectSetup } from '@/lib/services/site-setup'
 import { safeFetch, type FetchedPage, type SafeFetchError } from '@/lib/services/safe-fetch'
 import { cleanText } from '@/lib/validators/ask'
@@ -568,6 +569,10 @@ export async function createSiteReport(url: string, deadline?: AbortSignal): Pro
   const page = await safeFetch(url)
   const signals = extractSignals(page.html, page.url)
 
+  // The picture is taken while the report is written, and dropped if the report fails first.
+  const shot = new AbortController()
+  const screenshot = capturePageScreenshot(page.url, deadline ? AbortSignal.any([deadline, shot.signal]) : shot.signal)
+
   let response: Anthropic.Message
   try {
     response = await new Anthropic({ maxRetries: 0, timeout: REPORT_TIMEOUT_MS }).messages.create(
@@ -581,6 +586,7 @@ export async function createSiteReport(url: string, deadline?: AbortSignal): Pro
       { signal: deadline },
     )
   } catch (err) {
+    shot.abort()
     throw new ReportUnavailableError('The report could not be written', { cause: err })
   }
 
@@ -588,14 +594,19 @@ export async function createSiteReport(url: string, deadline?: AbortSignal): Pro
   const text = response.stop_reason === 'end_turn' ? response.content.find(block => block.type === 'text')?.text : undefined
   const raw = text ? parseModelReport(text) : null
   const report = raw && finaliseReport(raw, { url: page.url, host: page.host, fetchedAt: new Date().toISOString(), setup: detectSetup(page.html) })
-  if (!report) throw new ReportUnavailableError(`The report came back unusable (stop reason ${response.stop_reason})`)
-  return report
+  if (!report) {
+    shot.abort()
+    throw new ReportUnavailableError(`The report came back unusable (stop reason ${response.stop_reason})`)
+  }
+  const picture = await screenshot
+  return picture ? { ...report, screenshot: picture } : report
 }
 
 const LEAD_FROM = 'Alexander Grant <alex@alexandergrant.app>'
 const REPLY_TO = 'alexandergrantapp@gmail.com'
 /** How long after it was written a report can still be emailed. */
 const REPORT_EMAIL_HOURS = 24
+const SCREENSHOT_CID = 'page-screenshot'
 
 export function isLeadConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY && process.env.BOOKING_NOTIFY_EMAIL && process.env.SESSION_SECRET)
@@ -619,6 +630,7 @@ export function signReport(report: SiteReport): string | null {
     report.setup.viaTagManager,
     report.setup.also,
     report.setup.help.map(h => [h.title, h.detail, h.href]),
+    report.screenshot ?? null,
   ])
   return crypto.createHmac('sha256', secret).update(`site-report:${body}`).digest('base64url')
 }
@@ -679,6 +691,9 @@ export function buildReportEmail(lead: SiteReportLead, report: SiteReport) {
     '<div style="max-width:600px;margin:0 auto;padding:32px 28px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Helvetica,Arial,sans-serif">',
     `<p style="${p}">Here&#39;s the report on <strong>${esc(report.host)}</strong> you asked for.</p>`,
     `<p style="${p}">${esc(report.summary)}</p>`,
+    ...(report.screenshot
+      ? [`<p style="margin:24px 0 8px"><img src="cid:${SCREENSHOT_CID}" width="220" alt="The top of ${esc(report.host)} as a phone shows it" style="display:block;width:220px;max-width:100%;height:auto;border:1px solid #e8e0d6;border-radius:14px"></p><p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#7a6f66">How your page opens on a phone.</p>`]
+      : []),
     `<div style="margin:24px 0;padding:18px 20px;background:#fbf3df;border-left:4px solid #e2b04a"><p style="${h};margin:0 0 6px">Do this first</p><p style="${p};margin:0">${esc(report.firstFix)}</p></div>`,
     `<p style="${h}">What it found</p>`,
     ...report.findings.map(
@@ -703,7 +718,9 @@ export function buildReportEmail(lead: SiteReportLead, report: SiteReport) {
     '</div></div>',
   ].join('')
 
-  return { from: LEAD_FROM, to: lead.email, replyTo: REPLY_TO, subject: `Your website report: ${report.host}`, text, html }
+  // Sent inline, since mail apps do not show a data URI and the report is not kept anywhere to link to.
+  const attachments = report.screenshot ? [{ filename: 'your-page.jpg', content: report.screenshot.slice(report.screenshot.indexOf(',') + 1), contentType: 'image/jpeg', contentId: SCREENSHOT_CID }] : undefined
+  return { from: LEAD_FROM, to: lead.email, replyTo: REPLY_TO, subject: `Your website report: ${report.host}`, text, html, attachments }
 }
 
 /** The notice Alex gets. Addressed to `ownerEmail` only, with the visitor as the reply-to. */
@@ -727,17 +744,30 @@ export function buildLeadEmail(lead: SiteReportLead, report: SiteReport, ownerEm
   }
 }
 
-/** The report to the visitor and the notice to Alex, as one batch. True once Resend has accepted both. Never throws. */
+/**
+ * The report to the visitor, then the notice to Alex. Two sends, since a batch cannot carry the
+ * picture. True once Resend has accepted the visitor's email. Never throws.
+ */
 export async function sendSiteReportLead(lead: SiteReportLead, report: SiteReport): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY
   const owner = process.env.BOOKING_NOTIFY_EMAIL
   if (!apiKey || !owner) return false
+  const resend = new Resend(apiKey)
   try {
-    const { error } = await new Resend(apiKey).batch.send([buildReportEmail(lead, report), buildLeadEmail(lead, report, owner)])
-    if (error) console.warn('[site-report] report email failed', error.message)
-    return !error
+    const { error } = await resend.emails.send(buildReportEmail(lead, report))
+    if (error) {
+      console.warn('[site-report] report email failed', error.message)
+      return false
+    }
   } catch (err) {
     console.warn('[site-report] report email failed', err)
     return false
   }
+  try {
+    const { error } = await resend.emails.send(buildLeadEmail(lead, report, owner))
+    if (error) console.warn('[site-report] lead notice failed', error.message)
+  } catch (err) {
+    console.warn('[site-report] lead notice failed', err)
+  }
+  return true
 }

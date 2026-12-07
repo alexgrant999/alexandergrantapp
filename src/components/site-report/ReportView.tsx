@@ -28,6 +28,13 @@ export function ReportView({
         <div>
           <p className="rp-summary">{report.summary}</p>
           <p className="rp-read">The page it read: {report.url}</p>
+          {report.screenshot && (
+            <figure className="rp-shot">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a data URI, nothing for next/image to optimise */}
+              <img src={report.screenshot} alt={`The top of ${report.host} as a phone shows it`} />
+              <figcaption>How your page opens on a phone.</figcaption>
+            </figure>
+          )}
         </div>
         <section className="rp-first" aria-labelledby="rp-first-h">
           <h3 id="rp-first-h" className="rp-first-label">Do this first</h3>
