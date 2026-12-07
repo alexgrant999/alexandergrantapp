@@ -35,7 +35,7 @@ const content: LandingContent = {
       heading: 'Try it before you call',
       body: [
         'The box at the top of my homepage is an AI I set up. Tell it what you sell and what isn’t working, and it writes back from what I’ve built and run for clients.',
-        'The free site report is another. Type in your address and it reads your site and writes a short, honest report in about half a minute.',
+        'The free site report is another. Type in your address and it reads your site and writes a detailed, honest report in about a minute.',
       ],
     },
     {

@@ -4,10 +4,10 @@ import { SafeFetchError } from '@/lib/services/safe-fetch'
 import { createSiteReport, fetchErrorMessage, signReport } from '@/lib/services/site-report'
 import { parseSiteReportRequest, SITE_URL_INVALID } from '@/lib/validators/site-report'
 
-export const maxDuration = 60
+export const maxDuration = 240
 
 /** Leaves room under maxDuration for the response after the model call. */
-const MODEL_DEADLINE_MS = 50_000
+const MODEL_DEADLINE_MS = 200_000
 
 // No booking offer in these: the UI adds its own link beside the error.
 const ERRORS = {

@@ -35,6 +35,12 @@ export function ReportView({
               <figcaption>How your page opens on a phone.</figcaption>
             </figure>
           )}
+          {report.firstImpression && (
+            <section className="rp-impression" aria-labelledby="rp-impression-h">
+              <h3 id="rp-impression-h">First impression on a phone</h3>
+              <p>{report.firstImpression}</p>
+            </section>
+          )}
         </div>
         <section className="rp-first" aria-labelledby="rp-first-h">
           <h3 id="rp-first-h" className="rp-first-label">Do this first</h3>
@@ -56,11 +62,47 @@ export function ReportView({
                 <span className="sr-only">, </span>
                 <span className="rp-area">{AREA_LABELS[f.area]}</span>
               </p>
-              <p className="rp-finding-detail">{f.detail}</p>
+              <div className="rp-finding-detail">
+                <p>{f.detail}</p>
+                <p className="rp-fix"><strong>What to do.</strong> {f.fix}</p>
+              </div>
             </li>
           ))}
         </ol>
       </section>
+
+      {report.working.length > 0 && (
+        <section className="rp-setup" aria-labelledby="rp-working-h">
+          <div className="rp-found-head">
+            <h3 id="rp-working-h">What’s already working</h3>
+            <p>Keep these</p>
+          </div>
+          <ul className="rp-working">
+            {report.working.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {report.suggested && (
+        <section className="rp-help" aria-labelledby="rp-words-h">
+          <div className="rp-found-head">
+            <h3 id="rp-words-h">Words you could use</h3>
+            <p>Written from what this page says</p>
+          </div>
+          <ul className="rp-helps">
+            <li className="rp-helpitem">
+              <h4 className="rp-help-title">Page title</h4>
+              <p className="rp-help-detail">{report.suggested.title}</p>
+            </li>
+            <li className="rp-helpitem">
+              <h4 className="rp-help-title">Text under your link on Google</h4>
+              <p className="rp-help-detail">{report.suggested.description}</p>
+            </li>
+          </ul>
+        </section>
+      )}
 
       {report.setup.checks.length > 0 && (
         <section className="rp-setup" aria-labelledby="rp-setup-h">

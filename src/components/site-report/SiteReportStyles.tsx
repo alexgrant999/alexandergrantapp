@@ -95,6 +95,9 @@ const STYLES = `
   .rp-shot { margin: 28px 0 0; }
   .rp-shot img { display: block; width: min(100%, 240px); height: auto; border: 1px solid var(--line); border-radius: 18px; }
   .rp-shot figcaption { margin-top: 10px; color: var(--dim); font-size: 1.0625rem; }
+  .rp-impression { margin-top: 28px; max-width: 44ch; }
+  .rp-impression h3 { color: var(--dim); font: 700 1.0625rem/1.4 var(--sans); letter-spacing: 0; }
+  .rp-impression p { margin-top: 6px; }
   .rp-first { position: relative; padding-top: 18px; border-top: 1px solid oklch(86% .115 80 / .45); }
   /* A pool of lamplight under the one lit instruction. */
   .rp-first::before { content: ''; position: absolute; inset: -40px -60px -60px -40px; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 60% 60% at 35% 45%, oklch(75% .15 62 / .1), transparent 72%); }
@@ -126,6 +129,10 @@ const STYLES = `
   .rp-sev.is-high { font-weight: 700; }
   .rp-sev.is-low, .rp-area { color: var(--dim); }
   .rp-finding-detail { grid-area: detail; max-width: 60ch; }
+  .rp-fix { margin-top: 12px; }
+  .rp-fix strong { color: var(--lamp); }
+  .rp-working { margin: 0; padding: 0; list-style: none; }
+  .rp-working li { max-width: 70ch; padding: 14px 0; border-bottom: 1px solid var(--line); }
 
   .rp-tools { display: flex; flex-wrap: wrap; gap: 0 30px; margin-top: 14px; }
   .rp-textbutton { display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; border: 0; color: var(--cream); font: 700 1.0625rem/1.2 var(--sans); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; cursor: pointer; }
@@ -213,6 +220,8 @@ const STYLES = `
     .rp-top { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 18px 0 26px; }
     .rp-summary, .rp-read, .rp-finding-detail { max-width: none; }
     .rp-shot { break-inside: avoid; }
+    .rp-impression { max-width: none; }
+    .rp-fix strong { color: inherit; }
     .rp-shot img { width: 150px; }
     .rp-first { break-inside: avoid; }
     .rp-first-text { max-width: none; font-size: 1.75rem; text-shadow: none; animation: none; }

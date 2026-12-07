@@ -415,7 +415,7 @@ export default function HomePage() {
         <section className="report" aria-labelledby="report-title">
           <div className="wrap">
             <h2 id="report-title">Not ready to talk yet? <Link href="/site-report">Get a free report on your website.</Link></h2>
-            <p>Type in your address. About half a minute later you have a short, honest read of your site in plain English. Free.</p>
+            <p>Type in your address. About a minute later you have a close, honest read of your site in plain English. Free.</p>
           </div>
         </section>
 

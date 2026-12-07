@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { cleanText } from '@/lib/validators/ask'
 
 export type ReportArea = 'search' | 'conversion' | 'speed' | 'trust'
-export type ReportFinding = { area: ReportArea; title: string; detail: string; severity: 'high' | 'medium' | 'low' }
+export type ReportFinding = { area: ReportArea; title: string; detail: string; fix: string; severity: 'high' | 'medium' | 'low' }
 export type SetupHelp = { title: string; detail: string; href: (typeof HELP_LINKS)[number] }
 /** What the page is running, and where Alex could help. Fixed words chosen by the server, never the model's or the page's. */
 export type SiteSetup = { checks: { name: string; found: boolean }[]; viaTagManager: boolean; also: string[]; help: SetupHelp[] }
@@ -13,6 +13,12 @@ export type SiteReport = {
   summary: string
   findings: ReportFinding[]
   firstFix: string
+  /** What the page already does well, one sentence each. */
+  working: string[]
+  /** What a first-time visitor sees on a phone. Only when the model was shown the picture. */
+  firstImpression?: string
+  /** A page title and Google description the owner could paste in. */
+  suggested?: { title: string; description: string }
   setup: SiteSetup
   /** A JPEG data URI of the top of the page on a phone. Missing when it could not be taken. */
   screenshot?: string
@@ -43,7 +49,20 @@ export const SEVERITY_LABELS: Record<ReportFinding['severity'], string> = {
   low: 'When you can',
 }
 
-export const REPORT_LIMITS = { title: 120, detail: 700, summary: 800, firstFix: 500, minFindings: 4, maxFindings: 8 } as const
+export const REPORT_LIMITS = {
+  title: 120,
+  detail: 900,
+  fix: 700,
+  summary: 1000,
+  firstFix: 500,
+  working: 300,
+  maxWorking: 4,
+  firstImpression: 800,
+  suggestedTitle: 120,
+  suggestedDescription: 260,
+  minFindings: 5,
+  maxFindings: 10,
+} as const
 
 export const SITE_URL_INVALID = 'Please enter a website address, like yourshop.com.'
 export const LEAD_INVALID = 'Please check your email address and try again.'
@@ -99,6 +118,7 @@ export const reportFindingSchema = z.object({
   area: z.enum(REPORT_AREAS),
   title: z.string().min(1).max(REPORT_LIMITS.title),
   detail: z.string().min(1).max(REPORT_LIMITS.detail),
+  fix: z.string().min(1).max(REPORT_LIMITS.fix),
   severity: z.enum(SEVERITIES),
 }) satisfies z.ZodType<ReportFinding>
 
@@ -115,6 +135,9 @@ export const siteReportSchema = z.object({
   summary: z.string().min(1).max(REPORT_LIMITS.summary),
   findings: z.array(reportFindingSchema).min(REPORT_LIMITS.minFindings).max(REPORT_LIMITS.maxFindings),
   firstFix: z.string().min(1).max(REPORT_LIMITS.firstFix),
+  working: z.array(z.string().min(1).max(REPORT_LIMITS.working)).max(REPORT_LIMITS.maxWorking),
+  firstImpression: z.string().min(1).max(REPORT_LIMITS.firstImpression).optional(),
+  suggested: z.object({ title: z.string().min(1).max(REPORT_LIMITS.suggestedTitle), description: z.string().min(1).max(REPORT_LIMITS.suggestedDescription) }).optional(),
   setup: z.object({
     checks: z.array(z.object({ name: z.string().max(80), found: z.boolean() })).max(10),
     viaTagManager: z.boolean(),

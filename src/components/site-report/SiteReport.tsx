@@ -7,10 +7,10 @@ import { errorFrom } from './errors'
 import { LeadForm } from './LeadForm'
 import { ReportView } from './ReportView'
 
-// The server allows a minute. A little longer here, so its own error sentence arrives before this one.
-const TIMEOUT_MS = 75_000
+// The server allows four minutes. A little longer here, so its own error sentence arrives before this one.
+const TIMEOUT_MS = 250_000
 const FALLBACK = 'That did not go through. Check the address and your connection, then try again.'
-const TIMED_OUT = 'That took longer than a minute, so I stopped waiting. Try again in a moment.'
+const TIMED_OUT = 'That took a few minutes, so I stopped waiting. Try again in a moment.'
 export const HANDOFF_KEY = 'site-report-address'
 const EMPTY = 'Type your website’s address first.'
 const NOT_AN_ADDRESS = 'That doesn’t look like a web address yet. Try something like yourshop.com.'
@@ -18,10 +18,11 @@ const NOT_AN_ADDRESS = 'That doesn’t look like a web address yet. Try somethin
 // What the visitor reads while they wait: timed guesses at where the work usually is, never a percentage.
 const STAGES: [fromSecond: number, words: string][] = [
   [0, 'Reading the page.'],
-  [5, 'Checking what it tells Google.'],
-  [14, 'Looking for the way to book or buy.'],
-  [24, 'Writing it up.'],
-  [42, 'Still writing. Some pages take up to a minute.'],
+  [6, 'Opening it on a phone and timing it.'],
+  [22, 'Checking what it tells Google.'],
+  [36, 'Looking for the way to book or buy.'],
+  [50, 'Writing it up.'],
+  [80, 'Still writing. A close read takes a minute or two.'],
 ]
 
 type Phase =
@@ -37,7 +38,7 @@ function stageAt(seconds: number) {
 function isReport(body: unknown): body is Report & { token?: unknown } {
   if (!body || typeof body !== 'object') return false
   const b = body as Record<string, unknown>
-  return ['url', 'host', 'fetchedAt', 'summary', 'firstFix'].every(k => typeof b[k] === 'string') && Array.isArray(b.findings)
+  return ['url', 'host', 'fetchedAt', 'summary', 'firstFix'].every(k => typeof b[k] === 'string') && Array.isArray(b.findings) && Array.isArray(b.working)
 }
 
 /**
@@ -168,7 +169,7 @@ export function SiteReport({ intro, aside, callMinutes }: { intro: ReactNode; as
                 </button>
               </div>
               <p id="rp-url-note" className="rp-note">
-                It reads the one page you give it, in about half a minute. I keep the address, the time and a scrambled form of your IP address to stop misuse, as the <Link href="/privacy">privacy</Link> policy explains.
+                It reads the one page you give it, in about a minute. I keep the address, the time and a scrambled form of your IP address to stop misuse, as the <Link href="/privacy">privacy</Link> policy explains.
               </p>
               <p id="rp-status" className={`rp-status ${statusClass}`} role="status" aria-live="polite">
                 {phase.kind === 'working' && <span key={stage} className="rp-warm">{stage}</span>}
