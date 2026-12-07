@@ -4,8 +4,8 @@ import { cleanText } from '@/lib/validators/ask'
 
 /**
  * Rate limits for the public AI endpoints, and the log Alex reads to see what visitors asked.
- * Brakes on cost and abuse, not business rules. The overall daily brake per kind is also the
- * per-recipient limit for the lead email, which only ever goes to Alex.
+ * Brakes on cost and abuse, not business rules. The lead limits also cap how many report emails
+ * can go out in a day, since each lead sends one to the address the visitor typed.
  */
 
 export const ASK_PER_IP_PER_HOUR = 20

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
 import { checkAndRecord, clientIp } from '@/lib/services/public-limit'
-import { isLeadConfigured, sendSiteReportLead } from '@/lib/services/site-report'
+import { isLeadConfigured, sendSiteReportLead, verifyReturnedReport } from '@/lib/services/site-report'
 import { isHoneypotFilled, LEAD_INVALID, parseSiteReportLead } from '@/lib/validators/site-report'
 
 const ERRORS = {
-  rate_limited: 'You have sent a few requests already. Alex will reply to the ones he has.',
+  rate_limited: 'You have asked for a few reports by email already. Please try again later.',
+  expired: 'That report is too old to send. Read the page again, then ask for it by email.',
   paused: 'Requests are paused for today. Please email alexandergrantapp@gmail.com instead.',
   unavailable: 'Your request could not be sent just now. Please email alexandergrantapp@gmail.com instead.',
 }
@@ -13,7 +14,7 @@ function fail(error: string, status: number) {
   return NextResponse.json({ error }, { status })
 }
 
-/** A visitor asking for the full report. Notifies Alex only; nothing is ever sent to the visitor's address. */
+/** A visitor asking for their report by email. Sends it to the address they gave, and tells Alex. */
 export async function POST(request: Request) {
   let body: unknown
   try {
@@ -27,15 +28,18 @@ export async function POST(request: Request) {
   if (!parsed.ok) return fail(parsed.error, 400)
   if (!isLeadConfigured()) return fail(ERRORS.unavailable, 503)
 
+  const report = verifyReturnedReport(body)
+  if (!report) return fail(ERRORS.expired, 410)
+
   const lead = parsed.data
   try {
-    const limit = await checkAndRecord('site_report_lead', clientIp(request.headers), `${lead.url} from ${lead.name ? `${lead.name} ` : ''}<${lead.email}>`)
+    const limit = await checkAndRecord('site_report_lead', clientIp(request.headers), `${report.url} from ${lead.name ? `${lead.name} ` : ''}<${lead.email}>`)
     if (!limit.ok) return limit.reason === 'paused' ? fail(ERRORS.paused, 503) : fail(ERRORS.rate_limited, 429)
   } catch (err) {
     console.error('[site-report-lead] limit check failed', err)
     return fail(ERRORS.unavailable, 503)
   }
 
-  if (!(await sendSiteReportLead(lead))) return fail(ERRORS.unavailable, 503)
+  if (!(await sendSiteReportLead(lead, report))) return fail(ERRORS.unavailable, 503)
   return NextResponse.json({ ok: true })
 }

@@ -1,12 +1,13 @@
 'use client'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { sendGAEvent } from '@next/third-parties/google'
+import type { SiteReport } from '@/lib/validators/site-report'
 import { errorFrom } from './errors'
 
 const FALLBACK = 'That did not go through. Try again, or email me at alexandergrantapp@gmail.com.'
 
-/** Asks Alex for the full report. On success the form gives way to a plain note, and focus moves to it. */
-export function LeadForm({ url }: { url: string }) {
+/** Emails the visitor the report they are looking at. On success the form gives way to a plain note, and focus moves to it. */
+export function LeadForm({ report, token }: { report: SiteReport; token: string }) {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -26,7 +27,7 @@ export function LeadForm({ url }: { url: string }) {
     if (busy) return
     const address = email.trim()
     if (!address.includes('@')) {
-      setError(address ? 'That email doesn’t look right yet. Check it and try again.' : 'Type your email so I can reply.')
+      setError(address ? 'That email doesn’t look right yet. Check it and try again.' : 'Type your email so I can send it.')
       setEmailWrong(true)
       emailRef.current?.focus()
       return
@@ -38,7 +39,7 @@ export function LeadForm({ url }: { url: string }) {
       const res = await fetch('/api/site-report/lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: address, name: name.trim() || undefined, url, company: trapRef.current?.value ?? '' }),
+        body: JSON.stringify({ email: address, name: name.trim() || undefined, report, token, company: trapRef.current?.value ?? '' }),
       })
       if (res.ok) {
         sendGAEvent('event', 'generate_lead', { method: 'site_report' })
@@ -61,13 +62,13 @@ export function LeadForm({ url }: { url: string }) {
       <div aria-live="polite">
         {sentTo && (
           <p ref={sentRef} tabIndex={-1} className="rp-sent">
-            Thanks, that’s with me. I’ll reply by email myself, to {sentTo}.
+            Sent. Your report is on its way to {sentTo}.
           </p>
         )}
       </div>
       {!sentTo && (
         <>
-          <p className="rp-lead-hint">Leave your email and I’ll write back myself. It comes to me and no one else.</p>
+          <p className="rp-lead-hint">Leave your email and it will be in your inbox in a minute. I see who asked, and no one else does.</p>
           <form className="rp-lead-form" onSubmit={submit} noValidate>
             <div className="rp-trap" aria-hidden="true">
               <label htmlFor="rp-website">Website</label>

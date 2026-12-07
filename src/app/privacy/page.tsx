@@ -98,8 +98,9 @@ export default function PrivacyPage() {
           alexandergrant.app/site-report, we fetch that page once and send its content to the same
           AI provider (Anthropic) to write the report. The address is saved with the date and time
           and a one-way hash of your IP address, so that we can stop misuse. The report itself is
-          not saved. If you leave your email address to ask for the full report, your email address
-          and name (if you give one) are saved with the request and sent to Alexander Grant only.
+          not saved. If you leave your email address to ask for the full report, the report is
+          emailed to that address, and your email address and name (if you give one) are saved with
+          the request and sent to Alexander Grant only.
         </p>
       </section>
 
