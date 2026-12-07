@@ -7,7 +7,7 @@ import { SiteReportStyles } from '@/components/site-report/SiteReportStyles'
 const SITE_URL = 'https://alexandergrant.app'
 const PAGE_URL = `${SITE_URL}/site-report`
 const TITLE = 'Free Website Report for Shops and Studios | Alexander Grant'
-const DESCRIPTION = 'Type in your website’s address and in about half a minute read a short report in plain English on what the page tells Google and a first-time visitor, and what to fix first. Free.'
+const DESCRIPTION = 'Type in your website’s address and in about a minute read a detailed report in plain English on what the page tells Google and a first-time visitor, and what to fix first. Free.'
 
 export const metadata: Metadata = {
   title: TITLE,
