@@ -10,9 +10,10 @@ export function ReportView({
   onAgain,
 }: {
   report: SiteReport
-  headingRef: Ref<HTMLHeadingElement>
+  headingRef?: Ref<HTMLHeadingElement>
   callMinutes: number
-  onAgain: () => void
+  /** Left out where there is no form to go back to, such as the dashboard. */
+  onAgain?: () => void
 }) {
   const checked = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(new Date(report.fetchedAt))
   const count = report.findings.length
@@ -154,7 +155,7 @@ export function ReportView({
 
       <div className="rp-tools">
         <button type="button" className="rp-textbutton" onClick={() => window.print()}>Print or save</button>
-        <button type="button" className="rp-textbutton" onClick={onAgain}>Read another page</button>
+        {onAgain && <button type="button" className="rp-textbutton" onClick={onAgain}>Read another page</button>}
       </div>
       <p className="rp-print rp-print-foot">From alexandergrant.app/site-report. To talk it through, book a free {callMinutes} minute call at alexandergrant.app/book.</p>
     </article>

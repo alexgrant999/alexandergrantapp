@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { prisma } from '@/lib/db/prisma'
 import { cleanText } from '@/lib/validators/ask'
+import type { SiteReport } from '@/lib/validators/site-report'
 
 /**
  * Rate limits for the public AI endpoints, and the log Alex reads to see what visitors asked.
@@ -22,6 +23,8 @@ export const INPUT_MAX_CHARS = 1000
 
 export type PublicKind = 'ask' | 'site_report' | 'site_report_lead'
 export type LimitResult = { ok: true } | { ok: false; reason: 'rate_limited' | 'paused' }
+/** As LimitResult, with the id of the row that was logged. */
+export type RecordResult = { ok: true; id: string } | { ok: false; reason: 'rate_limited' | 'paused' }
 
 export const LIMITS: Record<PublicKind, { perIpPerHour: number; perIpPerDay: number; perDay: number }> = {
   ask: { perIpPerHour: ASK_PER_IP_PER_HOUR, perIpPerDay: ASK_PER_IP_PER_DAY, perDay: ASK_PER_DAY },
@@ -80,7 +83,7 @@ export function capInput(input: string): string {
  * Refused requests are not logged, so a flood from one address cannot use up the daily brake
  * for everyone else.
  */
-export async function checkAndRecord(kind: PublicKind, ip: string | null, input: string): Promise<LimitResult> {
+export async function checkAndRecord(kind: PublicKind, ip: string | null, input: string): Promise<RecordResult> {
   const ipHash = hashIp(ip)
   const now = Date.now()
   const hourAgo = new Date(now - 60 * 60_000)
@@ -92,7 +95,20 @@ export async function checkAndRecord(kind: PublicKind, ip: string | null, input:
     const byIpLastDay = ipHash ? await tx.publicRequest.count({ where: { kind, ipHash, createdAt: { gte: dayAgo } } }) : 0
     const overallLastDay = await tx.publicRequest.count({ where: { kind, createdAt: { gte: dayAgo } } })
     const decision = decideLimit(kind, { byIpLastHour, byIpLastDay, overallLastDay })
-    if (decision.ok) await tx.publicRequest.create({ data: { kind, ipHash, input: capInput(input) } })
-    return decision
+    if (!decision.ok) return decision
+    const row = await tx.publicRequest.create({ data: { kind, ipHash, input: capInput(input) }, select: { id: true } })
+    return { ok: true, id: row.id }
   }, TX_OPTIONS)
+}
+
+/**
+ * Keeps the report beside its request so Alex can read it in the dashboard. Never throws: the
+ * visitor already has their report, and a failed save must not take it away from them.
+ */
+export async function saveReport(id: string, report: SiteReport): Promise<void> {
+  try {
+    await prisma.publicRequest.update({ where: { id }, data: { report } })
+  } catch (err) {
+    console.error('[public-request] report not saved', err)
+  }
 }

@@ -536,6 +536,7 @@ model PublicRequest {
   kind      String   // 'ask' | 'site_report' | 'site_report_lead'
   ipHash    String?
   input     String   // the visitor's last message, or the address. Capped at 1000 chars.
+  report    Json?    // the site report this request produced or asked for by email, for Alex to read back
   createdAt DateTime @default(now())
 
   @@index([kind, createdAt])

@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import Link from 'next/link'
 import { listLeads } from '@/lib/services/leads'
 
 const WHEN = new Intl.DateTimeFormat('en-US', {
@@ -30,7 +31,7 @@ export default async function LeadsPage() {
         </div>
       </div>
 
-      <Section title="Asked for their report by email" empty="Nobody has asked for a report by email yet." count={leads.length} head={['Who', 'Site', 'When']}>
+      <Section title="Asked for their report by email" empty="Nobody has asked for a report by email yet." count={leads.length} head={['Who', 'Site', 'Report', 'When']}>
         {leads.map(l => (
           <tr key={l.id} className={ROW}>
             <td className="px-6 py-4 text-sm">
@@ -38,16 +39,18 @@ export default async function LeadsPage() {
               {l.email ? <a href={`mailto:${l.email}`} className={LINK}>{l.email}</a> : <span className="text-[#6b6b8a]">No email on record</span>}
             </td>
             <td className="px-6 py-4 text-sm"><SiteLink url={l.url} /></td>
+            <td className="px-6 py-4 text-sm whitespace-nowrap"><ReportLink id={l.id} saved={l.hasReport} /></td>
             <td className="px-6 py-4 text-sm text-[#6b6b8a] whitespace-nowrap">{WHEN.format(l.createdAt)}</td>
           </tr>
         ))}
       </Section>
 
-      <Section title="Site reports run" empty="No site reports have been run yet." count={reports.length} head={['Site', 'Visitor', 'When']}>
+      <Section title="Site reports run" empty="No site reports have been run yet." count={reports.length} head={['Site', 'Visitor', 'Report', 'When']}>
         {reports.map(r => (
           <tr key={r.id} className={ROW}>
             <td className="px-6 py-4 text-sm"><SiteLink url={r.url} /></td>
             <td className="px-6 py-4 text-sm text-[#6b6b8a]">{r.email ?? 'Did not leave an email'}</td>
+            <td className="px-6 py-4 text-sm whitespace-nowrap"><ReportLink id={r.id} saved={r.hasReport} /></td>
             <td className="px-6 py-4 text-sm text-[#6b6b8a] whitespace-nowrap">{WHEN.format(r.createdAt)}</td>
           </tr>
         ))}
@@ -88,6 +91,11 @@ function Section({ title, empty, count, head, children }: { title: string; empty
       </div>
     </section>
   )
+}
+
+function ReportLink({ id, saved }: { id: string; saved: boolean }) {
+  if (!saved) return <span className="text-[#6b6b8a]">Not saved</span>
+  return <Link href={`/dashboard/leads/${id}`} className="text-[#6c63ff] hover:underline">View report</Link>
 }
 
 function SiteLink({ url }: { url: string }) {

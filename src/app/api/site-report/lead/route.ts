@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { checkAndRecord, clientIp } from '@/lib/services/public-limit'
+import { checkAndRecord, clientIp, saveReport } from '@/lib/services/public-limit'
 import { isLeadConfigured, sendSiteReportLead, verifyReturnedReport } from '@/lib/services/site-report'
 import { isHoneypotFilled, LEAD_INVALID, parseSiteReportLead } from '@/lib/validators/site-report'
 
@@ -35,6 +35,7 @@ export async function POST(request: Request) {
   try {
     const limit = await checkAndRecord('site_report_lead', clientIp(request.headers), `${report.url} from ${lead.name ? `${lead.name} ` : ''}<${lead.email}>`)
     if (!limit.ok) return limit.reason === 'paused' ? fail(ERRORS.paused, 503) : fail(ERRORS.rate_limited, 429)
+    await saveReport(limit.id, report)
   } catch (err) {
     console.error('[site-report-lead] limit check failed', err)
     return fail(ERRORS.unavailable, 503)
