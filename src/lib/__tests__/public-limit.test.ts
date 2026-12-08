@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import { capInput, clientIp, decideLimit, hashIp, INPUT_MAX_CHARS, LIMITS, type LimitCounts, type PublicKind } from '@/lib/services/public-limit'
 
-const KINDS: PublicKind[] = ['ask', 'site_report', 'site_report_lead']
+const KINDS: PublicKind[] = ['ask', 'site_report', 'site_report_lead', 'enquiry']
 
 describe('limits', () => {
   test('the starting values', () => {
@@ -11,6 +11,7 @@ describe('limits', () => {
       ask: { perIpPerHour: 20, perIpPerDay: 40, perDay: 400 },
       site_report: { perIpPerHour: 5, perIpPerDay: 10, perDay: 100 },
       site_report_lead: { perIpPerHour: 3, perIpPerDay: 5, perDay: 30 },
+      enquiry: { perIpPerHour: 3, perIpPerDay: 5, perDay: 40 },
     })
   })
   test('one visitor at their daily cap cannot reach the overall brake', () => {

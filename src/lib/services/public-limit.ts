@@ -19,9 +19,13 @@ export const SITE_REPORT_LEAD_PER_IP_PER_HOUR = 3
 export const SITE_REPORT_LEAD_PER_IP_PER_DAY = 5
 export const SITE_REPORT_LEAD_PER_DAY = 30
 
+export const ENQUIRY_PER_IP_PER_HOUR = 3
+export const ENQUIRY_PER_IP_PER_DAY = 5
+export const ENQUIRY_PER_DAY = 40
+
 export const INPUT_MAX_CHARS = 1000
 
-export type PublicKind = 'ask' | 'site_report' | 'site_report_lead'
+export type PublicKind = 'ask' | 'site_report' | 'site_report_lead' | 'enquiry'
 export type LimitResult = { ok: true } | { ok: false; reason: 'rate_limited' | 'paused' }
 /** As LimitResult, with the id of the row that was logged. */
 export type RecordResult = { ok: true; id: string } | { ok: false; reason: 'rate_limited' | 'paused' }
@@ -30,6 +34,7 @@ export const LIMITS: Record<PublicKind, { perIpPerHour: number; perIpPerDay: num
   ask: { perIpPerHour: ASK_PER_IP_PER_HOUR, perIpPerDay: ASK_PER_IP_PER_DAY, perDay: ASK_PER_DAY },
   site_report: { perIpPerHour: SITE_REPORT_PER_IP_PER_HOUR, perIpPerDay: SITE_REPORT_PER_IP_PER_DAY, perDay: SITE_REPORT_PER_DAY },
   site_report_lead: { perIpPerHour: SITE_REPORT_LEAD_PER_IP_PER_HOUR, perIpPerDay: SITE_REPORT_LEAD_PER_IP_PER_DAY, perDay: SITE_REPORT_LEAD_PER_DAY },
+  enquiry: { perIpPerHour: ENQUIRY_PER_IP_PER_HOUR, perIpPerDay: ENQUIRY_PER_IP_PER_DAY, perDay: ENQUIRY_PER_DAY },
 }
 
 export type LimitCounts = { byIpLastHour: number; byIpLastDay: number; overallLastDay: number }
