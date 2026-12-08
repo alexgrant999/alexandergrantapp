@@ -60,6 +60,16 @@ export function normalisePhone(raw: string): string | null {
 }
 
 /**
+ * The id of the site report run a visitor booked from, as /book?report= carries
+ * it: a PublicRequest id (lowercase letters and digits, 20 to 40 characters).
+ * Anything else is null and the booking goes ahead without it.
+ */
+export function readReportRef(value: string | undefined): string | null {
+  const ref = value?.trim() ?? ''
+  return /^[a-z0-9]{20,40}$/.test(ref) ? ref : null
+}
+
+/**
  * A visitor booking an intro call. A zone the server cannot read becomes "",
  * which the service reads as Alex's zone: the visitor cannot fix their
  * browser's zone name, so it is not worth failing the form over. `website` is
@@ -90,6 +100,11 @@ export const bookCallSchema = z
   /** Only used when smsConsent is ticked. */
   phone: z.string().trim().max(30, 'Please check the mobile number.').default(''),
   smsConsent: z.boolean().default(false),
+  /** Hidden field. A malformed value is dropped, never a form error. */
+  report: z
+    .string()
+    .optional()
+    .transform(value => readReportRef(value) ?? undefined),
   ...attributionFields,
 })
   .refine(data => !data.smsConsent || normalisePhone(data.phone) !== null, {

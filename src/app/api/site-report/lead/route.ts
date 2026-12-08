@@ -1,20 +1,30 @@
 import { NextResponse } from 'next/server'
-import { checkAndRecord, clientIp, saveReport } from '@/lib/services/public-limit'
-import { isLeadConfigured, sendSiteReportLead, verifyReturnedReport } from '@/lib/services/site-report'
-import { isHoneypotFilled, LEAD_INVALID, parseSiteReportLead } from '@/lib/validators/site-report'
-
-const ERRORS = {
-  rate_limited: 'You have asked for a few reports by email already. Please try again later.',
-  expired: 'That report is too old to send. Read the page again, then ask for it by email.',
-  paused: 'Requests are paused for today. Please email alexandergrantapp@gmail.com instead.',
-  unavailable: 'Your request could not be sent just now. Please email alexandergrantapp@gmail.com instead.',
-}
+import { clientIp } from '@/lib/services/public-limit'
+import { isLeadConfigured, verifyReturnedReport } from '@/lib/services/site-report'
+import { emailReportNow, LEAD_ERRORS, type LeadOutcome } from '@/lib/services/site-report-leads'
+import { isHoneypotFilled, LEAD_INVALID, parseSiteReportLeadRequest } from '@/lib/validators/site-report'
 
 function fail(error: string, status: number) {
   return NextResponse.json({ error }, { status })
 }
 
-/** A visitor asking for their report by email. Sends it to the address they gave, and tells Alex. */
+function answer(outcome: LeadOutcome) {
+  switch (outcome) {
+    case 'ok':
+      return NextResponse.json({ ok: true })
+    case 'rate_limited':
+      return fail(LEAD_ERRORS.rate_limited, 429)
+    case 'paused':
+      return fail(LEAD_ERRORS.paused, 503)
+    default:
+      return fail(LEAD_ERRORS.unavailable, 503)
+  }
+}
+
+/**
+ * A visitor asking for their finished report by email. Sends it to the address they gave, and tells
+ * Alex. The same report to the same address twice in a day is answered as sent without a second email.
+ */
 export async function POST(request: Request) {
   let body: unknown
   try {
@@ -24,23 +34,18 @@ export async function POST(request: Request) {
   }
   // A bot is told it worked, and nothing is saved or sent.
   if (isHoneypotFilled(body)) return NextResponse.json({ ok: true })
-  const parsed = parseSiteReportLead(body)
+  const parsed = parseSiteReportLeadRequest(body)
   if (!parsed.ok) return fail(parsed.error, 400)
-  if (!isLeadConfigured()) return fail(ERRORS.unavailable, 503)
+  if (!isLeadConfigured()) return fail(LEAD_ERRORS.unavailable, 503)
 
   const report = verifyReturnedReport(body)
-  if (!report) return fail(ERRORS.expired, 410)
+  if (!report) return fail(LEAD_ERRORS.expired, 410)
 
-  const lead = parsed.data
+  const { ref, ...lead } = parsed.data
   try {
-    const limit = await checkAndRecord('site_report_lead', clientIp(request.headers), `${report.url} from ${lead.name ? `${lead.name} ` : ''}<${lead.email}>`)
-    if (!limit.ok) return limit.reason === 'paused' ? fail(ERRORS.paused, 503) : fail(ERRORS.rate_limited, 429)
-    await saveReport(limit.id, report)
+    return answer(await emailReportNow(clientIp(request.headers), lead, report, ref))
   } catch (err) {
-    console.error('[site-report-lead] limit check failed', err)
-    return fail(ERRORS.unavailable, 503)
+    console.error('[site-report-lead] request failed', err)
+    return fail(LEAD_ERRORS.unavailable, 503)
   }
-
-  if (!(await sendSiteReportLead(lead, report))) return fail(ERRORS.unavailable, 503)
-  return NextResponse.json({ ok: true })
 }

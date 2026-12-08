@@ -8,12 +8,15 @@ export function ReportView({
   headingRef,
   callMinutes,
   onAgain,
+  onEmailCopy,
 }: {
   report: SiteReport
   headingRef?: Ref<HTMLHeadingElement>
   callMinutes: number
   /** Left out where there is no form to go back to, such as the dashboard. */
   onAgain?: () => void
+  /** Takes the visitor to the email form. Left out where there is none, or once the report has been sent. */
+  onEmailCopy?: () => void
 }) {
   const checked = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(new Date(report.fetchedAt))
   const count = report.findings.length
@@ -29,6 +32,11 @@ export function ReportView({
         <div>
           <p className="rp-summary">{report.summary}</p>
           <p className="rp-read">The page it read: {report.url}</p>
+          {onEmailCopy && (
+            <p className="rp-copy">
+              <button type="button" className="rp-textbutton" onClick={onEmailCopy}>Email me a copy</button>
+            </p>
+          )}
           {report.screenshot && (
             <figure className="rp-shot">
               {/* eslint-disable-next-line @next/next/no-img-element -- a data URI, nothing for next/image to optimise */}

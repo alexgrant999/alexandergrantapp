@@ -694,13 +694,14 @@ function esc(text: string): string {
  * The report, to the visitor who asked for it. The name they typed is left out: the address may
  * not be theirs, and a stranger's words should not arrive as a greeting from Alex.
  */
-export function buildReportEmail(lead: SiteReportLead, report: SiteReport) {
+export function buildReportEmail(lead: SiteReportLead, report: SiteReport, ref?: string) {
+  const bookPath = `/book?source=site-report-email${ref ? `&report=${encodeURIComponent(ref)}` : ''}`
   const checked = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(report.fetchedAt))
-  const bookUrl = `${appUrl()}/book?source=site-report-email`
+  const bookUrl = `${appUrl()}${bookPath}`
   const { checks, also, help } = report.setup
   const running = [...checks.map(c => `${c.name}: ${c.found ? 'Found' : 'Not found on this page'}`), ...(also.length ? [`Also in use: ${also.join(', ')}`] : [])]
   const runningNote = 'Some tags load in ways a reader like this cannot see, so "not found" is not proof.'
-  const helpUrl = (href: string) => `${appUrl()}${href.startsWith('/book') ? '/book?source=site-report-email' : href}`
+  const helpUrl = (href: string) => `${appUrl()}${href.startsWith('/book') ? bookPath : href}`
 
   const text = [
     `Here's the report on ${report.host} you asked for.`,
@@ -797,15 +798,16 @@ export function buildLeadEmail(lead: SiteReportLead, report: SiteReport, ownerEm
 
 /**
  * The report to the visitor, then the notice to Alex. Two sends, since a batch cannot carry the
- * picture. True once Resend has accepted the visitor's email. Never throws.
+ * picture. True once Resend has accepted the visitor's email. Never throws. `ref` is the run the
+ * report came from, carried into the booking link.
  */
-export async function sendSiteReportLead(lead: SiteReportLead, report: SiteReport): Promise<boolean> {
+export async function sendSiteReportLead(lead: SiteReportLead, report: SiteReport, ref?: string): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY
   const owner = process.env.BOOKING_NOTIFY_EMAIL
   if (!apiKey || !owner) return false
   const resend = new Resend(apiKey)
   try {
-    const { error } = await resend.emails.send(buildReportEmail(lead, report))
+    const { error } = await resend.emails.send(buildReportEmail(lead, report, ref))
     if (error) {
       console.warn('[site-report] report email failed', error.message)
       return false

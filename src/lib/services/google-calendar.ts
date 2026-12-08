@@ -5,8 +5,10 @@ import { z } from 'zod'
  * Alex's Google Calendar, through a service account the calendar is shared
  * with. Busy time comes in through freeBusy; each booking goes out as an
  * event. When any env var is missing every function is a no-op, and nothing
- * here ever throws: busy time fails open (hours and time off still apply) and
- * event writes run after the response, where nobody could act on a failure.
+ * here ever throws. A busy lookup that fails says so (`ok: false`) and is never
+ * read as a free calendar: the booking flow offers and confirms no time it
+ * could not check. Event writes run after the response, where nobody could
+ * act on a failure.
  *
  * Env: GOOGLE_CALENDAR_ID, GOOGLE_SERVICE_ACCOUNT_EMAIL,
  * GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY (PEM; literal \n sequences become newlines).
@@ -21,6 +23,9 @@ const BUSY_CACHE_MS = 60_000
 const TOKEN_EARLY_EXPIRY_MS = 60_000
 
 export type BusyBlock = { startsAt: Date; endsAt: Date }
+
+/** `ok: false` means the calendar is set up but could not be read. No calendar set up at all is `ok: true` with no blocks. */
+export type CalendarBusy = { ok: true; blocks: BusyBlock[] } | { ok: false }
 
 type Config = { calendarId: string; clientEmail: string; privateKey: string }
 
@@ -85,7 +90,19 @@ async function calendarFetch(cfg: Config, path: string, init: { method: string; 
   })
 }
 
-async function fetchBusy(cfg: Config, from: Date, to: Date): Promise<BusyBlock[]> {
+/** The busy blocks in a freeBusy response body. Throws when the body names no calendar or the calendar reports an error. */
+export function readFreeBusy(body: unknown, calendarId: string): BusyBlock[] {
+  const calendars = freeBusyResponse.parse(body).calendars ?? {}
+  const calendar = calendars[calendarId] ?? Object.values(calendars)[0]
+  if (!calendar) throw new Error('freeBusy returned no calendar')
+  if (calendar.errors?.length) throw new Error(`freeBusy calendar error: ${calendar.errors.map(e => e.reason ?? 'unknown').join(', ')}`)
+
+  return (calendar.busy ?? [])
+    .map(period => ({ startsAt: new Date(period.start), endsAt: new Date(period.end) }))
+    .filter(block => !Number.isNaN(block.startsAt.getTime()) && block.endsAt > block.startsAt)
+}
+
+async function fetchBusy(cfg: Config, from: Date, to: Date): Promise<CalendarBusy> {
   try {
     const res = await calendarFetch(
       cfg,
@@ -94,40 +111,41 @@ async function fetchBusy(cfg: Config, from: Date, to: Date): Promise<BusyBlock[]
       BUSY_TIMEOUT_MS,
     )
     if (!res.ok) throw new Error(`freeBusy ${res.status}: ${(await res.text()).slice(0, 200)}`)
-
-    const calendars = freeBusyResponse.parse(await res.json()).calendars ?? {}
-    const calendar = calendars[cfg.calendarId] ?? Object.values(calendars)[0]
-    if (!calendar) throw new Error('freeBusy returned no calendar')
-    if (calendar.errors?.length) throw new Error(`freeBusy calendar error: ${calendar.errors.map(e => e.reason ?? 'unknown').join(', ')}`)
-
-    return (calendar.busy ?? [])
-      .map(period => ({ startsAt: new Date(period.start), endsAt: new Date(period.end) }))
-      .filter(block => !Number.isNaN(block.startsAt.getTime()) && block.endsAt > block.startsAt)
+    return { ok: true, blocks: readFreeBusy(await res.json(), cfg.calendarId) }
   } catch (err) {
-    console.warn('[google-calendar] busy lookup failed, slots show without calendar busy time', err instanceof Error ? err.message : err)
-    return []
+    console.warn('[google-calendar] busy lookup failed, availability cannot be verified', err instanceof Error ? err.message : err)
+    return { ok: false }
   }
 }
 
-let busyCache: { key: string; expiresAt: number; result: Promise<BusyBlock[]> } | null = null
+let busyCache: { key: string; expiresAt: number; result: Promise<CalendarBusy> } | null = null
 
 /**
- * Busy time on Alex's calendar in [from, to). One request per range per 60
- * seconds, shared by concurrent callers. A failure is cached for the same 60
- * seconds, so an outage logs once a minute and costs one 3 second wait, not
- * one per page view.
+ * Busy time on Alex's calendar in [from, to), or `ok: false` when the lookup
+ * failed. One request per range per 60 seconds, shared by concurrent callers.
+ * A failure is cached for the same 60 seconds, so an outage logs once a minute
+ * and costs one 3 second wait, not one per page view. `fresh` skips the cache
+ * and asks Google again: the booking and reschedule confirmations use it, so a
+ * time is confirmed against the calendar as it is now, and a failure a page
+ * view cached does not refuse a booking the calendar could now verify.
  */
-export async function getCalendarBusy(from: Date, to: Date): Promise<BusyBlock[]> {
+export async function readCalendarBusy(from: Date, to: Date, options?: { fresh?: boolean }): Promise<CalendarBusy> {
   const cfg = config()
-  if (!cfg) return []
+  if (!cfg) return { ok: true, blocks: [] }
 
   const key = `${from.toISOString()}|${to.toISOString()}`
   const now = Date.now()
-  if (busyCache && busyCache.key === key && busyCache.expiresAt > now) return busyCache.result
+  if (!options?.fresh && busyCache && busyCache.key === key && busyCache.expiresAt > now) return busyCache.result
 
   const result = fetchBusy(cfg, from, to)
   busyCache = { key, expiresAt: now + BUSY_CACHE_MS, result }
   return result
+}
+
+/** Busy time for callers that only shade a view with it (the group poll). A failed lookup reads as no busy time here, so never use this to decide whether a time can be booked. */
+export async function getCalendarBusy(from: Date, to: Date): Promise<BusyBlock[]> {
+  const busy = await readCalendarBusy(from, to)
+  return busy.ok ? busy.blocks : []
 }
 
 /**

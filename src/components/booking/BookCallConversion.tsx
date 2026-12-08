@@ -1,5 +1,6 @@
 'use client'
 import { useEffect } from 'react'
+import { clearBookingDraft } from './draft'
 
 type Tagged = Window & { gtag?: (...args: unknown[]) => void; dataLayer?: unknown[] }
 
@@ -13,9 +14,11 @@ const ADS_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_BOOK_CALL_LABEL
  * the booking id goes out as transaction_id so GA4 and Google Ads can drop a repeat anyway.
  * GA loads after hydration, so it waits up to ten seconds for gtag or dataLayer to appear.
  * Carries nothing about the person, only that a call was booked.
+ * The call is booked, so what the visitor typed on the details step is dropped here too.
  */
 export function BookCallConversion({ bookingId }: { bookingId: string }) {
   useEffect(() => {
+    clearBookingDraft()
     const key = `book_call:${bookingId}`
     let timer: number | undefined
     let tries = 0

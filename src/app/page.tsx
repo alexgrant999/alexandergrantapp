@@ -1,16 +1,27 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import type { Metadata, Viewport } from 'next'
+import { EnquiryForm } from '@/components/EnquiryForm'
 import { WhatsAppForm } from '@/components/WhatsAppForm'
 import { AskBox } from '@/components/home/AskBox'
 import { ScreenVideo } from '@/components/home/ScreenVideo'
 import photos from '../../public/images/home/images.json'
 
+const SITE_URL = 'https://alexandergrant.app'
+const TITLE = 'Alexander Grant | AI, Software and Marketing for Studios and Stores'
+const DESCRIPTION = 'I run ads, search and email and build booking software for independent shops and studios, with AI agents doing the routine work. One plain report a month.'
+// What someone sees when the address is forwarded in a message: who it is, and the offer.
+const SHARE_TITLE = 'Alexander Grant: marketing and booking software for independent shops and studios'
+const SHARE_DESCRIPTION = 'I look after the ads, the website and the follow-up, with AI agents keeping at it after you close. Book a free 15 minute call, or get a free report on your website.'
+const SHARE_IMAGE = { url: `${SITE_URL}/images/home/hero.jpg`, width: 1920, height: 1080, alt: 'Alexander Grant, software and marketing for independent shops and studios' }
+
 // Set here and not in the layout: metadata merges shallowly, so a canonical in the layout would be inherited by every page without its own.
 export const metadata: Metadata = {
-  title: 'Alexander Grant | AI, Software and Marketing for Studios and Stores',
-  description: 'I run ads, search and email and build booking software for independent shops and studios, with AI agents doing the routine work. One plain report a month.',
-  alternates: { canonical: 'https://alexandergrant.app/' },
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: `${SITE_URL}/` },
+  openGraph: { title: SHARE_TITLE, description: SHARE_DESCRIPTION, url: `${SITE_URL}/`, siteName: 'Alexander Grant', type: 'website', locale: 'en_US', images: [SHARE_IMAGE] },
+  twitter: { card: 'summary_large_image', title: SHARE_TITLE, description: SHARE_DESCRIPTION, images: [SHARE_IMAGE] },
 }
 
 export const viewport: Viewport = {
@@ -80,7 +91,7 @@ export default function HomePage() {
         .skip:focus { top: 12px; }
         .textlink { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 1.0625rem; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
         /* Links inside a sentence keep the sentence's line height but get a full height to tap. */
-        .more a, .ask-error a { padding-block: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+        .more a, .ask-error a, .ask-full a { padding-block: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
         .more { margin-top: 18px; color: var(--dim); }
         .more a { color: var(--cream); }
 
@@ -134,14 +145,19 @@ export default function HomePage() {
         .ask-a { margin: 8px 0 18px; padding-bottom: 18px; border-bottom: 1px solid var(--line); font-size: 1.125rem; line-height: 1.62; white-space: pre-wrap; overflow-wrap: anywhere; }
         .ask-wait { color: var(--dim); }
         .ask-error, .ask-full { margin-top: 14px; font-weight: 700; }
-        .ask-error a { color: var(--lamp); }
+        .ask-error a, .ask-full a { color: var(--lamp); }
         .ask-read { margin: -6px 0 18px; }
-        .ask-read button { padding-block: 12px; color: var(--lamp); font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; cursor: pointer; }
+        .ask-read + .ask-read { margin-top: -18px; }
+        .ask-read a { display: inline-block; }
+        .ask-read button, .ask-read a { padding-block: 12px; color: var(--lamp); font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; cursor: pointer; }
         /* Each word arrives warm and cools to the reading colour, like a filament settling. */
         .w { animation: cool 1.4s var(--ease) both; }
         @keyframes cool { from { color: var(--lamp-core); text-shadow: 0 0 10px oklch(75% .15 62 / .9); } to { color: var(--cream); text-shadow: 0 0 10px oklch(75% .15 62 / 0); } }
 
-        .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; margin-top: 30px; }
+        /* The two ways in, ahead of the ask box. Only the booking button is lit. */
+        .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 30px; }
+        .hero-actions .button { min-height: 52px; padding: 0 24px; font-size: 1.0625rem; }
+        .hero-more { margin-top: 14px; }
         .button-quiet { display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border: 1px solid oklch(93% .02 82 / .7); border-radius: 2px; color: var(--cream); font-weight: 700; font-size: 1.0625rem; text-decoration: none; transition: border-color .3s, background .3s; }
         .button-quiet:hover { border-color: var(--cream); background: oklch(93% .02 82 / .06); }
 
@@ -224,6 +240,7 @@ export default function HomePage() {
         .email { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
         .wa { margin-top: 44px; border-top: 1px solid var(--line); }
         .wa-title { padding-top: 20px; font-weight: 700; }
+        .enquiry { margin-top: 18px; }
         .wa-label { display: block; margin-top: 18px; color: var(--dim); font-size: 1.0625rem; }
         .wa-input { display: block; width: 100%; min-height: 48px; margin: 0; padding: 10px 0 12px; background: transparent; border: 0; border-bottom: 1px solid var(--dim); border-radius: 0; color: var(--cream); font: 400 1.125rem/1.5 var(--sans); resize: vertical; }
         .wa-input:focus-visible { outline: none; border-bottom: 2px solid var(--lamp); padding-bottom: 11px; }
@@ -292,7 +309,7 @@ export default function HomePage() {
           .ask { margin-top: 28px; }
           .ask-field { padding-left: 14px; }
           .ask-send { padding: 0 18px; min-width: 64px; }
-          .hero-actions { margin-top: 26px; gap: 6px 24px; }
+          .hero-actions { margin-top: 24px; }
           .client-a .sign { grid-template-columns: 1fr; }
           .client-a .sign-fig { font-size: clamp(7.5rem, 38vw, 10rem); }
           .client-a .sign-label { padding: 10px 0 0; }
@@ -332,11 +349,12 @@ export default function HomePage() {
             <div className="hero-text">
               <h1>Lock up and go home. The work carries on.</h1>
               <p className="lead">I look after the ads, the website and the follow-up for independent shops and studios. AI agents keep at it after you close, so nothing sits waiting for you.</p>
-              <AskBox />
               <div className="hero-actions">
-                <a className="button-quiet" href="/book">Book a 15 minute call</a>
-                <a className="textlink" href="#contact">Or send me a message</a>
+                <a className="button" href="/book?source=home-hero">Book a free 15 minute call</a>
+                <Link className="button-quiet" href="/site-report">Get my free website report</Link>
               </div>
+              <AskBox />
+              <p className="hero-more"><a className="textlink" href="#contact">Or send me a message</a></p>
             </div>
           </div>
         </section>
@@ -435,6 +453,10 @@ export default function HomePage() {
                 <div className="contact-ways">
                   <a className="button" href="/book">Book a 15 minute call</a>
                   <a className="email" href="mailto:alexandergrantapp@gmail.com">alexandergrantapp@gmail.com</a>
+                </div>
+                <div className="wa">
+                  <p className="wa-title">Or ask me a question by email, right here</p>
+                  <EnquiryForm source="home" className="enquiry" />
                 </div>
                 <div className="wa">
                   <p className="wa-title">Or send me a message on WhatsApp</p>

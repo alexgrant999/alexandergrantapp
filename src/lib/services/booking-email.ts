@@ -23,6 +23,7 @@ export type BookingEmailData = {
   meetingUrl: string | null
   source: string | null
   phone?: string | null
+  reportRef?: string | null
 }
 
 export function appUrl(): string {
@@ -281,6 +282,8 @@ export async function sendOwnerNotice(
   booking: BookingEmailData,
   event: { kind: 'booked' } | { kind: 'moved'; from: Date } | { kind: 'cancelled' },
   ownerTimezone: string,
+  /** The site report the visitor booked from, so Alex opens the call knowing the site and what to fix first. */
+  report?: { url: string; firstFix: string | null },
 ): Promise<void> {
   const to = process.env.BOOKING_NOTIFY_EMAIL || process.env.VOICE_NOTIFY_EMAIL
   if (!to) {
@@ -303,6 +306,9 @@ export async function sendOwnerNotice(
     ['Business', booking.business],
     ['Wants to talk about', booking.need || '(left blank)'],
     ...(booking.source ? [['Source', booking.source] as [string, string]] : []),
+    ...(report ? [['Ran a site report on', report.url] as [string, string]] : []),
+    ...(report?.firstFix ? [['Its first fix', report.firstFix] as [string, string]] : []),
+    ...(booking.reportRef ? [['Report', `${appUrl()}/dashboard/leads/${booking.reportRef}`] as [string, string]] : []),
   ]
   const dashboard = `${appUrl()}/dashboard/bookings`
 

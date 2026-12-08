@@ -34,7 +34,11 @@ export async function rescheduleBookingAction(token: string, startsAt: string): 
   try {
     const result = await rescheduleBooking(parsed.data.token, parsed.data.startsAt, { defer: after })
     if (!result.ok) {
-      return { ok: false, error: result.error === 'slot_taken' ? 'Someone just took that time. Please pick another one.' : GONE }
+      if (result.error === 'slot_taken') return { ok: false, error: 'Someone just took that time. Please pick another one.' }
+      if (result.error === 'unverified') {
+        return { ok: false, error: 'I can’t check my calendar right now, so your call stays where it is. Try again in a minute, or reply to your confirmation email.' }
+      }
+      return { ok: false, error: GONE }
     }
   } catch (err) {
     console.error('[book/manage] reschedule failed', err)

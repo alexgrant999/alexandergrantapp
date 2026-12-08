@@ -75,6 +75,9 @@ const STYLES = `
   .rp-offer { display: block; margin-top: 4px; font-weight: 400; }
   .rp-offer a { font-weight: 700; }
   .rp-wait-note { margin-top: 8px; color: var(--dim); font-size: 1.0625rem; font-variant-numeric: lining-nums tabular-nums; }
+  /* The way out of the wait: an email field under the status, as quiet as the form after the report. */
+  .rp-wait { max-width: 640px; margin-top: 32px; border-top: 1px solid var(--line); }
+  .rp-wait .rp-sent { max-width: 30ch; }
 
   .rp-aside { padding-top: clamp(4px, 1vw, 16px); }
   .rp-aside-h { font-size: clamp(1.75rem, 2.4vw, 2.25rem); line-height: 1.08; }
@@ -92,6 +95,8 @@ const STYLES = `
   .rp-top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px clamp(40px, 7vw, 120px); align-items: start; padding: clamp(28px, 3.4vw, 48px) 0 clamp(64px, 8vw, 112px); }
   .rp-summary { max-width: 44ch; font-size: clamp(1.125rem, 1.35vw, 1.25rem); line-height: 1.6; }
   .rp-read { margin-top: 16px; color: var(--dim); font-size: 1.0625rem; overflow-wrap: anywhere; }
+  .rp-copy { margin-top: 6px; }
+  @media print { .rp-copy { display: none; } }
   .rp-shot { margin: 28px 0 0; }
   .rp-shot img { display: block; width: min(100%, 240px); height: auto; border: 1px solid var(--line); border-radius: 18px; }
   .rp-shot figcaption { margin-top: 10px; color: var(--dim); font-size: 1.0625rem; }

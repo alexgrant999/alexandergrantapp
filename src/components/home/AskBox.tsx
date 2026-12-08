@@ -25,6 +25,11 @@ function Words({ text }: { text: string }) {
   return text.split(/(\s+)/).map((part, n) => <span key={n} className={/^\s*$/.test(part) ? undefined : 'w'}>{part}</span>)
 }
 
+// A fixed link the page adds under a finished reply. The reply itself stays plain text.
+function TalkLink() {
+  return <a href="/book?source=ask">Talk this through with Alex</a>
+}
+
 function ReadLink({ address }: { address: string | null }) {
   if (!address) return null
   return <p className="ask-read"><button type="button" onClick={() => readSite(address)}>Read {address.replace(/^https?:\/\//i, '').replace(/\/$/, '')} in the free site report</button></p>
@@ -121,7 +126,12 @@ export function AskBox() {
           ? <p className="ask-q" key={n}><span className="sr-only">You wrote: </span>{m.content}</p>
           : <Fragment key={n}>
               <p className="ask-a"><span className="sr-only">Reply: </span>{m.content ? <Words text={m.content} /> : <span className="ask-wait">Writing back</span>}</p>
-              {m.content && !(busy && n === messages.length - 1) && <ReadLink address={addressIn(messages[n - 1]?.content ?? '')} />}
+              {m.content && !(busy && n === messages.length - 1) && (
+                <>
+                  <ReadLink address={addressIn(messages[n - 1]?.content ?? '')} />
+                  <p className="ask-read"><TalkLink /></p>
+                </>
+              )}
             </Fragment>)}
       </div>
       <p className="sr-only" aria-live="polite">{announcement}</p>
@@ -145,8 +155,8 @@ export function AskBox() {
           <p className="ask-note" id="ask-note">{turns === 0 ? 'An AI I set up answers here, from what I have built and run for clients. Questions are saved so I can read them.' : `${ASK_MAX_USER_TURNS - turns} more ${ASK_MAX_USER_TURNS - turns === 1 ? 'question' : 'questions'} here, then it is better on a call.`}</p>
         </form>
       )}
-      {error && <p className="ask-error" role="alert">{error} You can still <a href="/book">book a call</a> and ask me directly.</p>}
-      {full && <p className="ask-full" ref={fullRef} tabIndex={-1}>That is as far as this box goes. The rest is quicker on a call.</p>}
+      {error && <p className="ask-error" role="alert">{error} You can still <a href="/book?source=ask">book a call</a> and ask me directly.</p>}
+      {full && <p className="ask-full" ref={fullRef} tabIndex={-1}>That is as far as this box goes. The rest is quicker on a call. <TalkLink /></p>}
     </div>
   )
 }
