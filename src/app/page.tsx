@@ -370,7 +370,7 @@ export default function HomePage() {
                 <h3>One place for everything, and it fits how they work.</h3>
                 <p>Six studios, six Wix sites, and a pile of spreadsheets holding it together. Staff kept track of classes, camps and parties by hand.</p>
                 <p>Now families book and pay online, the reminders send themselves, and the team runs every studio from one screen. The new Tribeca studio opened on it.</p>
-                <p className="more">More on <Link href="/wix-booking-alternative">moving off Wix Bookings</Link> and <Link href="/custom-booking-software-for-studios">booking software for art and class studios</Link>.</p>
+                <p className="more">More on <Link href="/wix-booking-alternative">moving off Wix Bookings</Link>, <Link href="/custom-booking-software-for-studios">booking software for art and class studios</Link>, and software for <Link href="/dance-studio-software">dance studios</Link> and <Link href="/gymnastics-club-software">gymnastics clubs</Link>.</p>
                 <blockquote className="quote">“Thanks so much for the incredible work you are putting into this.”<cite>Megan Smith, Director of Family Relations</cite></blockquote>
               </div>
             </div>
@@ -399,7 +399,7 @@ export default function HomePage() {
             <div className="services-text">
               <h2 id="services-title">What I take off your plate.</h2>
               <p>You should feel it in the till. If something I’m doing isn’t helping, I’ll tell you, and we stop.</p>
-              <p className="more">More on <Link href="/ai-consulting-for-small-business">AI help for small business</Link> and <Link href="/custom-software-for-small-business">custom software for small business</Link>, or read the <Link href="/articles">articles</Link> on how the work goes.</p>
+              <p className="more">More on <Link href="/ai-consulting-for-small-business">AI help for small business</Link>, <Link href="/custom-software-for-small-business">custom software for small business</Link> and <Link href="/custom-crm-for-small-business">a custom CRM</Link>, or read the <Link href="/articles">articles</Link> on how the work goes.</p>
             </div>
             <ul className="offers">
               {services.map(s => (

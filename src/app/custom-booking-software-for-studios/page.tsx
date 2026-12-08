@@ -55,6 +55,8 @@ const content: LandingContent = {
   ],
   related: [
     { href: '/wix-booking-alternative', label: 'Outgrown Wix Bookings?' },
+    { href: '/dance-studio-software', label: 'Software for dance studios' },
+    { href: '/gymnastics-club-software', label: 'Software for gymnastics clubs and kids programs' },
     { href: '/custom-software-for-small-business', label: 'Custom software for small business' },
     { href: '/shopify-marketing-for-independent-stores', label: 'Shopify SEO, ads and email' },
   ],
