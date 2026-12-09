@@ -34,6 +34,9 @@ export async function middleware(request: NextRequest) {
   if (isApi && request.headers.get('x-portal-token') && matches(PORTAL_API, request.method, pathname)) {
     return NextResponse.next()
   }
+  // The page editor's server actions check the session themselves and answer 'unauthorized',
+  // which the editor shows. A redirect here would reach it as a failed request it retries.
+  if (request.method === 'POST' && pathname.startsWith('/edit/') && request.headers.has('next-action')) return NextResponse.next()
 
   if (await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next()
 
@@ -42,5 +45,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/api/:path*'],
+  matcher: ['/dashboard/:path*', '/edit/:path*', '/api/:path*'],
 }

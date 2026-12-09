@@ -16,7 +16,16 @@ const nextConfig: NextConfig = {
     ]
   },
   async headers() {
-    return [{ source: '/meet/hub/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] }]
+    // The editor and the dashboard can only be framed by this site, which the editor's own preview needs.
+    const sameOriginFrames = [
+      { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+      { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+    ]
+    return [
+      { source: '/meet/hub/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+      { source: '/edit/:path*', headers: sameOriginFrames },
+      { source: '/dashboard/:path*', headers: sameOriginFrames },
+    ]
   },
 }
 
