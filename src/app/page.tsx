@@ -9,11 +9,11 @@ import photos from '../../public/images/home/images.json'
 
 const SITE_URL = 'https://alexandergrant.app'
 const TITLE = 'Alexander Grant | AI, Software and Marketing for Studios and Stores'
-const DESCRIPTION = 'I run ads, search and email and build booking software for independent shops and studios, with AI agents doing the routine work. One plain report a month.'
+const DESCRIPTION = 'I run ads, search and email and build booking software for small businesses and studios, with AI agents doing the routine work. One plain report a month.'
 // What someone sees when the address is forwarded in a message: who it is, and the offer.
-const SHARE_TITLE = 'Alexander Grant: marketing and booking software for independent shops and studios'
+const SHARE_TITLE = 'Alexander Grant: marketing and booking software for small businesses and studios'
 const SHARE_DESCRIPTION = 'I look after the ads, the website and the follow-up, with AI agents keeping at it after you close. Book a free 15 minute call, or get a free report on your website.'
-const SHARE_IMAGE = { url: `${SITE_URL}/images/home/hero.jpg`, width: 1920, height: 1080, alt: 'Alexander Grant, software and marketing for independent shops and studios' }
+const SHARE_IMAGE = { url: `${SITE_URL}/images/home/hero.jpg`, width: 1920, height: 1080, alt: 'Alexander Grant, software and marketing for small businesses and studios' }
 
 // Set here and not in the layout: metadata merges shallowly, so a canonical in the layout would be inherited by every page without its own.
 export const metadata: Metadata = {
@@ -348,7 +348,7 @@ export default function HomePage() {
           <div className="wrap hero-inner">
             <div className="hero-text">
               <h1>Lock up and go home. The work carries on.</h1>
-              <p className="lead">I look after the ads, the website and the follow-up for independent shops and studios. AI agents keep at it after you close, so nothing sits waiting for you.</p>
+              <p className="lead">I look after the ads, the website and the follow-up for small businesses and studios. AI agents keep at it after you close, so nothing sits waiting for you.</p>
               <div className="hero-actions">
                 <a className="button" href="/book?source=home-hero">Book a free 15 minute call</a>
                 <Link className="button-quiet" href="/site-report">Get my free website report</Link>
