@@ -555,3 +555,41 @@ model PublicRequest {
   @@index([clientRef])
   @@index([email, createdAt])
 }
+
+/// Edits to one landing page, made in the page editor at /edit. No row means visitors see the version in code.
+model PageContent {
+  /// The page's address, '/dance-studio-software'. Only pages in src/components/landing/registry.ts.
+  path         String    @id
+  /// Saved work visitors do not see. A LandingContent object.
+  draft        Json?
+  /// What visitors see. Null means the version in code.
+  published    Json?
+  draftSavedAt DateTime? @db.Timestamptz(3)
+  publishedAt  DateTime? @db.Timestamptz(3)
+  /// Goes up by one on every write. A write that names a stale revision is refused, so two tabs cannot overwrite each other.
+  revision     Int       @default(0)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+/// One row per publish of a landing page, and one when a published page goes back to the version in code. The newest 50 per page are kept.
+model PageContentVersion {
+  id        String   @id @default(cuid())
+  path      String
+  content   Json
+  note      String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([path, createdAt])
+}
+
+/// A picture uploaded in the page editor, served publicly at /media/<key without the page-images/ prefix>.
+model PageImage {
+  /// The blob pathname, 'page-images/<random>.<ext>'.
+  key         String   @id
+  /// Decided from the file's own bytes, never from what the browser claimed.
+  contentType String
+  size        Int
+  width       Int?
+  height      Int?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+}
