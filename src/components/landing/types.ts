@@ -64,8 +64,18 @@ export type LandingRenderers = {
   block: (ref: BlockRef, children: ReactNode) => ReactNode
   /** Wraps one row. Must return `children` with nothing added on the public page. */
   item: (ref: ItemRef, children: ReactNode) => ReactNode
-  /** A link whose text and target both come from content (`more`, `related`, a proof's site link). */
-  link: (path: FieldPath, link: { href: string; label: string }, props: { className: string; external?: boolean }) => ReactNode
+  /**
+   * A link whose text and target both come from content: a section's `more`, a `related` row, a proof's site link.
+   * `link` is undefined when an optional link is absent; the public renderer then draws nothing.
+   * A proof's `link` is passed as { href: link.url, label: link.site }.
+   */
+  link: (path: FieldPath, link: { href: string; label: string } | undefined, props: { className: string; external?: boolean }) => ReactNode
   /** The booking section. The editor draws a still placeholder here; the public page draws the live flow. */
   booking: () => ReactNode
 }
+
+/** Rich text parsed into marks. Links never nest inside links. */
+export type InlineNode =
+  | { type: 'text'; text: string }
+  | { type: 'bold' | 'italic'; children: InlineNode[] }
+  | { type: 'link'; href: string; children: InlineNode[] }
