@@ -8,31 +8,11 @@ import { BookingFlowStyles } from '@/components/booking/BookingStyles'
 import { WhatsAppLink } from '@/components/booking/ContactLinks'
 import { EnquiryForm } from '@/components/EnquiryForm'
 
+import type { LandingContent, Section } from './types'
+
 const SITE_URL = 'https://alexandergrant.app'
 
-/**
- * One lit sign per client: a figure or a single word, then what it stands for.
- * A proof with nothing public to show (a private back office) leaves out the screenshot and the link.
- */
-export type Proof = { name: string; summary: string; sign: [string, string]; quote?: [string, string]; link?: { url: string; site: string }; shot?: { image: string; alt: string } }
-/**
- * `faq` turns a section into question and answer rows, also published as FAQPage structured data.
- * `more` is one link at the foot of the section, to the article that backs up what the section says.
- */
-export type Section = { heading: string; body?: string[]; bullets?: string[]; steps?: [string, string][]; faq?: [string, string][]; more?: { href: string; label: string } }
-export type LandingContent = {
-  path: string
-  crumb: string
-  title: string
-  description: string
-  h1: string
-  lead: string
-  before: Section[]
-  proofHeading: string
-  proofs: Proof[]
-  after: Section[]
-  related: { href: string; label: string }[]
-}
+export type { LandingContent, Proof, Section, Shot } from './types'
 
 type Query = Record<string, string | string[] | undefined>
 

@@ -1,4 +1,4 @@
-import type { Proof } from './LandingPage'
+import type { Proof } from './types'
 
 // The same clients, signs and words the homepage shows. Change them in both places.
 export const PLAYDAY: Proof = {
