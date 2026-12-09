@@ -10,10 +10,16 @@ import { EnquiryForm } from '@/components/EnquiryForm'
 
 const SITE_URL = 'https://alexandergrant.app'
 
-/** One lit sign per client: a figure or a single word, then what it stands for. */
-export type Proof = { name: string; url: string; site: string; image: string; alt: string; summary: string; sign: [string, string]; quote?: [string, string] }
-/** `more` is one link at the foot of the section, to the article that backs up what the section says. */
-export type Section = { heading: string; body?: string[]; bullets?: string[]; steps?: [string, string][]; more?: { href: string; label: string } }
+/**
+ * One lit sign per client: a figure or a single word, then what it stands for.
+ * A proof with nothing public to show (a private back office) leaves out the screenshot and the link.
+ */
+export type Proof = { name: string; summary: string; sign: [string, string]; quote?: [string, string]; link?: { url: string; site: string }; shot?: { image: string; alt: string } }
+/**
+ * `faq` turns a section into question and answer rows, also published as FAQPage structured data.
+ * `more` is one link at the foot of the section, to the article that backs up what the section says.
+ */
+export type Section = { heading: string; body?: string[]; bullets?: string[]; steps?: [string, string][]; faq?: [string, string][]; more?: { href: string; label: string } }
 export type LandingContent = {
   path: string
   crumb: string
@@ -32,11 +38,12 @@ type Query = Record<string, string | string[] | undefined>
 
 export function landingMetadata(content: LandingContent): Metadata {
   const url = `${SITE_URL}${content.path}`
+  const shot = content.proofs.find(p => p.shot)?.shot
   return {
     title: content.title,
     description: content.description,
     alternates: { canonical: url },
-    openGraph: { title: content.title, description: content.description, url, type: 'website', images: [`${SITE_URL}${content.proofs[0].image}`] },
+    openGraph: { title: content.title, description: content.description, url, type: 'website', images: shot ? [`${SITE_URL}${shot.image}`] : undefined },
     twitter: { card: 'summary_large_image', title: content.title, description: content.description },
   }
 }
@@ -133,11 +140,23 @@ const STYLES = `
   .lp-proof-name { font-size: clamp(2rem, 3vw, 2.75rem); line-height: 1.04; }
   .lp-sign { margin: clamp(24px, 3vw, 40px) 0 0; }
   .lp-sign-fig { display: block; font: 400 clamp(5rem, 10vw, 9.5rem)/.8 var(--display); letter-spacing: -.02em; font-variant-numeric: lining-nums; color: var(--lamp-core); text-shadow: 0 0 .03em oklch(90% .1 82 / .85), 0 0 .14em oklch(75% .15 62 / .55), 0 0 .42em oklch(75% .15 62 / .32); }
-  .lp-sign-label { display: block; margin-top: 18px; max-width: 22ch; font-weight: 700; font-size: 1.25rem; line-height: 1.35; }
+  .lp-sign-label { display: block; margin-top: 18px; max-width: 22ch; font-weight: 700; font-size: 1.25rem; line-height: 1.35; text-wrap: balance; }
   .lp-proof-summary { margin: 28px 0 0; max-width: 40ch; font-size: 1.25rem; line-height: 1.55; text-wrap: pretty; }
   .lp-quote { margin: 32px 0 0; max-width: 24ch; font: 400 clamp(1.75rem, 2.4vw, 2.375rem)/1.14 var(--display); }
   .lp-quote cite { display: block; margin-top: 14px; font: 400 1.0625rem/1.4 var(--sans); font-style: normal; color: var(--dim); }
   .lp-proof-site { margin: 28px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+  /* A proof with nothing public to show: the sign stands where the screen would, and larger. */
+  .lp-proof-bare .lp-sign { grid-column: 1; grid-row: 1 / -1; margin: 0; }
+  .lp-proof-bare .lp-sign-fig { font-size: clamp(5.5rem, 13vw, 12.5rem); }
+
+  /* Questions people search for, answered in the open: the heading across the top, then ruled rows, question left and answer right. */
+  .lp-faq-in { padding: clamp(48px, 6vw, 88px) 0 clamp(56px, 7vw, 100px); border-top: 1px solid var(--line); }
+  .lp-faq .lp-h2 { max-width: 16ch; font-size: clamp(2.25rem, 4.4vw, 4.25rem); line-height: 1.02; }
+  .lp-faq-list { margin-top: clamp(28px, 3.6vw, 52px); }
+  .lp-faq-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px clamp(40px, 7vw, 120px); padding: clamp(20px, 2.4vw, 32px) 0; border-top: 1px solid var(--line); }
+  .lp-faq-row:last-child { padding-bottom: 0; }
+  .lp-faq-q { margin: 0; max-width: 20ch; font: 500 clamp(1.5rem, 2vw, 1.875rem)/1.14 var(--display); letter-spacing: -.005em; text-wrap: balance; }
+  .lp-faq-a { margin: 0; max-width: 60ch; text-wrap: pretty; }
 
   /* The close: a short promise on the left, the booking flow on the right. */
   .lp-book { scroll-margin-top: 0; padding: clamp(72px, 9vw, 136px) 0 clamp(80px, 10vw, 140px); background: radial-gradient(ellipse 50% 60% at 18% 100%, oklch(75% .15 62 / .09), transparent 100%), var(--night-2); }
@@ -171,10 +190,12 @@ const STYLES = `
     .lp-proof, .lp-book-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
     .lp-proof-img { grid-row: auto; margin-bottom: 28px; }
     .lp-proof > :not(.lp-proof-img) { grid-column: 1; }
+    .lp-proof-bare .lp-sign { grid-row: auto; margin-top: clamp(24px, 3vw, 40px); }
     .lp-proof-summary { max-width: 44ch; }
   }
   @media (max-width: 860px) {
-    .lp-sec-in { grid-template-columns: minmax(0, 1fr); }
+    .lp-sec-in, .lp-faq-row { grid-template-columns: minmax(0, 1fr); }
+    .lp-faq-q { max-width: none; }
   }
   @media (max-width: 760px) {
     .lp-head-in { height: 68px; }
@@ -189,6 +210,25 @@ const STYLES = `
 `
 
 function SectionBlock({ section }: { section: Section }) {
+  if (section.faq) {
+    return (
+      <section className="lp-faq">
+        <div className="lp-wrap">
+          <div className="lp-faq-in">
+            <h2 className="lp-h2">{section.heading}</h2>
+            <div className="lp-faq-list">
+              {section.faq.map(([q, a]) => (
+                <div className="lp-faq-row" key={q}>
+                  <h3 className="lp-faq-q">{q}</h3>
+                  <p className="lp-faq-a">{a}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    )
+  }
   return (
     <section className="lp-sec">
       <div className="lp-wrap">
@@ -227,10 +267,17 @@ export function LandingPage({ content, searchParams }: { content: LandingContent
       { '@type': 'ListItem', position: 2, name: content.crumb, item: `${SITE_URL}${content.path}` },
     ],
   }
+  const questions = [...content.before, ...content.after].flatMap(s => s.faq ?? [])
+  const faq = questions.length > 0 && {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: questions.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+  }
   return (
     <div className="lp">
       <style>{STYLES}</style>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
+      {faq && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faq).replace(/</g, '\\u003c') }} />}
       <a className="lp-skip" href="#content">Skip to the page</a>
       <header>
         <div className="lp-wrap lp-head-in">
@@ -259,15 +306,17 @@ export function LandingPage({ content, searchParams }: { content: LandingContent
             <h2 className="lp-h2">{content.proofHeading}</h2>
             <div className="lp-proofs">
               {content.proofs.map(proof => (
-                <article key={proof.name} className="lp-proof">
-                  <Image className="lp-proof-img" src={proof.image} width={1280} height={800} alt={proof.alt} sizes="(max-width: 1080px) 100vw, 56vw" />
+                <article key={proof.name} className={proof.shot ? 'lp-proof' : 'lp-proof lp-proof-bare'}>
+                  {proof.shot && <Image className="lp-proof-img" src={proof.shot.image} width={1280} height={800} alt={proof.shot.alt} sizes="(max-width: 1080px) 100vw, 56vw" />}
                   <h3 className="lp-proof-name">{proof.name}</h3>
                   <p className="lp-sign"><span className="lp-sign-fig">{proof.sign[0]}</span><span className="lp-sign-label">{proof.sign[1]}</span></p>
                   <p className="lp-proof-summary">{proof.summary}</p>
                   {proof.quote && <blockquote className="lp-quote">“{proof.quote[0]}”<cite>{proof.quote[1]}</cite></blockquote>}
-                  <p className="lp-proof-site">
-                    <a className="lp-textlink" href={proof.url} target="_blank" rel="noopener noreferrer">{proof.site}<span className="sr-only"> (opens in a new tab)</span></a>
-                  </p>
+                  {proof.link && (
+                    <p className="lp-proof-site">
+                      <a className="lp-textlink" href={proof.link.url} target="_blank" rel="noopener noreferrer">{proof.link.site}<span className="sr-only"> (opens in a new tab)</span></a>
+                    </p>
+                  )}
                 </article>
               ))}
             </div>
