@@ -6,14 +6,16 @@ import { localParts, shiftDate, zonedTimeToUtc } from '@/lib/time'
 import { ATTRIBUTION_KEYS, normalisePhone, type BookCallInput, type TimeOffInput } from '@/lib/validators/booking'
 import { appUrl, sendOwnerNotice, sendVisitorCancellation, sendVisitorConfirmation } from '@/lib/services/booking-email'
 import { cancelReminders, scheduleReminders, sendOwnerSms } from '@/lib/services/booking-reminders'
-import { calendarEventIdFor, createCalendarEvent, deleteCalendarEvent, getCalendarBusy } from '@/lib/services/google-calendar'
+import { calendarEventIdFor, createCalendarEvent, deleteCalendarEvent, readCalendarBusy, type BusyBlock, type CalendarBusy } from '@/lib/services/google-calendar'
+import { readStoredReport } from '@/lib/services/leads'
 
 /**
  * Public intro call booking, ported from the Teddy Calls engine for one owner.
  * Availability is weekly hours (AvailabilityRule) minus existing calls, time
  * off and busy time on Alex's Google Calendar, each with a buffer. Every write that could race another booking runs
  * under one Postgres advisory lock, so the slot check and the insert are a
- * single step as far as any other booking can tell.
+ * single step as far as any other booking can tell. When the calendar is set
+ * up but cannot be read, no times are offered and none is confirmed.
  *
  * Server only: this module imports Prisma. Client components get these
  * constants as props from a server component.
@@ -60,6 +62,8 @@ export type DashboardBooking = PublicBooking & {
   need: string
   source: string | null
   attribution: Record<string, string> | null
+  /** The site report run the visitor booked from, shown at /dashboard/leads/<reportRef>. */
+  reportRef: string | null
   createdAt: string
 }
 
@@ -103,29 +107,29 @@ function slotRange(now: Date) {
 
 /**
  * Every block that makes Alex unavailable on top of existing calls, for
- * [from, to). The one place busy time is gathered: time off, and busy time on
- * Alex's Google Calendar. `ownEvent` is the span of a booking being moved,
- * taken out of the calendar's busy time so that booking's own event does not
- * block it (the booking row is already left out of `existing`).
+ * [from, to): time off, and the busy time already read from Alex's Google
+ * Calendar. `ownEvent` is the span of a booking being moved, taken out of the
+ * calendar's busy time so that booking's own event does not block it (the
+ * booking row is already left out of `existing`).
  */
-async function busyBlocks(db: Db, from: Date, to: Date, ownEvent: Span | null): Promise<Span[]> {
+async function busyBlocks(db: Db, from: Date, to: Date, calendar: BusyBlock[], ownEvent: Span | null): Promise<Span[]> {
   const timeOff = await db.timeOff.findMany({ where: { startsAt: { lt: to }, endsAt: { gt: from } }, select: { startsAt: true, endsAt: true } })
-  const calendar = subtractSpan(await getCalendarBusy(from, to), ownEvent)
-  return [...timeOff, ...calendar]
+  return [...timeOff, ...subtractSpan(calendar, ownEvent)]
 }
 
 /**
- * Fetches calendar busy time for the range openSlots will ask for, so the
- * call to Google happens before the advisory lock is taken. Inside the lock
- * the same request is answered from the 60 second cache.
+ * Calendar busy time for the range openSlots covers. Always read before the
+ * advisory lock is taken and handed to openSlots, so the call to Google never
+ * runs inside the transaction. `fresh` asks Google again instead of the 60
+ * second cache, for the moment a time is confirmed.
  */
-async function warmCalendarBusy(now: Date): Promise<void> {
+function calendarBusy(now: Date, fresh = false): Promise<CalendarBusy> {
   const { rangeStart, rangeEnd } = slotRange(now)
-  await getCalendarBusy(rangeStart, rangeEnd)
+  return readCalendarBusy(rangeStart, rangeEnd, { fresh })
 }
 
-/** Open slots from today in Alex's zone. `excludeId` leaves one booking out, for the reschedule picker. */
-async function openSlots(db: Db, now: Date, excludeId?: string): Promise<Span[]> {
+/** Open slots from today in Alex's zone, given the calendar's busy time. `excludeId` leaves one booking out, for the reschedule picker. */
+async function openSlots(db: Db, now: Date, calendar: BusyBlock[], excludeId?: string): Promise<Span[]> {
   const rules = await db.availabilityRule.findMany({ select: { dayOfWeek: true, startTime: true, endTime: true, timezone: true } })
   if (rules.length === 0) return []
 
@@ -138,7 +142,7 @@ async function openSlots(db: Db, now: Date, excludeId?: string): Promise<Span[]>
     select: { startsAt: true, endsAt: true },
   })
   const moving = excludeId ? await db.callBooking.findUnique({ where: { id: excludeId }, select: { startsAt: true, endsAt: true } }) : null
-  const busy = await busyBlocks(db, rangeStart, rangeEnd, moving)
+  const busy = await busyBlocks(db, rangeStart, rangeEnd, calendar, moving)
 
   return computeSlots({
     rules,
@@ -160,13 +164,30 @@ function offered(slots: { startsAt: Date }[], startsAt: Date): boolean {
   return slots.some(slot => slot.startsAt.getTime() === startsAt.getTime())
 }
 
+/** `ok: false`: Alex's calendar could not be read, so no time can be offered. Not the same as a full calendar, which is `ok: true` with no slots. */
+export type Availability = { ok: true; slots: Slot[] } | { ok: false }
+
 /**
  * Bookable slots for the public page. Empty when no weekly hours are set.
  * Pass the id of a booking being moved so it does not block times next to itself.
  */
-export async function getAvailableSlots(options?: { excludeBookingId?: string }): Promise<Slot[]> {
-  const slots = await openSlots(prisma, new Date(), options?.excludeBookingId)
-  return slots.map(slot => ({ startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString() }))
+export async function getAvailableSlots(options?: { excludeBookingId?: string }): Promise<Availability> {
+  const now = new Date()
+  const calendar = await calendarBusy(now)
+  if (!calendar.ok) return { ok: false }
+  const slots = await openSlots(prisma, now, calendar.blocks, options?.excludeBookingId)
+  return { ok: true, slots: slots.map(slot => ({ startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString() })) }
+}
+
+/** What a booking carries over from the site report the visitor came from. `host` and `firstFix` are null when the run saved no readable report. */
+export type BookingReport = { ref: string; url: string; host: string | null; firstFix: string | null }
+
+/** The site report run a /book?report= value names, or null when there is no such run. The value comes from the visitor, so only a real site_report row counts. */
+export async function getBookingReport(ref: string): Promise<BookingReport | null> {
+  const row = await prisma.publicRequest.findFirst({ where: { id: ref, kind: 'site_report' }, select: { id: true, input: true, report: true } })
+  if (!row) return null
+  const report = readStoredReport(row.report)
+  return { ref: row.id, url: report?.url ?? row.input, host: report?.host ?? null, firstFix: report?.firstFix ?? null }
 }
 
 /** Salted so the stored value cannot be reversed by hashing every IPv4 address. For rate limiting only. */
@@ -310,11 +331,31 @@ function toDashboard(booking: CallBooking): DashboardBooking {
     need: booking.need,
     source: booking.source,
     attribution: readAttribution(booking.attribution),
+    reportRef: booking.reportRef,
     createdAt: booking.createdAt.toISOString(),
   }
 }
 
-type BookResult = { ok: true; bookingId: string } | { ok: false; error: 'slot_taken' | 'rate_limited' | 'paused' | 'invalid' }
+/**
+ * The brakes on a new booking: per IP hash and per recipient email give
+ * 'rate_limited', the overall daily brake gives 'paused', which is not the
+ * visitor's doing and gets a neutral message. Reads only. bookCall runs it
+ * once outside the lock, so a refused attempt never reaches Google, and again
+ * under the lock, where the answer is final.
+ */
+async function bookingLimit(db: Db, who: { ipHash: string | null; email: string }, now: Date): Promise<'rate_limited' | 'paused' | null> {
+  const hourAgo = new Date(now.getTime() - 60 * 60_000)
+  const dayAgo = new Date(now.getTime() - 24 * 60 * 60_000)
+  const byIp = who.ipHash ? await db.callBooking.count({ where: { ipHash: who.ipHash, createdAt: { gte: hourAgo } } }) : 0
+  const upcomingForEmail = await db.callBooking.count({ where: { email: who.email, status: 'BOOKED', startsAt: { gt: now } } })
+  const todayForEmail = await db.callBooking.count({ where: { email: who.email, createdAt: { gte: dayAgo } } })
+  const todayOverall = await db.callBooking.count({ where: { createdAt: { gte: dayAgo } } })
+  if (byIp >= MAX_BOOKINGS_PER_IP_PER_HOUR || upcomingForEmail >= MAX_UPCOMING_PER_EMAIL || todayForEmail >= MAX_BOOKINGS_PER_EMAIL_PER_DAY) return 'rate_limited'
+  if (todayOverall >= MAX_NEW_BOOKINGS_PER_DAY) return 'paused'
+  return null
+}
+
+type BookResult = { ok: true; bookingId: string } | { ok: false; error: 'slot_taken' | 'rate_limited' | 'paused' | 'invalid' | 'unverified' }
 
 /**
  * Books a call at `input.startsAt` if that exact slot is on offer right now.
@@ -322,31 +363,32 @@ type BookResult = { ok: true; bookingId: string } | { ok: false; error: 'slot_ta
  * 'rate_limited'; the overall daily brake gives 'paused'), then the full slot
  * check, then the insert. The confirmation and Alex's
  * notice go out through `meta.defer`.
+ *
+ * Before the lock, the rate limits are read once (an attempt they refuse
+ * stops there), and only then is Alex's calendar read again from Google. If
+ * it cannot be read the result is 'unverified' and nothing is saved: a call
+ * is never confirmed over a calendar nobody could check.
  */
 export async function bookCall(input: BookCallInput, meta: { ip: string | null; defer?: Defer }): Promise<BookResult> {
   const startsAt = new Date(input.startsAt)
   if (Number.isNaN(startsAt.getTime())) return { ok: false, error: 'invalid' }
 
   const now = new Date()
-  const hourAgo = new Date(now.getTime() - 60 * 60_000)
-  const dayAgo = new Date(now.getTime() - 24 * 60 * 60_000)
   const ipHash = hashIp(meta.ip)
-  await warmCalendarBusy(now)
+  const who = { ipHash, email: input.email }
+  const refused = await bookingLimit(prisma, who, now)
+  if (refused) return { ok: false, error: refused }
+  const calendar = await calendarBusy(now, true)
+  if (!calendar.ok) return { ok: false, error: 'unverified' }
+  const report = input.report ? await getBookingReport(input.report) : null
 
   const result = await prisma.$transaction(async tx => {
     await lock(tx)
 
-    const byIp = ipHash ? await tx.callBooking.count({ where: { ipHash, createdAt: { gte: hourAgo } } }) : 0
-    const upcomingForEmail = await tx.callBooking.count({ where: { email: input.email, status: 'BOOKED', startsAt: { gt: now } } })
-    const todayForEmail = await tx.callBooking.count({ where: { email: input.email, createdAt: { gte: dayAgo } } })
-    const todayOverall = await tx.callBooking.count({ where: { createdAt: { gte: dayAgo } } })
-    if (byIp >= MAX_BOOKINGS_PER_IP_PER_HOUR || upcomingForEmail >= MAX_UPCOMING_PER_EMAIL || todayForEmail >= MAX_BOOKINGS_PER_EMAIL_PER_DAY) {
-      return { ok: false, error: 'rate_limited' } as const
-    }
-    // The overall brake is not the visitor's doing, so it gets its own error and a neutral message.
-    if (todayOverall >= MAX_NEW_BOOKINGS_PER_DAY) return { ok: false, error: 'paused' } as const
+    const limit = await bookingLimit(tx, who, now)
+    if (limit) return { ok: false, error: limit } as const
 
-    if (!offered(await openSlots(tx, now), startsAt)) return { ok: false, error: 'slot_taken' } as const
+    if (!offered(await openSlots(tx, now, calendar.blocks), startsAt)) return { ok: false, error: 'slot_taken' } as const
 
     const booking = await tx.callBooking.create({
       data: {
@@ -363,6 +405,7 @@ export async function bookCall(input: BookCallInput, meta: { ip: string | null; 
         ipHash,
         phone: input.smsConsent ? normalisePhone(input.phone) : null,
         smsConsentAt: input.smsConsent ? now : null,
+        reportRef: report?.ref ?? null,
       },
     })
     return { ok: true, booking } as const
@@ -374,7 +417,7 @@ export async function bookCall(input: BookCallInput, meta: { ip: string | null; 
   await dispatch(async () => {
     await Promise.all([
       sendVisitorConfirmation(booking, manageUrlFor(booking.id)),
-      sendOwnerNotice(booking, { kind: 'booked' }, OWNER_TIMEZONE),
+      sendOwnerNotice(booking, { kind: 'booked' }, OWNER_TIMEZONE, report ?? undefined),
       sendOwnerSms(booking, 'booked', OWNER_TIMEZONE),
       addToCalendar(booking),
       scheduleReminders(booking, manageUrlFor(booking.id)),
@@ -432,12 +475,13 @@ export async function cancelBooking(token: string, options?: { defer?: Defer }):
  * old row out of the way, then creates the new row pointing back at it. A
  * taken slot rolls the claim back. A token over the per-email daily cap is
  * refused as 'invalid', and the visitor is asked to reply by email instead.
+ * 'unverified' means Alex's calendar could not be read: the call stays where it is.
  */
 export async function rescheduleBooking(
   token: string,
   startsAt: string,
   options?: { defer?: Defer },
-): Promise<{ ok: true; bookingId: string } | { ok: false; error: 'slot_taken' | 'invalid' }> {
+): Promise<{ ok: true; bookingId: string } | { ok: false; error: 'slot_taken' | 'invalid' | 'unverified' }> {
   const start = new Date(startsAt)
   if (Number.isNaN(start.getTime())) return { ok: false, error: 'invalid' }
 
@@ -446,7 +490,12 @@ export async function rescheduleBooking(
   if (!current || current.status !== 'BOOKED' || current.startsAt <= now) return { ok: false, error: 'invalid' }
 
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60_000)
-  await warmCalendarBusy(now)
+  // The same cap the lock enforces, read first so a token already over it never reaches Google.
+  if ((await prisma.callBooking.count({ where: { email: current.email, createdAt: { gte: dayAgo } } })) >= MAX_BOOKINGS_PER_EMAIL_PER_DAY) {
+    return { ok: false, error: 'invalid' }
+  }
+  const calendar = await calendarBusy(now, true)
+  if (!calendar.ok) return { ok: false, error: 'unverified' }
 
   let moved: CallBooking | null
   try {
@@ -463,7 +512,7 @@ export async function rescheduleBooking(
       })
       if (claim.count === 0) return null
 
-      if (!offered(await openSlots(tx, now, current.id), start)) throw new SlotTakenError()
+      if (!offered(await openSlots(tx, now, calendar.blocks, current.id), start)) throw new SlotTakenError()
 
       return tx.callBooking.create({
         data: {
@@ -480,6 +529,7 @@ export async function rescheduleBooking(
           ipHash: current.ipHash,
           phone: current.phone,
           smsConsentAt: current.smsConsentAt,
+          reportRef: current.reportRef,
           rescheduledFromId: current.id,
         },
       })

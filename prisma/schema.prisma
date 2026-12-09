@@ -301,6 +301,8 @@ model CallBooking {
   /// Ids of the reminders queued with Resend and Twilio, so a cancel or a move can call them back.
   reminderEmailIds  String[]          @default([])
   reminderSmsSid    String?
+  /// The id of the PublicRequest site_report row the visitor came from, when they booked from a report.
+  reportRef         String?
   createdAt         DateTime          @default(now())
 
   @@index([status, startsAt])
@@ -433,7 +435,6 @@ model MeetupMember {
   @@unique([groupId, email])
 }
 
-
 /// A tool or product the group uses, listed on the hub's resources page. Members add them.
 model MeetupResource {
   id        String   @id @default(cuid())
@@ -533,11 +534,24 @@ model MeetupRecapItem {
 /// One row per public AI request. Used for rate limits and so Alex can read what visitors asked.
 model PublicRequest {
   id        String   @id @default(cuid())
-  kind      String   // 'ask' | 'site_report' | 'site_report_lead'
+  kind      String // 'ask' | 'site_report' | 'site_report_lead' | 'enquiry'
   ipHash    String?
-  input     String   // the visitor's last message, or the address. Capped at 1000 chars.
+  input     String // the visitor's last message, or the address. Capped at 1000 chars.
+  report    Json? // the site report this request produced or asked for by email, for Alex to read back
+  /// The visitor's email and name, on a site_report_lead or an enquiry. Lowercased email.
+  email     String?
+  name      String?
+  /// site_report: 'done' | 'failed'. site_report_lead: 'pending' | 'sending' | 'sent' | 'failed' | 'no_report'. enquiry: 'sent' | 'failed' (the notice to Alex). Null on rows from before this.
+  status    String?
+  /// On a site_report_lead: the id of the site_report row whose report was asked for.
+  reportRef String?
+  /// On a site_report: a random id the visitor's browser made, so it can ask for the email while the report is still being written.
+  clientRef String?
   createdAt DateTime @default(now())
 
   @@index([kind, createdAt])
   @@index([ipHash, createdAt])
+  @@index([reportRef])
+  @@index([clientRef])
+  @@index([email, createdAt])
 }

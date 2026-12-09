@@ -3,7 +3,9 @@ import Link from 'next/link'
 import { useActionState, useEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { bookCallAction, type BookFormState } from '@/app/book/actions'
+import { EnquiryForm } from '@/components/EnquiryForm'
 import { WhatsAppLink } from './ContactLinks'
+import { readBookingDraft, saveBookingDraft } from './draft'
 
 const NEED_MAX = 600
 const FIELDS = ['name', 'email', 'business', 'need', 'phone'] as const
@@ -21,7 +23,8 @@ function SubmitButton({ label }: { label: string }) {
 /**
  * Name, email, business and what they need. Success redirects on the server to
  * /book/thanks, so state only ever carries errors. Fields are controlled so a
- * failed submit never wipes what the visitor typed.
+ * failed submit never wipes what the visitor typed, and they are kept in the
+ * booking draft, so going back for another time does not wipe them either.
  */
 export function BookForm({
   startsAt,
@@ -32,6 +35,8 @@ export function BookForm({
   submitLabel,
   chooseTimeHref,
   smsEnabled = false,
+  report = '',
+  businessPrefill = '',
 }: {
   startsAt: string
   timezone: string
@@ -45,13 +50,21 @@ export function BookForm({
   chooseTimeHref: string
   /** Shows the optional text reminder. Off until texts are set up. */
   smsEnabled?: boolean
+  /** The site report run the visitor came from, sent back with the booking. */
+  report?: string
+  /** That report's site, so the visitor is not asked for it again. They can still change it. */
+  businessPrefill?: string
 }) {
   const [state, formAction] = useActionState<BookFormState, FormData>(bookCallAction, {})
-  const [values, setValues] = useState<Record<Field, string>>({ name: '', email: '', business: '', need: '', phone: '' })
-  const [smsConsent, setSmsConsent] = useState(false)
-  // The first render's time, kept through a time zone change: that re-renders the step with a new
-  // startedAt while the typed answers stay, and a quick submit after it would be dropped as a bot.
-  const [firstStartedAt] = useState(startedAt)
+  const [values, setValues] = useState<Record<Field, string>>(() => {
+    const kept = readBookingDraft()?.values
+    return kept ? { ...kept, business: kept.business || businessPrefill } : { name: '', email: '', business: businessPrefill, need: '', phone: '' }
+  })
+  const [smsConsent, setSmsConsent] = useState(() => readBookingDraft()?.smsConsent ?? false)
+  // The first render's time, kept through a time zone change and a trip back to the picker: both
+  // render the step with a new startedAt while the typed answers stay, and a quick submit after
+  // either would be dropped as a bot.
+  const [firstStartedAt] = useState(() => readBookingDraft()?.startedAt ?? startedAt)
   const formRef = useRef<HTMLFormElement>(null)
   const consentRef = useRef<HTMLInputElement>(null)
   const errors = state.fieldErrors ?? {}
@@ -65,6 +78,10 @@ export function BookForm({
     if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
   }, [state])
 
+  useEffect(() => {
+    saveBookingDraft({ values, smsConsent, startedAt: firstStartedAt })
+  }, [values, smsConsent, firstStartedAt])
+
   const set = (field: Field) => (e: { target: { value: string } }) => setValues(v => ({ ...v, [field]: e.target.value }))
   const describedBy = (field: Field, hint: boolean) =>
     [hint ? `bk-${field}-hint` : '', errors[field] ? `bk-${field}-error` : ''].filter(Boolean).join(' ') || undefined
@@ -76,11 +93,13 @@ export function BookForm({
     : fieldErrorCount === 1 ? 'One answer needs another look.' : fieldErrorCount > 1 ? `${fieldErrorCount} answers need another look.` : state.error ?? ''
 
   return (
+    <>
     <form ref={formRef} action={formAction} className="bk-form" noValidate>
       <input type="hidden" name="startsAt" value={startsAt} />
       <input type="hidden" name="timezone" value={timezone} />
       <input type="hidden" name="source" value={source} />
       <input type="hidden" name="startedAt" value={firstStartedAt} />
+      {report && <input type="hidden" name="report" value={report} />}
       {Object.entries(attribution).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
       <div className="bk-trap" aria-hidden="true">
         <label htmlFor="bk-website">Website</label>
@@ -104,7 +123,7 @@ export function BookForm({
 
       <div className="bk-field">
         <label className="bk-label" htmlFor="bk-business">Your business</label>
-        <p id="bk-business-hint" className="bk-hint">Its name, and the website if it has one.</p>
+        <p id="bk-business-hint" className="bk-hint">{businessPrefill ? 'The site from your report. Add the name of the business if you like.' : 'Its name, and the website if it has one.'}</p>
         <input id="bk-business" className="bk-input" name="business" type="text" autoComplete="organization" maxLength={120} required
           value={values.business} onChange={set('business')} aria-invalid={invalid('business')} aria-describedby={describedBy('business', true)} />
         <p id="bk-business-error" className="bk-error">{errors.business}</p>
@@ -152,5 +171,7 @@ export function BookForm({
         <p className="bk-hint">The call is free. You can move or cancel it from the confirmation email.</p>
       </div>
     </form>
+    {state.code === 'unverified' && <EnquiryForm source="book-unavailable" className="mt-8 max-w-[52ch]" />}
+    </>
   )
 }

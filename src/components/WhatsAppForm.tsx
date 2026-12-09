@@ -2,10 +2,6 @@
 import { useState } from 'react'
 import { sendGAEvent } from '@next/third-parties/google'
 
-// Inlined at build. Both must be set for the Google Ads conversion to fire.
-const ADS_ID = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID
-const ADS_WHATSAPP_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_WHATSAPP_LABEL
-
 export function WhatsAppForm() {
   const [name, setName] = useState('')
   const [msg, setMsg] = useState('')
@@ -13,8 +9,8 @@ export function WhatsAppForm() {
   function sendWhatsApp() {
     if (!msg) return
     const text = name ? `Hi, I'm ${name}. ${msg}` : msg
-    sendGAEvent('event', 'generate_lead', { method: 'whatsapp' })
-    if (ADS_ID && ADS_WHATSAPP_LABEL) sendGAEvent('event', 'conversion', { send_to: `${ADS_ID}/${ADS_WHATSAPP_LABEL}` })
+    // Opening WhatsApp is not a lead: the visitor can close it without sending. No Ads conversion either.
+    sendGAEvent('event', 'whatsapp_open')
     window.open('https://wa.me/12122038499?text=' + encodeURIComponent(text), '_blank')
   }
 

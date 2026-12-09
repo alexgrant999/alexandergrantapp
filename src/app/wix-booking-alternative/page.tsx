@@ -34,6 +34,7 @@ const content: LandingContent = {
       body: [
         'It’s a fair worry. A site move loses rankings when old page addresses stop working. Before launch I point every old page at its new one, so the links and search results you’ve earned keep leading somewhere.',
       ],
+      more: { href: '/articles/move-off-wix-without-losing-google-rankings', label: 'How I moved Playday’s studios off Wix and kept their Google rankings' },
     },
     {
       heading: 'How it works',

@@ -1,26 +1,47 @@
 'use client'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { sendGAEvent } from '@next/third-parties/google'
 import type { SiteReport } from '@/lib/validators/site-report'
 import { errorFrom } from './errors'
 
 const FALLBACK = 'That did not go through. Try again, or email me at alexandergrantapp@gmail.com.'
 
-/** Emails the visitor the report they are looking at. On success the form gives way to a plain note, and focus moves to it. */
-export function LeadForm({ report, token }: { report: SiteReport; token: string }) {
-  const [email, setEmail] = useState('')
+/**
+ * Emails the visitor the report they are looking at. On success the form gives way to a plain note, and focus moves to it.
+ * A visitor who already asked during the wait (sentTo) gets the note straight away, without the focus move.
+ */
+export function LeadForm({
+  report,
+  token,
+  reportRef,
+  initialEmail,
+  sentTo: sentBefore,
+  onSent,
+  emailRef: emailRefProp,
+}: {
+  report: SiteReport
+  token: string
+  /** The id of the saved run, so the email is matched to this exact report. */
+  reportRef?: string
+  initialEmail?: string
+  sentTo?: string
+  onSent?: (address: string) => void
+  emailRef?: RefObject<HTMLInputElement | null>
+}) {
+  const [email, setEmail] = useState(initialEmail ?? '')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [emailWrong, setEmailWrong] = useState(false)
-  const [sentTo, setSentTo] = useState('')
-  const emailRef = useRef<HTMLInputElement>(null)
+  const [sentNow, setSentNow] = useState('')
+  const ownEmailRef = useRef<HTMLInputElement>(null)
+  const emailRef = emailRefProp ?? ownEmailRef
   const trapRef = useRef<HTMLInputElement>(null)
   const sentRef = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
-    if (sentTo) sentRef.current?.focus()
-  }, [sentTo])
+    if (sentNow) sentRef.current?.focus()
+  }, [sentNow])
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -39,11 +60,12 @@ export function LeadForm({ report, token }: { report: SiteReport; token: string 
       const res = await fetch('/api/site-report/lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: address, name: name.trim() || undefined, report, token, company: trapRef.current?.value ?? '' }),
+        body: JSON.stringify({ email: address, name: name.trim() || undefined, report, token, ref: reportRef || undefined, company: trapRef.current?.value ?? '' }),
       })
       if (res.ok) {
         sendGAEvent('event', 'generate_lead', { method: 'site_report' })
-        setSentTo(address)
+        setSentNow(address)
+        onSent?.(address)
         return
       }
       const body: unknown = await res.json().catch(() => null)
@@ -56,6 +78,7 @@ export function LeadForm({ report, token }: { report: SiteReport; token: string 
     }
   }
 
+  const sentTo = sentNow || sentBefore
   return (
     <section className="rp-lead" aria-labelledby="rp-lead-h">
       <h3 id="rp-lead-h" className="rp-lead-h">Or have me send the full report</h3>

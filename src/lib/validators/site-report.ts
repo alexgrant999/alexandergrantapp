@@ -188,3 +188,43 @@ export function parseSiteReportLead(body: unknown): { ok: true; data: SiteReport
   if (parsed.success) return { ok: true, data: parsed.data }
   return { ok: false, error: parsed.error.issues[0]?.message ?? LEAD_INVALID }
 }
+
+/** The id of a site_report row (a cuid), as the run route hands it back and the booking link carries it. */
+export const RUN_REF_PATTERN = /^[a-z0-9]{20,40}$/
+
+/** `clientRef` is the random id the browser made for this run. One that is not a uuid is dropped, never a reason to refuse the report. */
+export type SiteReportRun = SiteReportRequest & { clientRef: string | null }
+/** `ref` is only a claim: the lead route checks it against the saved run before trusting it. A malformed one is dropped. */
+export type SiteReportLeadRequest = SiteReportLead & { ref: string | null }
+/** A malformed clientRef reads as null, so the route answers as it would for a run it cannot find, not as if the email were wrong. */
+export type SiteReportNotify = SiteReportLead & { clientRef: string | null }
+
+export const siteReportRunSchema = siteReportRequestSchema.extend({
+  clientRef: z.uuid().nullable().catch(null),
+}) satisfies z.ZodType<SiteReportRun>
+
+export const siteReportLeadRequestSchema = siteReportLeadSchema.extend({
+  ref: z.string().regex(RUN_REF_PATTERN).nullable().catch(null),
+}) satisfies z.ZodType<SiteReportLeadRequest>
+
+export const siteReportNotifySchema = siteReportLeadSchema.extend({
+  clientRef: z.uuid().nullable().catch(null),
+}) satisfies z.ZodType<SiteReportNotify>
+
+export function parseSiteReportRun(body: unknown): { ok: true; data: SiteReportRun } | { ok: false; error: string } {
+  const parsed = siteReportRunSchema.safeParse(body, { error: () => SITE_URL_INVALID })
+  if (parsed.success) return { ok: true, data: parsed.data }
+  return { ok: false, error: parsed.error.issues[0]?.message ?? SITE_URL_INVALID }
+}
+
+export function parseSiteReportLeadRequest(body: unknown): { ok: true; data: SiteReportLeadRequest } | { ok: false; error: string } {
+  const parsed = siteReportLeadRequestSchema.safeParse(body, { error: () => LEAD_INVALID })
+  if (parsed.success) return { ok: true, data: parsed.data }
+  return { ok: false, error: parsed.error.issues[0]?.message ?? LEAD_INVALID }
+}
+
+export function parseSiteReportNotify(body: unknown): { ok: true; data: SiteReportNotify } | { ok: false; error: string } {
+  const parsed = siteReportNotifySchema.safeParse(body, { error: () => LEAD_INVALID })
+  if (parsed.success) return { ok: true, data: parsed.data }
+  return { ok: false, error: parsed.error.issues[0]?.message ?? LEAD_INVALID }
+}

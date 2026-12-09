@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { DashboardBooking } from '@/lib/services/booking'
 import { formatDayShort, formatTime, zoneCity } from '@/components/booking/format'
 import { BookingRowActions } from './BookingRowActions'
@@ -60,6 +61,11 @@ export function BookingTable({ bookings, ownerZone, now, empty }: { bookings: Da
                   {tags.utm_campaign && <p className="break-words">Campaign: <span className="text-[#e8e8f0]">{tags.utm_campaign}</span></p>}
                   {tags.utm_term && <p className="break-words">Keyword: <span className="text-[#e8e8f0]">{tags.utm_term}</span></p>}
                   <p className="whitespace-nowrap">Booked {formatDayShort(b.createdAt, ownerZone)}</p>
+                  {b.reportRef && (
+                    <Link href={`/dashboard/leads/${b.reportRef}`} className="inline-flex min-h-8 items-center font-medium text-[#8b85ff] underline underline-offset-4">
+                      View report<span className="sr-only"> {b.name} ran before booking</span>
+                    </Link>
+                  )}
                 </td>
                 <td className="px-6 py-4">
                   <BookingRowActions id={b.id} firstName={b.firstName} status={b.status} started={started} />

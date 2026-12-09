@@ -114,9 +114,25 @@ export default async function ManageBookingPage({ params, searchParams }: { para
 
   if (firstParam(query.change) === '1') {
     // Leaves this booking out so it does not block the times beside it, and drops its own time from the list.
-    const slots = (await getAvailableSlots({ excludeBookingId: booking.id })).filter(s => s.startsAt !== booking.startsAt)
-    const { days, day, selected } = resolveSteps(slots, zone, firstParam(query.day), firstParam(query.startsAt))
+    const availability = await getAvailableSlots({ excludeBookingId: booking.id })
     const intro = <><h1 className="bk-h1 bk-h1-quiet">Move your call.</h1>{booked}</>
+
+    if (!availability.ok) {
+      return (
+        <BookingShell folio="Your call" step="Move" back={{ href: withTz({}), label: 'Back to your call' }} intro={intro}>
+          <h2 className="bk-h2">I can’t check my calendar right now.</h2>
+          <p className="bk-copy">Your call stays where it is. Try again in a minute, or message me and I’ll find another time.</p>
+          <div className="bk-actions">
+            <Link className="bk-button" href={withTz({ change: '1' })} prefetch={false}>Try again</Link>
+            <WhatsAppLink className="bk-textlink">Message me on WhatsApp</WhatsAppLink>
+            <a className="bk-textlink" href="mailto:alexandergrantapp@gmail.com?subject=Moving%20our%20call" style={{ overflowWrap: 'anywhere' }}>alexandergrantapp@gmail.com</a>
+          </div>
+        </BookingShell>
+      )
+    }
+
+    const slots = availability.slots.filter(s => s.startsAt !== booking.startsAt)
+    const { days, day, selected } = resolveSteps(slots, zone, firstParam(query.day), firstParam(query.startsAt))
 
     if (days.length === 0) {
       return (

@@ -1,15 +1,19 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import type { Metadata, Viewport } from 'next'
+import { Suspense } from 'react'
 import { CALL_MINUTES } from '@/lib/services/booking'
 import { BookingFlow } from '@/components/booking/BookingFlow'
+import { BookingFlowStyles } from '@/components/booking/BookingStyles'
 import { WhatsAppLink } from '@/components/booking/ContactLinks'
+import { EnquiryForm } from '@/components/EnquiryForm'
 
 const SITE_URL = 'https://alexandergrant.app'
 
 /** One lit sign per client: a figure or a single word, then what it stands for. */
 export type Proof = { name: string; url: string; site: string; image: string; alt: string; summary: string; sign: [string, string]; quote?: [string, string] }
-export type Section = { heading: string; body?: string[]; bullets?: string[]; steps?: [string, string][] }
+/** `more` is one link at the foot of the section, to the article that backs up what the section says. */
+export type Section = { heading: string; body?: string[]; bullets?: string[]; steps?: [string, string][]; more?: { href: string; label: string } }
 export type LandingContent = {
   path: string
   crumb: string
@@ -116,6 +120,7 @@ const STYLES = `
   .lp-steps:first-child li:first-child { padding-top: 4px; }
   .lp-steps li::before { counter-increment: step; content: counter(step); font: 400 1.75rem/1.1 var(--display); color: var(--dim); font-variant-numeric: lining-nums tabular-nums; }
   .lp-steps li > span { color: var(--dim); }
+  .lp-body > .lp-more { margin: 18px 0 0; }
   .lp-steps b { display: block; margin-bottom: 4px; font: 500 1.5rem/1.15 var(--display); color: var(--cream); }
 
   /* The clients, lifted under a pool of lamplight: the screen large, the figures beside it. */
@@ -141,6 +146,8 @@ const STYLES = `
   .lp-book-intro p { margin: 22px 0 0; max-width: 38ch; font-size: 1.25rem; line-height: 1.55; text-wrap: pretty; }
   .lp-book-intro p + p { margin-top: 14px; color: var(--dim); font-size: 1.125rem; }
   .lp-book-intro p a { padding-block: 12px; color: var(--cream); font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+  .lp-ask { scroll-margin-top: 24px; margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); max-width: 38ch; }
+  .lp-ask-head { margin: 0 0 14px; font: 700 1.125rem/1.4 var(--sans); }
 
   .lp-related-sec .lp-sec-in { padding-top: clamp(40px, 5vw, 64px); padding-bottom: clamp(48px, 6vw, 80px); border-top: 0; }
   .lp-related-sec .lp-h2 { font: 700 1.0625rem/1.4 var(--sans); letter-spacing: 0; padding-top: 10px; }
@@ -195,6 +202,7 @@ function SectionBlock({ section }: { section: Section }) {
                 {section.steps.map(([head, text]) => <li key={head}><span><b>{head}</b> {text}</span></li>)}
               </ol>
             )}
+            {section.more && <p className="lp-more"><Link className="lp-textlink" href={section.more.href}>{section.more.label}</Link></p>}
           </div>
         </div>
       </div>
@@ -202,7 +210,14 @@ function SectionBlock({ section }: { section: Section }) {
   )
 }
 
-/** One search landing page: the case in plain text, real client figures, and the booking flow at the foot. */
+/**
+ * One search landing page: the case in plain text, real client figures, and the booking flow at the foot.
+ *
+ * The page never waits on the calendar. The flow is `lazy`: a first visit renders a gate with no
+ * slot lookup, and the times load when the visitor reaches the section. Once the query carries a
+ * time zone or a step the flow does look slots up, inside Suspense, so the rest of the page is
+ * already on screen. The left column's ways to reach Alex are plain markup and always there.
+ */
 export function LandingPage({ content, searchParams }: { content: LandingContent; searchParams: Promise<Query> }) {
   const breadcrumb = {
     '@context': 'https://schema.org',
@@ -232,6 +247,7 @@ export function LandingPage({ content, searchParams }: { content: LandingContent
             <div className="lp-actions">
               <a className="lp-quiet" href="#book">Book a {CALL_MINUTES} minute call</a>
               <WhatsAppLink className="lp-textlink">Message me on WhatsApp</WhatsAppLink>
+              <a className="lp-textlink" href="#ask">Ask me by email</a>
             </div>
           </div>
         </div>
@@ -265,9 +281,24 @@ export function LandingPage({ content, searchParams }: { content: LandingContent
             <div className="lp-book-intro">
               <h2 className="lp-h2">Book a {CALL_MINUTES} minute call</h2>
               <p>It’s free, and there’s no pitch. Tell me what’s wearing you down and I’ll tell you honestly whether I can help.</p>
-              <p>Rather write? <WhatsAppLink>Message me on WhatsApp</WhatsAppLink></p>
+              <p>Rather write? <WhatsAppLink>Message me on WhatsApp</WhatsAppLink>, or ask by email below.</p>
+              <p>Times not showing? <Link href={`/book?source=${encodeURIComponent(content.path)}`} prefetch={false}>Use the booking page</Link></p>
+              <div className="lp-ask" id="ask">
+                <h3 className="lp-ask-head">Or ask me by email</h3>
+                <EnquiryForm source="landing" />
+              </div>
             </div>
-            <BookingFlow searchParams={searchParams} basePath={content.path} headingLevel={3} anchor="#book" standalone />
+            <Suspense
+              fallback={
+                <div className="bk-flow">
+                  <BookingFlowStyles />
+                  <h3 className="bk-h2">Pick a day and time</h3>
+                  <p className="bk-copy" role="status">Finding open times…</p>
+                </div>
+              }
+            >
+              <BookingFlow searchParams={searchParams} basePath={content.path} headingLevel={3} anchor="#book" standalone lazy enquiryHref="#ask" />
+            </Suspense>
           </div>
         </section>
 

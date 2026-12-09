@@ -32,6 +32,7 @@ const content: LandingContent = {
         'Deposits, payment plans and invoices that look after themselves.',
         'Parents add their own children and manage their own bookings.',
       ],
+      more: { href: '/articles/birthday-party-booking-system-for-studios', label: 'How birthday party bookings work on it: holding dates, deposits and follow-up' },
     },
   ],
   proofHeading: 'Two class businesses running on it',

@@ -5,7 +5,7 @@ const content: LandingContent = {
   path: '/ai-consulting-for-small-business',
   crumb: 'AI help for small business',
   title: 'AI Consultant for Small Business, Done for You | Alex Grant',
-  description: 'I set up and run AI agents that answer enquiries, follow up leads and draft the reports for independent shops, studios and services. Done for you. Book a 15 minute call.',
+  description: 'I set up and run AI agents that answer enquiries, follow up leads and draft the reports for small businesses, studios and services. Done for you. Book a 15 minute call.',
   h1: 'AI put to work in your small business, done for you',
   lead: 'You keep hearing AI could take the routine work off you, and you don’t have time to learn it. I set it up, run it and fix it, so the enquiry at 11pm gets an answer and nothing sits waiting for you.',
   before: [
@@ -41,7 +41,7 @@ const content: LandingContent = {
     {
       heading: 'Is it a fit?',
       body: [
-        'I work with independent shops, studios and services, usually with the owner. If you want a strategy deck or staff training, I’m not that.',
+        'I work with small businesses, studios and services, usually with the owner. If you want a strategy deck or staff training, I’m not that.',
         'It suits a business where routine work eats the day: enquiries, bookings, follow-up, reports. If I don’t think AI will help, I’ll say so on the call.',
       ],
     },

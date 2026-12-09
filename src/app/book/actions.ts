@@ -10,8 +10,9 @@ import { ATTRIBUTION_KEYS, bookCallSchema } from '@/lib/validators/booking'
 /**
  * `code: 'paused'`: online booking is off for today (the overall daily cap), not anything the visitor did.
  * `code: 'retry'`: sent too soon after the form rendered; nothing was saved, keep the typed values and press Book again.
+ * `code: 'unverified'`: Alex's calendar could not be read, so the time was not confirmed and nothing was saved. The form offers the email route.
  */
-export type BookFormState = { error?: string; fieldErrors?: Record<string, string>; code?: 'paused' | 'retry' }
+export type BookFormState = { error?: string; fieldErrors?: Record<string, string>; code?: 'paused' | 'retry' | 'unverified' }
 
 const FALLBACK = 'Something went wrong on our side. Please try again, or email alexandergrantapp@gmail.com.'
 
@@ -21,6 +22,7 @@ const ERRORS = {
     'We could not take another booking from you right now. If you already have a call booked, use the link in your confirmation email to change it.',
   paused: 'Online booking is paused for today. Please message Alex instead.',
   invalid: 'That time could not be booked. Please pick another one.',
+  unverified: 'I can’t check my calendar right now, so I can’t confirm that time. Nothing is booked yet. Try again in a minute, or send me a note and I’ll find a time.',
 } as const
 
 /**
@@ -49,6 +51,7 @@ export async function bookCallAction(_prev: BookFormState, formData: FormData): 
     startedAt: field('startedAt'),
     phone: field('phone'),
     smsConsent: field('smsConsent') === 'on',
+    report: field('report'),
     ...Object.fromEntries(ATTRIBUTION_KEYS.map(key => [key, field(key)])),
   })
 
@@ -87,6 +90,7 @@ export async function bookCallAction(_prev: BookFormState, formData: FormData): 
   if (!result.ok) {
     if (result.error === 'slot_taken') return { error: ERRORS.slot_taken, fieldErrors: { startsAt: ERRORS.slot_taken } }
     if (result.error === 'paused') return { error: ERRORS.paused, code: 'paused' }
+    if (result.error === 'unverified') return { error: ERRORS.unverified, code: 'unverified' }
     return { error: ERRORS[result.error] }
   }
 
