@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db/prisma'
-import { siteReportSchema, type SiteReport } from '@/lib/validators/site-report'
+import { RUN_REF_PATTERN, siteReportSchema, type SiteReport } from '@/lib/validators/site-report'
 
 export type ParsedLead = { url: string; name: string | null; email: string | null }
 
@@ -154,6 +154,16 @@ export async function listLeads(asked: Pages) {
 export function readStoredReport(value: unknown): SiteReport | null {
   const parsed = siteReportSchema.safeParse(value)
   return parsed.success ? parsed.data : null
+}
+
+/**
+ * The report behind a /site-report/<ref> link, or null. The ref comes from the address bar, so only
+ * a real site_report row counts, and nothing about who ran it or asked for it by email is read.
+ */
+export async function getSharedReport(ref: string): Promise<SiteReport | null> {
+  if (!RUN_REF_PATTERN.test(ref)) return null
+  const row = await prisma.publicRequest.findFirst({ where: { id: ref, kind: 'site_report' }, select: { report: true } })
+  return readStoredReport(row?.report)
 }
 
 /**

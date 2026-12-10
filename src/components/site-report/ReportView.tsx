@@ -9,6 +9,7 @@ export function ReportView({
   callMinutes,
   onAgain,
   onEmailCopy,
+  permalink,
 }: {
   report: SiteReport
   headingRef?: Ref<HTMLHeadingElement>
@@ -17,6 +18,8 @@ export function ReportView({
   onAgain?: () => void
   /** Takes the visitor to the email form. Left out where there is none, or once the report has been sent. */
   onEmailCopy?: () => void
+  /** The report's own page, for the visitor to keep or pass on. Left out on that page itself, and when the run was not saved. */
+  permalink?: string
 }) {
   const checked = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(new Date(report.fetchedAt))
   const count = report.findings.length
@@ -25,7 +28,8 @@ export function ReportView({
       <p className="rp-print">Alexander Grant, a report on your website</p>
       <h2 id="rp-report-h" ref={headingRef} tabIndex={-1} className="rp-report-h">
         <span className="rp-host">{report.host}</span>
-        <span className="rp-date">Checked <time dateTime={report.fetchedAt}>{checked}</time></span>
+        {/* On the report's own page the server writes the date in its locale and the browser keeps it. */}
+        <span className="rp-date">Checked <time dateTime={report.fetchedAt} suppressHydrationWarning>{checked}</time></span>
       </h2>
 
       <div className="rp-top">
@@ -163,6 +167,7 @@ export function ReportView({
 
       <div className="rp-tools">
         <button type="button" className="rp-textbutton" onClick={() => window.print()}>Print or save</button>
+        {permalink && <Link className="rp-textbutton" href={permalink}>Link to this report</Link>}
         {onAgain && <button type="button" className="rp-textbutton" onClick={onAgain}>Read another page</button>}
       </div>
       <p className="rp-print rp-print-foot">From alexandergrant.app/site-report. To talk it through, book a free {callMinutes} minute call at alexandergrant.app/book.</p>

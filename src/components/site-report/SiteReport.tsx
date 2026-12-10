@@ -231,6 +231,7 @@ export function SiteReport({ intro, aside, callMinutes }: { intro: ReactNode; as
             callMinutes={callMinutes}
             onAgain={readAnother}
             onEmailCopy={emailedTo ? undefined : emailCopy}
+            permalink={phase.ref ? `/site-report/${phase.ref}` : undefined}
           />
         )}
       </div>
