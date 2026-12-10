@@ -30,6 +30,8 @@ import {
   SITE_URL_INVALID,
   siteReportSchema,
   type ReportFinding,
+  reportSlug,
+  reportSlugKey,
 } from '@/lib/validators/site-report'
 
 const EM = DASHES[1]
@@ -550,5 +552,23 @@ describe('finaliseReport', () => {
   test('null with too few usable findings', () => {
     assert.equal(finaliseReport(raw([finding('high'), finding('low'), finding('low'), finding('low')]), meta), null)
     assert.equal(finaliseReport(raw([finding('high'), finding('low'), finding('low'), finding('low'), { ...finding('low'), title: '   ' }]), meta), null)
+  })
+})
+
+describe('reportSlug and reportSlugKey', () => {
+  const ref = 'cmf3k2p9x0001l704abk3f9x2'
+
+  test('names the address after the site and ends it with a short key from the run', () => {
+    assert.equal(reportSlug(ref, 'www.Example-Studio.com'), 'example-studio-com-k3f9x2')
+    assert.equal(reportSlug(ref, 'shop.yogabarn.com.au'), 'shop-yogabarn-com-au-k3f9x2')
+    assert.equal(reportSlug(ref, '[::1]'), '1-k3f9x2')
+    assert.equal(reportSlug(ref, '...'), 'site-k3f9x2')
+  })
+
+  test('the key is read back from a slug it made, and from nothing else', () => {
+    assert.equal(reportSlugKey(reportSlug(ref, 'example-studio.com')), 'k3f9x2')
+    for (const bad of ['', 'k3f9x2', 'example-k3f9', 'Example-k3f9x2', 'example--k3f9x2', '-k3f9x2', 'example_com-k3f9x2', '../dashboard-k3f9x2', `${'a'.repeat(300)}-k3f9x2`]) {
+      assert.equal(reportSlugKey(bad), null, bad)
+    }
   })
 })

@@ -7,24 +7,24 @@ import { getSharedReport } from '@/lib/services/leads'
 import { SharedReport } from '@/components/site-report/SharedReport'
 import { SiteReportStyles } from '@/components/site-report/SiteReportStyles'
 
-type Props = { params: Promise<{ ref: string }> }
+type Props = { params: Promise<{ slug: string }> }
 
 const load = cache(getSharedReport)
 
 // Reached only by its link: a report is about someone's own site, so it stays out of search.
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const report = await load((await params).ref)
+  const report = (await load((await params).slug))?.report
   return {
     title: report ? `Website report: ${report.host} | Alexander Grant` : 'Website report | Alexander Grant',
     robots: { index: false, follow: false },
   }
 }
 
-/** One saved site report at an address that keeps working, for the visitor to come back to or pass on. */
+/** One saved site report at an address named after the site that keeps working, for the visitor to come back to or pass on. */
 export default async function SharedReportPage({ params }: Props) {
-  const { ref } = await params
-  const report = await load(ref)
-  if (!report) notFound()
+  const saved = await load((await params).slug)
+  if (!saved) notFound()
+  const { ref, report } = saved
   const bookHref = `/book?source=site-report&report=${encodeURIComponent(ref)}`
 
   return (

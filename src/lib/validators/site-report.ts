@@ -192,6 +192,24 @@ export function parseSiteReportLead(body: unknown): { ok: true; data: SiteReport
 /** The id of a site_report row (a cuid), as the run route hands it back and the booking link carries it. */
 export const RUN_REF_PATTERN = /^[a-z0-9]{20,40}$/
 
+/** How many characters from the end of a run's id go into its report's address. Those characters of a cuid are random. */
+const REPORT_KEY_CHARS = 6
+const REPORT_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*-[a-z0-9]{6}$/
+
+/**
+ * The last part of a report's own address: the site's name, then a short key from the run's id,
+ * as in `yourshop-com-k3f9x2`. The name is for the reader. The key is what finds the report.
+ */
+export function reportSlug(ref: string, host: string): string {
+  const name = host.toLowerCase().replace(/^www\./, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  return `${name || 'site'}-${ref.slice(-REPORT_KEY_CHARS)}`
+}
+
+/** The key from a report's address, or null when the address is not shaped like one. */
+export function reportSlugKey(slug: string): string | null {
+  return slug.length <= 300 && REPORT_SLUG_PATTERN.test(slug) ? slug.slice(-REPORT_KEY_CHARS) : null
+}
+
 /** `clientRef` is the random id the browser made for this run. One that is not a uuid is dropped, never a reason to refuse the report. */
 export type SiteReportRun = SiteReportRequest & { clientRef: string | null }
 /** `ref` is only a claim: the lead route checks it against the saved run before trusting it. A malformed one is dropped. */

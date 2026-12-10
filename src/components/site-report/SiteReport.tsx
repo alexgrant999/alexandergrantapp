@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { sendGAEvent } from '@next/third-parties/google'
-import type { SiteReport as Report } from '@/lib/validators/site-report'
+import { reportSlug, type SiteReport as Report } from '@/lib/validators/site-report'
 import { errorFrom } from './errors'
 import { LeadForm } from './LeadForm'
 import { ReportView } from './ReportView'
@@ -231,7 +231,7 @@ export function SiteReport({ intro, aside, callMinutes }: { intro: ReactNode; as
             callMinutes={callMinutes}
             onAgain={readAnother}
             onEmailCopy={emailedTo ? undefined : emailCopy}
-            permalink={phase.ref ? `/site-report/${phase.ref}` : undefined}
+            permalink={phase.ref ? `/site-report/${reportSlug(phase.ref, phase.report.host)}` : undefined}
           />
         )}
       </div>

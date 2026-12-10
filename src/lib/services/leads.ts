@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db/prisma'
-import { RUN_REF_PATTERN, siteReportSchema, type SiteReport } from '@/lib/validators/site-report'
+import { reportSlug, reportSlugKey, siteReportSchema, type SiteReport } from '@/lib/validators/site-report'
 
 export type ParsedLead = { url: string; name: string | null; email: string | null }
 
@@ -157,13 +157,24 @@ export function readStoredReport(value: unknown): SiteReport | null {
 }
 
 /**
- * The report behind a /site-report/<ref> link, or null. The ref comes from the address bar, so only
- * a real site_report row counts, and nothing about who ran it or asked for it by email is read.
+ * The report behind a /site-report/<slug> link with the id of its run, or null. The slug comes from
+ * the address bar, so only a real site_report row whose own slug is exactly this one counts, and
+ * nothing about who ran it or asked for it by email is read.
  */
-export async function getSharedReport(ref: string): Promise<SiteReport | null> {
-  if (!RUN_REF_PATTERN.test(ref)) return null
-  const row = await prisma.publicRequest.findFirst({ where: { id: ref, kind: 'site_report' }, select: { report: true } })
-  return readStoredReport(row?.report)
+export async function getSharedReport(slug: string): Promise<{ ref: string; report: SiteReport } | null> {
+  const key = reportSlugKey(slug)
+  if (!key) return null
+  const rows = await prisma.publicRequest.findMany({
+    where: { kind: 'site_report', id: { endsWith: key }, report: { not: Prisma.DbNull } },
+    orderBy: { createdAt: 'desc' },
+    take: 5,
+    select: { id: true, report: true },
+  })
+  for (const row of rows) {
+    const report = readStoredReport(row.report)
+    if (report && reportSlug(row.id, report.host) === slug) return { ref: row.id, report }
+  }
+  return null
 }
 
 /**
