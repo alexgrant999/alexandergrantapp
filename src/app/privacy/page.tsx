@@ -99,7 +99,7 @@ export default function PrivacyPage() {
           AI provider (Anthropic) to write the report. We also give the address to Google PageSpeed
           Insights, which loads the page and takes a picture of it for the report. The address is saved with the date and time
           and a one-way hash of your IP address, so that we can stop misuse. The report, with its
-          picture of the page, is saved with that record so that Alexander Grant can read it. If you leave your email address to ask for the full report, the report is
+          picture of the page, is saved with that record so that Alexander Grant can read it, and so that the link to it shown with the report keeps working. Anyone who has that link can open the report. If you leave your email address to ask for the full report, the report is
           emailed to that address, and your email address and name (if you give one) are saved with
           the request and sent to Alexander Grant only.
         </p>
