@@ -52,7 +52,6 @@ const builds: Build[] = [
 const opensNewTab = <span className="sr-only"> (opens in a new tab)</span>
 
 export default function HomePage() {
-  const band = photo('band')
   const seated = photo('alex-seated')
   const headshot = photo('alex')
   return (
@@ -106,14 +105,15 @@ export default function HomePage() {
         .top nav a:hover { color: var(--cream); }
         .top-call { font-weight: 700; color: var(--lamp); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
 
-        /* The hero: a bakery window, shut for the night, with the cabinet light still on. */
+        /* The hero: Alex, lit warm against the dark, on the right of the words. */
         .hero { position: relative; isolation: isolate; overflow: hidden; min-height: 100svh; display: flex; }
-        /* The scene keeps one screen's height, so the window stays put while a conversation grows the hero. */
+        /* The scene keeps one screen's height, so the portrait stays put while a conversation grows the hero. */
         .hero-scene { position: absolute; top: 0; left: 0; right: 0; height: 100svh; z-index: -1; }
-        .hero-photo { object-fit: cover; object-position: 16% 42%; filter: brightness(.7) contrast(1.32) saturate(1.3) sepia(.4) hue-rotate(-7deg);
-          /* Only the cabinet stays lit. The room around it falls away to night. */
-          -webkit-mask-image: radial-gradient(ellipse 42% 56% at 73% 36%, #000 30%, rgb(0 0 0 / .4) 66%, transparent 100%);
-          mask-image: radial-gradient(ellipse 42% 56% at 73% 36%, #000 30%, rgb(0 0 0 / .4) 66%, transparent 100%); }
+        .hero-portrait { position: absolute; top: 0; right: 0; bottom: 0; width: 62%;
+          /* Only Alex stays lit. The studio wall around him falls away to night. */
+          -webkit-mask-image: radial-gradient(ellipse 58% 70% at 54% 44%, #000 34%, rgb(0 0 0 / .4) 68%, transparent 100%);
+          mask-image: radial-gradient(ellipse 58% 70% at 54% 44%, #000 34%, rgb(0 0 0 / .4) 68%, transparent 100%); }
+        .hero-photo { object-fit: cover; object-position: 30% 40%; filter: sepia(.3) saturate(.92) brightness(.86) contrast(1.08); }
         .hero-grade { position: absolute; inset: 0; background:
           linear-gradient(90deg, oklch(16.5% .014 55 / .92) 0%, oklch(16.5% .014 55 / .72) 36%, oklch(16.5% .014 55 / 0) 60%),
           linear-gradient(0deg, oklch(16.5% .014 55) 0%, oklch(16.5% .014 55 / .9) 20%, oklch(16.5% .014 55 / 0) 50%),
@@ -122,13 +122,6 @@ export default function HomePage() {
         .hero-dark { position: absolute; inset: 0; background: var(--night); opacity: 0; }
         .hero-inner { position: relative; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 128px; padding-bottom: clamp(48px, 6vw, 88px); }
         .hero-text { max-width: 760px; }
-        /* Who you get: a small portrait in the same warm light as the cabinet. */
-        .hero-me { display: flex; align-items: center; gap: 16px; margin-bottom: clamp(22px, 2.4vw, 32px); }
-        .hero-me-photo { position: relative; flex: none; width: 76px; height: 92px; overflow: hidden; border-radius: 2px; background: var(--night-2); box-shadow: 0 0 44px -8px oklch(75% .15 62 / .5); }
-        .hero-me-photo img { object-fit: cover; object-position: 47% 50%; transform: scale(1.5); transform-origin: 47% 42%; filter: sepia(.3) saturate(.9) brightness(.9) contrast(1.06); }
-        .hero-me-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(200deg, oklch(78% .14 66 / .16), transparent 50%), linear-gradient(0deg, oklch(16.5% .014 55 / .45), transparent 40%); }
-        .hero-me-name { font-weight: 700; font-size: 1.125rem; line-height: 1.3; }
-        .hero-me-note { color: var(--dim); font-size: 1.0625rem; line-height: 1.4; }
         h1 { font-size: clamp(3rem, 6.2vw, 6.25rem); line-height: .96; max-width: 9em; }
         .lead { margin-top: 24px; max-width: 40ch; font-size: clamp(1.125rem, 1.35vw, 1.25rem); line-height: 1.6; }
 
@@ -281,11 +274,12 @@ export default function HomePage() {
           * { transition: none !important; }
         }
 
-        /* Below 1081px the text column covers the cabinet, so the window sits above the words as a band, as on phones. */
+        /* Below 1081px the text column would cover the portrait, so it sits above the words as a band, as on phones. */
         @media (max-width: 1080px) {
           .hero { display: block; min-height: 0; }
           .hero-scene { bottom: auto; height: 46svh; }
-          .hero-photo { object-position: 90% 46%; filter: brightness(.6) contrast(1.42) saturate(1.3) sepia(.42) hue-rotate(-7deg); -webkit-mask-image: radial-gradient(ellipse 80% 72% at 62% 36%, #000 38%, rgb(0 0 0 / .35) 72%, transparent 100%); mask-image: radial-gradient(ellipse 80% 72% at 62% 36%, #000 38%, rgb(0 0 0 / .35) 72%, transparent 100%); }
+          .hero-portrait { width: 100%; -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 40%, #000 40%, rgb(0 0 0 / .35) 74%, transparent 100%); mask-image: radial-gradient(ellipse 80% 80% at 50% 40%, #000 40%, rgb(0 0 0 / .35) 74%, transparent 100%); }
+          .hero-photo { object-position: 46% 30%; }
           .hero-grade { background:
             linear-gradient(0deg, oklch(16.5% .014 55) 0%, oklch(16.5% .014 55 / .55) 34%, oklch(16.5% .014 55 / 0) 70%),
             linear-gradient(180deg, oklch(16.5% .014 55 / .85) 0%, oklch(16.5% .014 55 / 0) 30%); }
@@ -294,11 +288,6 @@ export default function HomePage() {
           .client-a .client-body, .client-b, .services-grid, .contact-grid { grid-template-columns: 1fr; }
           .client-b .screen { position: relative; top: auto; }
           .services-text { position: static; }
-        }
-
-        /* Tablets: a wide, short band shows the whole photo, so the figure at its left edge fades out. */
-        @media (min-width: 761px) and (max-width: 1080px) {
-          .hero-photo { -webkit-mask-image: radial-gradient(ellipse 58% 78% at 68% 36%, #000 40%, rgb(0 0 0 / .35) 72%, transparent 100%); mask-image: radial-gradient(ellipse 58% 78% at 68% 36%, #000 40%, rgb(0 0 0 / .35) 72%, transparent 100%); }
         }
 
         /* Small laptops: the conversation and the note under the ask box stay in the dark left of the window. */
@@ -347,7 +336,7 @@ export default function HomePage() {
       <main id="content">
         <section className="hero">
           <div className="hero-scene">
-            {band && <Image className="hero-photo" src={band.src} alt={band.alt} fill sizes="(max-width: 1080px) max(100vw, 108vh), max(100vw, 233vh)" loading="eager" fetchPriority="high" />}
+            {headshot && <div className="hero-portrait"><Image className="hero-photo" src={headshot.src} alt={headshot.alt} fill sizes="(max-width: 1080px) max(100vw, 70vh), max(62vw, 150vh)" loading="eager" fetchPriority="high" /></div>}
             <div className="hero-grade" aria-hidden="true" />
             <div className="hero-light" aria-hidden="true" />
             <div className="hero-dark" aria-hidden="true" />
@@ -355,15 +344,6 @@ export default function HomePage() {
 
           <div className="wrap hero-inner">
             <div className="hero-text">
-              {headshot && (
-                <div className="hero-me">
-                  <div className="hero-me-photo"><Image src={headshot.src} alt={headshot.alt} fill sizes="152px" loading="eager" /></div>
-                  <p>
-                    <span className="hero-me-name">Alex Grant</span><br />
-                    <span className="hero-me-note">You work with me, not an agency.</span>
-                  </p>
-                </div>
-              )}
               <h1>Lock up and go home. The work carries on.</h1>
               <p className="lead">One place for your whole business online. Your website, ads, analytics, payments, newsletters and customer list usually live in half a dozen tools, each with its own login and its own bill. I bring them into one system built around how you work. AI agents keep at it after you close, so nothing sits waiting for you.</p>
               <div className="hero-actions">
