@@ -344,8 +344,8 @@ export default function HomePage() {
 
           <div className="wrap hero-inner">
             <div className="hero-text">
-              <h1>Lock up and go home. The work carries on.</h1>
-              <p className="lead">One place for your whole business online. Your website, ads, analytics, payments, newsletters and customer list usually live in half a dozen tools, each with its own login and its own bill. I bring them into one system built around how you work. AI agents keep at it after you close, so nothing sits waiting for you.</p>
+              <h1>One place for your whole business online.</h1>
+              <p className="lead">Your website, ads, analytics, payments, newsletters and customer list usually live in half a dozen tools, each with its own login and its own bill. I bring them into one system built around how you work. AI agents keep at it after you close, so nothing sits waiting for you.</p>
               <div className="hero-actions">
                 <a className="button" href="/book?source=home-hero">Book a free 15 minute call</a>
                 <Link className="button-quiet" href="/site-report">Get my free website report</Link>
