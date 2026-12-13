@@ -54,6 +54,7 @@ const opensNewTab = <span className="sr-only"> (opens in a new tab)</span>
 export default function HomePage() {
   const band = photo('band')
   const seated = photo('alex-seated')
+  const headshot = photo('alex')
   return (
     <>
       <style>{`
@@ -121,6 +122,13 @@ export default function HomePage() {
         .hero-dark { position: absolute; inset: 0; background: var(--night); opacity: 0; }
         .hero-inner { position: relative; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 128px; padding-bottom: clamp(48px, 6vw, 88px); }
         .hero-text { max-width: 760px; }
+        /* Who you get: a small portrait in the same warm light as the cabinet. */
+        .hero-me { display: flex; align-items: center; gap: 16px; margin-bottom: clamp(22px, 2.4vw, 32px); }
+        .hero-me-photo { position: relative; flex: none; width: 76px; height: 92px; overflow: hidden; border-radius: 2px; background: var(--night-2); box-shadow: 0 0 44px -8px oklch(75% .15 62 / .5); }
+        .hero-me-photo img { object-fit: cover; object-position: 47% 50%; transform: scale(1.5); transform-origin: 47% 42%; filter: sepia(.3) saturate(.9) brightness(.9) contrast(1.06); }
+        .hero-me-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(200deg, oklch(78% .14 66 / .16), transparent 50%), linear-gradient(0deg, oklch(16.5% .014 55 / .45), transparent 40%); }
+        .hero-me-name { font-weight: 700; font-size: 1.125rem; line-height: 1.3; }
+        .hero-me-note { color: var(--dim); font-size: 1.0625rem; line-height: 1.4; }
         h1 { font-size: clamp(3rem, 6.2vw, 6.25rem); line-height: .96; max-width: 9em; }
         .lead { margin-top: 24px; max-width: 40ch; font-size: clamp(1.125rem, 1.35vw, 1.25rem); line-height: 1.6; }
 
@@ -347,6 +355,15 @@ export default function HomePage() {
 
           <div className="wrap hero-inner">
             <div className="hero-text">
+              {headshot && (
+                <div className="hero-me">
+                  <div className="hero-me-photo"><Image src={headshot.src} alt={headshot.alt} fill sizes="152px" loading="eager" /></div>
+                  <p>
+                    <span className="hero-me-name">Alex Grant</span><br />
+                    <span className="hero-me-note">You work with me, not an agency.</span>
+                  </p>
+                </div>
+              )}
               <h1>Lock up and go home. The work carries on.</h1>
               <p className="lead">One place for your whole business online. Your website, ads, analytics, payments, newsletters and customer list usually live in half a dozen tools, each with its own login and its own bill. I bring them into one system built around how you work. AI agents keep at it after you close, so nothing sits waiting for you.</p>
               <div className="hero-actions">
