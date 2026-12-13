@@ -6,6 +6,7 @@ import { GoogleAnalytics } from '@next/third-parties/google'
 import { analyticsAllowed, analyticsAllowedAt } from '@/lib/analytics-paths'
 
 const ADS_ID = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID
+const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID
 
 let historyWatched = false
 
@@ -15,6 +16,9 @@ let historyWatched = false
  * its title. Google's own opt out flag, window['ga-disable-<id>'], is set from the new URL
  * before the address changes: this wrapper sits under Next's and GA's history patches (it is
  * installed first), so it runs before GA sees the change, and its popstate listener runs first.
+ *
+ * Clarity records the page itself, so it is stopped outright on the way into an excluded path.
+ * It stays stopped until the next full page load.
  */
 function watchHistory(ids: string[]) {
   if (historyWatched) return
@@ -23,6 +27,7 @@ function watchHistory(ids: string[]) {
   const apply = (url?: string | URL | null) => {
     const off = !analyticsAllowedAt(url, window.location.href)
     for (const id of ids) flags[`ga-disable-${id}`] = off
+    if (off) (window as unknown as { clarity?: (method: string) => void }).clarity?.('stop')
   }
   apply()
   const { pushState, replaceState } = window.history
@@ -37,7 +42,7 @@ function watchHistory(ids: string[]) {
   window.addEventListener('popstate', () => apply())
 }
 
-// Token pages and the members area load no Google tag and send nothing on client side navigation. The list is in analyticsAllowed.
+// Token pages and the members area load no Google tag and no Clarity, and send nothing on client side navigation. The list is in analyticsAllowed.
 export function Analytics({ gaId }: { gaId: string }) {
   const pathname = usePathname()
   useEffect(() => watchHistory(ADS_ID ? [gaId, ADS_ID] : [gaId]), [gaId])
@@ -49,6 +54,11 @@ export function Analytics({ gaId }: { gaId: string }) {
       {ADS_ID && (
         <Script id="google-ads-config" strategy="afterInteractive">
           {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('config',${JSON.stringify(ADS_ID)});`}
+        </Script>
+      )}
+      {CLARITY_ID && (
+        <Script id="clarity" strategy="afterInteractive">
+          {`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",${JSON.stringify(CLARITY_ID)});`}
         </Script>
       )}
     </>
