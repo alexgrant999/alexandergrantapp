@@ -103,6 +103,12 @@ export default function PrivacyPage() {
           emailed to that address, and your email address and name (if you give one) are saved with
           the request and sent to Alexander Grant only.
         </p>
+        <p className="mt-3">
+          <strong>Visit recordings:</strong> the public pages of this site use Microsoft Clarity,
+          which records how a visit goes: the pages opened, scrolling, and where you click or tap.
+          We use it to see where pages are unclear. What you type into forms is hidden from the
+          recording. Client portal, dashboard, members and sign-in pages are not recorded.
+        </p>
       </section>
 
       <section className="mb-8">
