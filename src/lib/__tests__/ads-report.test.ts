@@ -276,23 +276,24 @@ describe('money and rates', () => {
       clicks: 18,
       cost: 143.52,
       conversions: 0,
+      conversionValue: 0,
       ctr: 18 / 347,
       avgCpc: 7.97,
     })
   })
 
   test('ctr is null with no impressions and avgCpc is null with no clicks', () => {
-    assert.deepEqual(toMetrics({ impressions: '0', clicks: '0', costMicros: '0', conversions: 0 }), { impressions: 0, clicks: 0, cost: 0, conversions: 0, ctr: null, avgCpc: null })
+    assert.deepEqual(toMetrics({ impressions: '0', clicks: '0', costMicros: '0', conversions: 0 }), { impressions: 0, clicks: 0, cost: 0, conversions: 0, conversionValue: 0, ctr: null, avgCpc: null })
     const seenNotClicked = toMetrics({ impressions: '70', clicks: '0', costMicros: '0', conversions: 0 })
     assert.equal(seenNotClicked.ctr, 0)
     assert.equal(seenNotClicked.avgCpc, null)
-    assert.deepEqual(toMetrics(undefined), { impressions: 0, clicks: 0, cost: 0, conversions: 0, ctr: null, avgCpc: null })
+    assert.deepEqual(toMetrics(undefined), { impressions: 0, clicks: 0, cost: 0, conversions: 0, conversionValue: 0, ctr: null, avgCpc: null })
   })
 
   test('sums recompute the rates rather than adding them', () => {
     const total = sumMetrics([toMetrics({ impressions: '100', clicks: '10', costMicros: '10000000', conversions: 0.5 }), toMetrics({ impressions: '300', clicks: '10', costMicros: '30100000', conversions: 1 })])
-    assert.deepEqual(total, { impressions: 400, clicks: 20, cost: 40.1, conversions: 1.5, ctr: 0.05, avgCpc: 2.01 })
-    assert.deepEqual(sumMetrics([]), { impressions: 0, clicks: 0, cost: 0, conversions: 0, ctr: null, avgCpc: null })
+    assert.deepEqual(total, { impressions: 400, clicks: 20, cost: 40.1, conversions: 1.5, conversionValue: 0, ctr: 0.05, avgCpc: 2.01 })
+    assert.deepEqual(sumMetrics([]), { impressions: 0, clicks: 0, cost: 0, conversions: 0, conversionValue: 0, ctr: null, avgCpc: null })
   })
 
   test('cents do not drift when many rows are added', () => {
@@ -430,7 +431,7 @@ describe('row mapping', () => {
       cpcCap: 12,
       dailyBudget: 25,
       endDate: null,
-      metrics: { impressions: 347, clicks: 18, cost: 143.52, conversions: 0, ctr: 18 / 347, avgCpc: 7.97 },
+      metrics: { impressions: 347, clicks: 18, cost: 143.52, conversions: 0, conversionValue: 0, ctr: 18 / 347, avgCpc: 7.97 },
     })
   })
 
@@ -468,7 +469,7 @@ describe('row mapping', () => {
       matchType: 'EXACT',
       status: 'ENABLED',
       qualityScore: 2,
-      metrics: { impressions: 82, clicks: 4, cost: 32.85, conversions: 0, ctr: 4 / 82, avgCpc: 8.21 },
+      metrics: { impressions: 82, clicks: 4, cost: 32.85, conversions: 0, conversionValue: 0, ctr: 4 / 82, avgCpc: 8.21 },
     })
     assert.equal(mapKeyword(KEYWORD_IN_PAUSED_GROUP).qualityScore, null)
   })
@@ -485,7 +486,7 @@ describe('row mapping', () => {
       campaignName: 'Performance Max new site',
       matchedKeyword: null,
       state: 'NONE',
-      metrics: { impressions: 131, clicks: 20, cost: 1.72, conversions: 0, ctr: 20 / 131, avgCpc: 0.09 },
+      metrics: { impressions: 131, clicks: 20, cost: 1.72, conversions: 0, conversionValue: 0, ctr: 20 / 131, avgCpc: 0.09 },
     })
   })
 
@@ -519,8 +520,8 @@ describe('row mapping', () => {
     assert.equal(stripTracking('https://a.example/page{ignore}?utm_source=google'), 'https://a.example/page')
     assert.equal(stripTracking('https://a.example/page#top'), 'https://a.example/page')
     assert.deepEqual(mapLandingPages(LANDING_PAGES), [
-      { url: 'https://alexandergrant.app/ai-consulting-for-small-business', editUrl: null, ads: [], metrics: { impressions: 249, clicks: 12, cost: 96.7, conversions: 1, ctr: 12 / 249, avgCpc: 8.06 } },
-      { url: 'https://alexandergrant.app/custom-booking-software-for-studios', editUrl: null, ads: [], metrics: { impressions: 165, clicks: 5, cost: 40.05, conversions: 0, ctr: 5 / 165, avgCpc: 8.01 } },
+      { url: 'https://alexandergrant.app/ai-consulting-for-small-business', editUrl: null, ads: [], metrics: { impressions: 249, clicks: 12, cost: 96.7, conversions: 1, conversionValue: 0, ctr: 12 / 249, avgCpc: 8.06 } },
+      { url: 'https://alexandergrant.app/custom-booking-software-for-studios', editUrl: null, ads: [], metrics: { impressions: 165, clicks: 5, cost: 40.05, conversions: 0, conversionValue: 0, ctr: 5 / 165, avgCpc: 8.01 } },
     ])
     assert.deepEqual(mapLandingPages([{ metrics: { impressions: '4' } }]), [])
   })

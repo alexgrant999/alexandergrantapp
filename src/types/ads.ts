@@ -25,6 +25,8 @@ export interface AdsMetrics {
   clicks: number
   cost: number
   conversions: number
+  /** What Google values those conversions at, in the account currency. Its own claim, not orders or bookings. */
+  conversionValue: number
   /** Clicks over impressions as a fraction (0.05 is 5 percent); null with no impressions. */
   ctr: number | null
   /** Null with no clicks. */

@@ -32,6 +32,8 @@ export interface AdsAccount extends AdsAccountRef {
   timeZone: string
   /** True when the sign-in reaches the account only through the manager (GOOGLE_ADS_LOGIN_CUSTOMER_ID). */
   viaManager: boolean
+  /** True for a client's account: a negative keyword that would block the account's own keywords is refused, not only warned about. */
+  refuseBlockingNegatives: boolean
   /** This app's own host when the account advertises it: its booked calls are in this database and its pages open in the editor. Null otherwise. */
   appHost: string | null
   /** Google Analytics property the site reports to, null when this app cannot read it. */
@@ -42,8 +44,8 @@ export interface AdsAccount extends AdsAccountRef {
 
 // One line per account.
 const ACCOUNTS: AdsAccount[] = [
-  { key: 'alexgrant', customerId: '5605819790', name: 'Alexander Grant', currency: 'USD', timeZone: 'America/New_York', viaManager: true, appHost: 'alexandergrant.app', ga4PropertyId: '478059970', clarityProjectId: 'zsm6kawkcx' },
-  { key: 'playday', customerId: '8018971884', name: 'Playday', currency: 'USD', timeZone: 'America/New_York', viaManager: false, appHost: null, ga4PropertyId: null, clarityProjectId: null },
+  { key: 'alexgrant', customerId: '5605819790', name: 'Alexander Grant', currency: 'USD', timeZone: 'America/New_York', viaManager: true, refuseBlockingNegatives: false, appHost: 'alexandergrant.app', ga4PropertyId: '478059970', clarityProjectId: 'zsm6kawkcx' },
+  { key: 'playday', customerId: '8018971884', name: 'Playday', currency: 'USD', timeZone: 'America/New_York', viaManager: false, refuseBlockingNegatives: true, appHost: null, ga4PropertyId: null, clarityProjectId: null },
 ]
 
 function refOf({ key, customerId, name, currency }: AdsAccount): AdsAccountRef {
@@ -83,7 +85,7 @@ export function gaqlDateFilter(range: AdsRange): string {
   return range === 'all' ? `segments.date BETWEEN '2015-01-01' AND '2037-12-30'` : `segments.date DURING ${GAQL_RANGE[range]}`
 }
 
-const METRICS = 'metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions'
+const METRICS = 'metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value'
 
 /** Every query a report can run. The campaigns one also feeds the overview, so the two share a cache entry. */
 export function adsQueries(range: AdsRange) {
@@ -120,12 +122,13 @@ export function microsToUnits(micros: string | number | undefined): number {
   return Number.isFinite(value) ? Math.round(value / 10_000) / 100 : 0
 }
 
-function withRates(impressions: number, clicks: number, cost: number, conversions: number): AdsMetrics {
+function withRates(impressions: number, clicks: number, cost: number, conversions: number, conversionValue: number): AdsMetrics {
   return {
     impressions,
     clicks,
     cost,
     conversions,
+    conversionValue,
     ctr: impressions > 0 ? clicks / impressions : null,
     avgCpc: clicks > 0 ? Math.round((cost / clicks) * 100) / 100 : null,
   }
@@ -137,7 +140,7 @@ function count(value: string | number | undefined): number {
 }
 
 export function toMetrics(m: GoogleAdsMetricsFields | undefined): AdsMetrics {
-  return withRates(count(m?.impressions), count(m?.clicks), microsToUnits(m?.costMicros), Math.round(count(m?.conversions) * 100) / 100)
+  return withRates(count(m?.impressions), count(m?.clicks), microsToUnits(m?.costMicros), Math.round(count(m?.conversions) * 100) / 100, Math.round(count(m?.conversionsValue) * 100) / 100)
 }
 
 export function sumMetrics(all: AdsMetrics[]): AdsMetrics {
@@ -147,6 +150,7 @@ export function sumMetrics(all: AdsMetrics[]): AdsMetrics {
     total(m => m.clicks),
     Math.round(total(m => m.cost) * 100) / 100,
     Math.round(total(m => m.conversions) * 100) / 100,
+    Math.round(total(m => m.conversionValue) * 100) / 100,
   )
 }
 

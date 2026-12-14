@@ -103,6 +103,7 @@ export function SearchTermsTable({ terms, currency, campaignIdByAdGroup }: { ter
               {sortHead('clicks', 'Clicks')}
               {sortHead('cost', 'Cost')}
               <th scope="col" className={TH_NUM}>Conversions</th>
+              <th scope="col" className={TH_NUM}>Conversion value</th>
               <th scope="col" className={TH}>Change</th>
             </tr>
           </thead>
@@ -119,6 +120,7 @@ export function SearchTermsTable({ terms, currency, campaignIdByAdGroup }: { ter
                 <td className={`${TD_NUM} ${TEXT}`}>{whole(row.metrics.clicks)}</td>
                 <td className={`${TD_NUM} ${TEXT}`}>{money(row.metrics.cost, currency)}</td>
                 <td className={`${TD_NUM} ${TEXT}`}>{onePlace(row.metrics.conversions)}</td>
+                <td className={`${TD_NUM} ${TEXT}`}>{money(row.metrics.conversionValue, currency)}</td>
                 <td className="px-1 py-0 align-top whitespace-nowrap">{actions(row)}</td>
               </tr>
             ))}
