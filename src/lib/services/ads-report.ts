@@ -65,18 +65,29 @@ export function adsTarget(account: AdsAccount): GoogleAdsTarget {
   return { customerId: account.customerId, loginCustomerId: account.viaManager ? (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID ?? '').replace(/-/g, '') : null }
 }
 
-const GAQL_RANGE: Record<AdsRange, string> = { today: 'TODAY', yesterday: 'YESTERDAY', '7d': 'LAST_7_DAYS', '30d': 'LAST_30_DAYS' }
+const GAQL_RANGE: Record<Exclude<AdsRange, 'all'>, string> = {
+  today: 'TODAY',
+  yesterday: 'YESTERDAY',
+  '7d': 'LAST_7_DAYS',
+  '30d': 'LAST_30_DAYS',
+  month: 'THIS_MONTH',
+  'last-month': 'LAST_MONTH',
+}
 
-/** The GAQL date constant for a range. Google reads it in the account's own time zone; the 7 and 30 day ones end yesterday. */
-export function gaqlDateRange(range: AdsRange): string {
-  return GAQL_RANGE[range]
+/**
+ * The GAQL date filter for a range. Google reads the constants in the account's own time zone; the
+ * 7 and 30 day ones end yesterday, THIS_MONTH includes today. GAQL has no constant for all time, so
+ * lifetime is a fixed span wider than any account (Google accepts an end date in the future).
+ */
+export function gaqlDateFilter(range: AdsRange): string {
+  return range === 'all' ? `segments.date BETWEEN '2015-01-01' AND '2037-12-30'` : `segments.date DURING ${GAQL_RANGE[range]}`
 }
 
 const METRICS = 'metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions'
 
 /** Every query a report can run. The campaigns one also feeds the overview, so the two share a cache entry. */
 export function adsQueries(range: AdsRange) {
-  const during = `segments.date DURING ${gaqlDateRange(range)}`
+  const during = gaqlDateFilter(range)
   const live = `campaign.status != 'REMOVED' AND ad_group.status != 'REMOVED'`
   return {
     campaigns:
@@ -312,12 +323,19 @@ export function countBookedCalls(attributions: unknown[], tagToId: ReadonlyMap<s
 /** The instants a range covers on the account's own calendar, matching the days Google counts. */
 export function rangeBounds(range: AdsRange, timeZone: string, now: Date = new Date()): { from: Date; to: Date } {
   const today = localParts(timeZone, now).date
-  const [firstDay, dayAfterLast] =
-    range === 'today'
-      ? [today, shiftDate(today, 1)]
-      : range === 'yesterday'
-        ? [shiftDate(today, -1), today]
-        : [shiftDate(today, range === '7d' ? -7 : -30), today]
+  const tomorrow = shiftDate(today, 1)
+  const monthStart = `${today.slice(0, 7)}-01`
+  const lastMonthStart = `${shiftDate(monthStart, -1).slice(0, 7)}-01`
+  const spans: Record<AdsRange, [string, string]> = {
+    today: [today, tomorrow],
+    yesterday: [shiftDate(today, -1), today],
+    '7d': [shiftDate(today, -7), today],
+    '30d': [shiftDate(today, -30), today],
+    month: [monthStart, tomorrow],
+    'last-month': [lastMonthStart, monthStart],
+    all: ['2015-01-01', tomorrow],
+  }
+  const [firstDay, dayAfterLast] = spans[range]
   return { from: zonedTimeToUtc(firstDay, '00:00', timeZone), to: zonedTimeToUtc(dayAfterLast, '00:00', timeZone) }
 }
 

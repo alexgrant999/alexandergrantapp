@@ -79,6 +79,13 @@ describe('the Analytics requests', () => {
     assert.deepEqual(ga4Requests('30d', 'a.example')[0].dateRanges, [{ startDate: '30daysAgo', endDate: 'yesterday' }])
   })
 
+  test('the calendar ranges follow the given local date, across a year end', () => {
+    assert.deepEqual(ga4Requests('month', 'a.example', '2026-12-14')[0].dateRanges, [{ startDate: '2026-12-01', endDate: 'today' }])
+    assert.deepEqual(ga4Requests('last-month', 'a.example', '2026-12-14')[0].dateRanges, [{ startDate: '2026-11-01', endDate: '2026-11-30' }])
+    assert.deepEqual(ga4Requests('last-month', 'a.example', '2027-01-03')[0].dateRanges, [{ startDate: '2026-12-01', endDate: '2026-12-31' }])
+    assert.deepEqual(ga4Requests('all', 'a.example', '2026-12-14')[0].dateRanges, [{ startDate: '2015-08-14', endDate: 'today' }])
+  })
+
   test('the booking page and the booking event are counted on the same rows, and the typed search is kept apart', () => {
     const [rows, reached, booked, next, searches] = ga4Requests('7d', 'a.example')
     const names = (request: { dimensions: { name: string }[] }) => request.dimensions.map(d => d.name)

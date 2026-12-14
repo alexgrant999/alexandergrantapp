@@ -14,7 +14,7 @@ import {
   channelLabel,
   countBookedCalls,
   editUrlFor,
-  gaqlDateRange,
+  gaqlDateFilter,
   ADS_CHANGES_QUERY,
   changeTimeToIso,
   findAdsAccount,
@@ -201,15 +201,23 @@ describe('accounts', () => {
 })
 
 describe('date ranges', () => {
-  test('each range is a GAQL date constant', () => {
-    assert.deepEqual(ADS_RANGES.map(gaqlDateRange), ['TODAY', 'YESTERDAY', 'LAST_7_DAYS', 'LAST_30_DAYS'])
+  test('each range is a GAQL date filter, and lifetime is a fixed span', () => {
+    assert.deepEqual(ADS_RANGES.map(gaqlDateFilter), [
+      'segments.date DURING TODAY',
+      'segments.date DURING YESTERDAY',
+      'segments.date DURING LAST_7_DAYS',
+      'segments.date DURING LAST_30_DAYS',
+      'segments.date DURING THIS_MONTH',
+      'segments.date DURING LAST_MONTH',
+      "segments.date BETWEEN '2015-01-01' AND '2037-12-30'",
+    ])
   })
 
   test('every query filters on the range and none can write', () => {
     for (const range of ADS_RANGES) {
       for (const [name, query] of Object.entries(adsQueries(range))) {
         assert.match(query, /^SELECT /, name)
-        assert.ok(query.includes(`segments.date DURING ${gaqlDateRange(range)}`), name)
+        assert.ok(query.includes(gaqlDateFilter(range)), name)
         assert.doesNotMatch(query, /[;]|\b(mutate|update|remove|create)\b/i, name)
       }
     }
@@ -234,6 +242,9 @@ describe('date ranges', () => {
       ['yesterday', '2026-12-12T05:00:00.000Z', '2026-12-13T05:00:00.000Z'],
       ['7d', '2026-12-06T05:00:00.000Z', '2026-12-13T05:00:00.000Z'],
       ['30d', '2026-11-13T05:00:00.000Z', '2026-12-13T05:00:00.000Z'],
+      ['month', '2026-12-01T05:00:00.000Z', '2026-12-14T05:00:00.000Z'],
+      ['last-month', '2026-11-01T04:00:00.000Z', '2026-12-01T05:00:00.000Z'],
+      ['all', '2015-01-01T05:00:00.000Z', '2026-12-14T05:00:00.000Z'],
     ]
     for (const [range, from, to] of cases) {
       const bounds = rangeBounds(range, 'America/New_York', now)

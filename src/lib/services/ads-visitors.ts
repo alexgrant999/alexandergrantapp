@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { unstable_cache } from 'next/cache'
 import { ADS_CACHE_TAG, adGroupIdFromUtmContent, findAdsAccount, getAdGroupLookup } from '@/lib/services/ads-report'
+import { localParts, shiftDate } from '@/lib/time'
 import type { AdsRange, AdsResult, AdsVisitorRow, AdsVisitors } from '@/types/ads'
 
 /**
@@ -106,12 +107,22 @@ async function ga4AccessToken(account: ServiceAccount): Promise<string> {
   return fields.access_token
 }
 
-const GA4_DATES: Record<AdsRange, { startDate: string; endDate: string }> = {
-  today: { startDate: 'today', endDate: 'today' },
-  yesterday: { startDate: 'yesterday', endDate: 'yesterday' },
-  // Ending yesterday, to cover the same days as Google Ads' LAST_7_DAYS and LAST_30_DAYS.
-  '7d': { startDate: '7daysAgo', endDate: 'yesterday' },
-  '30d': { startDate: '30daysAgo', endDate: 'yesterday' },
+/** `today` is the account's local date (YYYY-MM-DD), used only for the calendar month ranges. */
+export function ga4Dates(range: AdsRange, today: string): { startDate: string; endDate: string } {
+  const monthStart = `${today.slice(0, 7)}-01`
+  const lastMonthEnd = shiftDate(monthStart, -1)
+  const dates: Record<AdsRange, { startDate: string; endDate: string }> = {
+    today: { startDate: 'today', endDate: 'today' },
+    yesterday: { startDate: 'yesterday', endDate: 'yesterday' },
+    // Ending yesterday, to cover the same days as Google Ads' LAST_7_DAYS and LAST_30_DAYS.
+    '7d': { startDate: '7daysAgo', endDate: 'yesterday' },
+    '30d': { startDate: '30daysAgo', endDate: 'yesterday' },
+    month: { startDate: monthStart, endDate: 'today' },
+    'last-month': { startDate: `${lastMonthEnd.slice(0, 7)}-01`, endDate: lastMonthEnd },
+    // The earliest date the Analytics Data API accepts.
+    all: { startDate: '2015-08-14', endDate: 'today' },
+  }
+  return dates[range]
 }
 
 type Ga4Filter = { filter: { fieldName: string; stringFilter?: { matchType: 'EXACT'; value: string }; inListFilter?: { values: string[] } } }
@@ -129,9 +140,9 @@ const ROW_DIMENSIONS = ['sessionManualTerm', 'sessionManualAdContent', 'landingP
  * The typed search is its own report because adding sessionGoogleAdsQuery to a report drops every
  * session Analytics has no Ads data for, which before the two were linked is all of them.
  */
-export function ga4Requests(range: AdsRange, host: string) {
+export function ga4Requests(range: AdsRange, host: string, today: string = localParts('America/New_York').date) {
   const paid: Ga4Filter[] = [exact('sessionSource', 'google'), exact('sessionMedium', 'cpc'), { filter: { fieldName: 'hostName', inListFilter: { values: [host, `www.${host}`] } } }]
-  const base = { dateRanges: [GA4_DATES[range]], limit: String(ROW_LIMIT) }
+  const base = { dateRanges: [ga4Dates(range, today)], limit: String(ROW_LIMIT) }
   const dimensions = ROW_DIMENSIONS.map(name => ({ name }))
   const sessionsDesc = [{ metric: { metricName: 'sessions' }, desc: true }]
   return [
