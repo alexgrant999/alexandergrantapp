@@ -55,6 +55,9 @@ export const RANGE_LABEL: Record<AdsRange, string> = {
   yesterday: 'Yesterday',
   '7d': '7 days',
   '30d': '30 days',
+  month: 'This month',
+  'last-month': 'Last month',
+  all: 'Lifetime',
 }
 
 export const RANGE_WORDS: Record<AdsRange, string> = {
@@ -62,4 +65,7 @@ export const RANGE_WORDS: Record<AdsRange, string> = {
   yesterday: 'yesterday',
   '7d': 'the last 7 days',
   '30d': 'the last 30 days',
+  month: 'this month so far',
+  'last-month': 'last month',
+  all: 'the whole life of the account',
 }

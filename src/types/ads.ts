@@ -3,7 +3,7 @@
 // src/app/dashboard/ads render them. Money is in the account's own currency, as a number of
 // whole units (12.5 means 12.50), never micros.
 
-export const ADS_RANGES = ['today', 'yesterday', '7d', '30d'] as const
+export const ADS_RANGES = ['today', 'yesterday', '7d', '30d', 'month', 'last-month', 'all'] as const
 export type AdsRange = (typeof ADS_RANGES)[number]
 
 export const ADS_TABS = ['campaigns', 'search-terms', 'keywords', 'ads', 'pages', 'visitors', 'changes'] as const
