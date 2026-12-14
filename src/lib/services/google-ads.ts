@@ -33,6 +33,7 @@ export interface GoogleAdsMetricsFields {
   clicks?: Int64
   costMicros?: Int64
   conversions?: number
+  conversionsValue?: number
 }
 
 export interface GoogleAdsTextAsset {

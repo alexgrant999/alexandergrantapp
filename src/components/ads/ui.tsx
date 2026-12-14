@@ -31,7 +31,7 @@ export const TONE: Record<Tone, string> = {
 
 export const STATUS_WORD: Record<AdsStatus, string> = { ENABLED: 'On', PAUSED: 'Paused', REMOVED: 'Removed' }
 
-export const METRIC_HEADS = ['Cost', 'Clicks', 'Cost per click', 'Times shown', 'Click rate', 'Conversions'] as const
+export const METRIC_HEADS = ['Cost', 'Clicks', 'Cost per click', 'Times shown', 'Click rate', 'Conversions', 'Conversion value'] as const
 
 export function metricValues(metrics: AdsMetrics, currency: string): string[] {
   return [
@@ -41,6 +41,7 @@ export function metricValues(metrics: AdsMetrics, currency: string): string[] {
     whole(metrics.impressions),
     percent(metrics.ctr),
     onePlace(metrics.conversions),
+    money(metrics.conversionValue, currency),
   ]
 }
 

@@ -399,6 +399,18 @@ describe('preview and apply, against a stand-in for Google', () => {
     for (const type of ['DEMAND_GEN_VIDEO_RESPONSIVE_AD', 'DEMAND_GEN_MULTI_ASSET_AD', 'SMART_CAMPAIGN_AD', 'EXPANDED_TEXT_AD', undefined]) assert.equal(adUrlEditable(type), false, String(type))
   })
 
+  test('a client account refuses a negative that would block its own keywords, before Google is asked anything', async t => {
+    const google = fakeGoogle()
+    t.mock.method(globalThis, 'fetch', google.handler)
+    const edit = { kind: 'addNegative', scope: 'adGroup', scopeId: AD_GROUP, text: 'class booking', matchType: 'PHRASE' } as const
+    const refused = { ok: false, error: 'Not added. It would block Playday\'s own keywords in this ad group: "class booking software"' }
+    assert.deepEqual(await previewAdsEdit('playday', edit), refused)
+    assert.deepEqual(await applyAdsEdit('playday', edit), refused)
+    assert.equal(google.mutates.length, 0)
+    const harmless = await previewAdsEdit('playday', { ...edit, text: 'free' })
+    assert.equal(harmless.ok, true)
+  })
+
   test('warnings: a negative that blocks own keywords, a keyword a negative blocks, and the review after a landing page change', async t => {
     const google = fakeGoogle()
     t.mock.method(globalThis, 'fetch', google.handler)

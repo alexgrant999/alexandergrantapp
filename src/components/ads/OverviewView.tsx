@@ -46,6 +46,7 @@ function AccountCard({ summary, range }: { summary: AdsAccountSummary; range: Ad
     ['Clicks', whole(totals.clicks)],
     ['Average cost per click', money(totals.avgCpc, account.currency)],
     ['Conversions', onePlace(totals.conversions)],
+    ['Conversion value, as Google counts it', money(totals.conversionValue, account.currency)],
     ['Campaigns switched on', whole(enabledCampaigns)],
     ['Daily budget across them', running ? money(dailyBudget, account.currency) : 'None'],
   ]
