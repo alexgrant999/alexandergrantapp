@@ -1,0 +1,234 @@
+// Contract for the Google Ads section of the dashboard. The service in
+// src/lib/services/ads-report.ts returns these shapes and the pages under
+// src/app/dashboard/ads render them. Money is in the account's own currency, as a number of
+// whole units (12.5 means 12.50), never micros.
+
+export const ADS_RANGES = ['today', 'yesterday', '7d', '30d'] as const
+export type AdsRange = (typeof ADS_RANGES)[number]
+
+export const ADS_TABS = ['campaigns', 'search-terms', 'keywords', 'ads', 'pages', 'visitors', 'changes'] as const
+export type AdsTab = (typeof ADS_TABS)[number]
+
+export type AdsStatus = 'ENABLED' | 'PAUSED' | 'REMOVED'
+
+export interface AdsAccountRef {
+  /** URL segment, for example "alexgrant" or "playday". */
+  key: string
+  /** Ten digits, no dashes. */
+  customerId: string
+  name: string
+  currency: string
+}
+
+export interface AdsMetrics {
+  impressions: number
+  clicks: number
+  cost: number
+  conversions: number
+  /** Clicks over impressions as a fraction (0.05 is 5 percent); null with no impressions. */
+  ctr: number | null
+  /** Null with no clicks. */
+  avgCpc: number | null
+}
+
+export interface AdsCampaignRow {
+  id: string
+  name: string
+  status: AdsStatus
+  /** Plain words: "Search", "Performance Max", "YouTube (Demand Gen)". */
+  channel: string
+  /** Plain words for why it is or is not serving, for example "Serving", "Paused", "Ended", "Limited by budget". */
+  serving: string
+  /** Plain words: "Maximize clicks", "Maximize conversions". */
+  bidding: string
+  cpcCap: number | null
+  dailyBudget: number | null
+  /** YYYY-MM-DD, null when it has no end date. */
+  endDate: string | null
+  metrics: AdsMetrics
+}
+
+export interface AdsAdGroupRow {
+  id: string
+  campaignId: string
+  campaignName: string
+  name: string
+  status: AdsStatus
+  /** False for ad groups that cannot hold keywords (YouTube and other Demand Gen groups). */
+  takesKeywords: boolean
+  metrics: AdsMetrics
+  /**
+   * Calls booked on alexandergrant.app whose saved UTM tags name this ad group, in the same
+   * range. Null for accounts whose results do not live in this app's database.
+   */
+  bookedCalls: number | null
+}
+
+export interface AdsKeywordRow {
+  id: string
+  adGroupId: string
+  adGroupName: string
+  campaignName: string
+  text: string
+  matchType: 'EXACT' | 'PHRASE' | 'BROAD'
+  status: AdsStatus
+  /** 1 to 10, null when Google has not rated it. */
+  qualityScore: number | null
+  metrics: AdsMetrics
+}
+
+export interface AdsSearchTermRow {
+  /** What the person typed. */
+  term: string
+  adGroupId: string
+  adGroupName: string
+  campaignName: string
+  /** The keyword that matched, null when Google does not report it (Performance Max). */
+  matchedKeyword: string | null
+  /** Whether the term is already a keyword, already a negative, or neither. */
+  state: 'ADDED' | 'EXCLUDED' | 'NONE'
+  metrics: AdsMetrics
+}
+
+export interface AdsAdRow {
+  id: string
+  adGroupId: string
+  adGroupName: string
+  campaignName: string
+  status: AdsStatus
+  /** Plain words: "Approved", "Under review", "Limited", "Disapproved". */
+  approval: string
+  /** Plain words: "Excellent", "Good", "Average", "Poor"; null when Google gives none. */
+  strength: string | null
+  /** pinned is the headline position 1 to 3, null when unpinned. */
+  headlines: { text: string; pinned: number | null }[]
+  descriptions: string[]
+  finalUrl: string | null
+  /** True only for ads whose landing page the dashboard can change (responsive search ads). */
+  urlEditable: boolean
+  metrics: AdsMetrics
+}
+
+export interface AdsLandingPageRow {
+  /** Final URL without tracking parameters. */
+  url: string
+  /** Path of this app's page editor for the page ("/edit/<slug>"), null when the page is not one of ours. */
+  editUrl: string | null
+  /** Ads that send people to this page. */
+  ads: { id: string; adGroupId: string; adGroupName: string; urlEditable: boolean }[]
+  metrics: AdsMetrics
+}
+
+export interface AdsAccountSummary {
+  account: AdsAccountRef
+  range: AdsRange
+  totals: AdsMetrics
+  /** Campaigns currently enabled. */
+  enabledCampaigns: number
+  /** Sum of the daily budgets of enabled campaigns. */
+  dailyBudget: number
+  /** ISO time the figures were read from Google. */
+  fetchedAt: string
+}
+
+export interface AdsAccountReport {
+  account: AdsAccountRef
+  range: AdsRange
+  fetchedAt: string
+  totals: AdsMetrics
+  /** Rows that are enabled or had impressions in the range, most spend first. */
+  campaigns: AdsCampaignRow[]
+  adGroups: AdsAdGroupRow[]
+  keywords: AdsKeywordRow[]
+  /** At most 200 from Search campaigns plus at most 100 from Performance Max, most clicks first. */
+  searchTerms: AdsSearchTermRow[]
+  ads: AdsAdRow[]
+  landingPages: AdsLandingPageRow[]
+}
+
+/** Every service call returns this; the pages never see a thrown error or a Google message. */
+export type AdsResult<T> = { ok: true; data: T } | { ok: false; error: string }
+
+// ---------------------------------------------------------------------------
+// Added 2026-12-14: edits, the change history, and what visitors did.
+// ---------------------------------------------------------------------------
+
+export type AdsMatchType = 'EXACT' | 'PHRASE' | 'BROAD'
+
+/**
+ * Every change the dashboard can make in Google Ads. Nothing else is possible: no budgets, bids,
+ * campaign or ad group status, and no removal of ads.
+ */
+export type AdsEdit =
+  | { kind: 'addKeyword'; adGroupId: string; text: string; matchType: AdsMatchType }
+  /** Google cannot edit a keyword's text, so this removes the old one and adds the new one in one request. */
+  | { kind: 'replaceKeyword'; adGroupId: string; keywordId: string; text: string; matchType: AdsMatchType }
+  | { kind: 'setKeywordStatus'; adGroupId: string; keywordId: string; status: 'ENABLED' | 'PAUSED' }
+  | { kind: 'removeKeyword'; adGroupId: string; keywordId: string }
+  | { kind: 'addNegative'; scope: 'adGroup' | 'campaign'; scopeId: string; text: string; matchType: AdsMatchType }
+  /** Changes where one ad sends people. Google reviews the ad again afterwards. */
+  | { kind: 'setAdFinalUrl'; adGroupId: string; adId: string; finalUrl: string }
+
+/** What an edit would do, checked with Google (validate only) but not applied. */
+export interface AdsEditPreview {
+  /** One plain sentence, for example: Add exact keyword "class booking software" to T2 studio booking. */
+  summary: string
+  before: string | null
+  after: string | null
+  /** Things worth knowing before confirming, for example "Google will review this ad again". */
+  warnings: string[]
+}
+
+export interface AdsEditReceipt extends AdsEditPreview {
+  /** ISO time Google accepted the change. */
+  appliedAt: string
+}
+
+export interface AdsChangeRow {
+  /** ISO time. */
+  at: string
+  /** Email or "Google" for automatic changes. */
+  who: string
+  /** Plain words: "Keyword added", "Ad changed", "Campaign paused". */
+  what: string
+  /** Campaign, then ad group when there is one. */
+  where: string
+  /** Old and new values in plain words when Google reports them. */
+  detail: string | null
+}
+
+/** What paid visitors did on the site, from Google Analytics, one row per keyword and landing page. */
+export interface AdsVisitorRow {
+  /** The matched keyword from the click's UTM tag, null when missing. */
+  keyword: string | null
+  /** The typed search where Google Analytics shares it, otherwise null. */
+  searchTerm: string | null
+  adGroupName: string | null
+  landingPage: string
+  sessions: number
+  engagedSessions: number
+  avgEngagementSeconds: number
+  /** Null when Analytics does not report it. */
+  pagesPerSession: number | null
+  /** Sessions that reached the booking page. */
+  reachedBooking: number
+  /** Sessions that booked a call. */
+  booked: number
+  /** Link that opens the matching session recordings in Microsoft Clarity, null when not available. */
+  recordingsUrl: string | null
+}
+
+export interface AdsVisitors {
+  rows: AdsVisitorRow[]
+  /** Where paid visitors went after the landing page, most sessions first. */
+  nextPages: { path: string; sessions: number }[]
+  clarity: {
+    /** Link to all recordings of paid visits, null when the account has no Clarity project. */
+    recordingsUrl: string | null
+    /** Figures from Clarity's export when a token is set (scroll depth, dead clicks, rage clicks), otherwise null. */
+    insights: { label: string; value: string }[] | null
+  }
+  /** Plain sentences about gaps, for example "Search terms appear a day after the Analytics link was made". */
+  notes: string[]
+  fetchedAt: string
+}
