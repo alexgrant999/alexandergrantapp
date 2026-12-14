@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { LayoutDashboard, Users, FolderOpen, FileText, Clock, Receipt, BarChart3, LogOut, RefreshCw, PartyPopper, PhoneIncoming, CalendarCheck, UsersRound, Inbox, PanelsTopLeft } from 'lucide-react'
+import { LayoutDashboard, Users, FolderOpen, FileText, Clock, Receipt, BarChart3, LogOut, RefreshCw, PartyPopper, PhoneIncoming, CalendarCheck, UsersRound, Inbox, PanelsTopLeft, Megaphone } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const nav = [
@@ -14,6 +14,7 @@ const nav = [
   { href: '/dashboard/subscriptions', label: 'Subscriptions', icon: RefreshCw },
   { href: '/dashboard/reports', label: 'Reports', icon: BarChart3 },
   { href: '/dashboard/leads', label: 'Leads', icon: Inbox },
+  { href: '/dashboard/ads', label: 'Ads', icon: Megaphone },
   { href: '/dashboard/pages', label: 'Pages', icon: PanelsTopLeft },
   { href: '/dashboard/bookings', label: 'Bookings', icon: CalendarCheck },
   { href: '/dashboard/meetups', label: 'Meetups', icon: UsersRound },

@@ -1,0 +1,33 @@
+export const dynamic = 'force-dynamic'
+import { notFound } from 'next/navigation'
+import { AccountView } from '@/components/ads/AccountView'
+import { readRange, readTab } from '@/components/ads/params'
+import { getAdsAccountReport, getAdsChanges, listAdsAccounts } from '@/lib/services/ads-report'
+import { getAdsVisitors } from '@/lib/services/ads-visitors'
+import { adsAccountKeySchema } from '@/lib/validators/ads'
+
+export const metadata = { title: 'Ads' }
+
+// No loading.tsx and no Suspense around the figures, on purpose: see the note in ../page.tsx.
+export default async function AdsAccountPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ account: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  const key = adsAccountKeySchema.safeParse((await params).account)
+  const account = key.success ? listAdsAccounts().find(ref => ref.key === key.data) : undefined
+  if (!account) notFound()
+
+  const query = await searchParams
+  const range = readRange(query.range)
+  const tab = readTab(query.tab)
+  const [result, visitors, changes] = await Promise.all([
+    getAdsAccountReport(account.key, range),
+    tab === 'visitors' ? getAdsVisitors(account.key, range) : undefined,
+    tab === 'changes' ? getAdsChanges(account.key) : undefined,
+  ])
+
+  return <AccountView account={account} range={range} tab={tab} result={result} visitors={visitors} changes={changes} />
+}
