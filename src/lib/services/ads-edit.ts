@@ -276,7 +276,13 @@ async function planRemoveKeyword(target: GoogleAdsTarget, edit: Extract<AdsEdit,
   }
 }
 
-async function planAddAdGroupNegative(target: GoogleAdsTarget, adGroupId: string, keyword: Keyword): Promise<EditPlan> {
+function refuseIfBlocking(account: AdsAccount, blocked: string[], scope: 'ad group' | 'campaign'): void {
+  if (account.refuseBlockingNegatives && blocked.length > 0) {
+    throw new EditRefused(`Not added. It would block ${account.name}'s own keywords in this ${scope}: ${listSome(blocked)}`)
+  }
+}
+
+async function planAddAdGroupNegative(account: AdsAccount, target: GoogleAdsTarget, adGroupId: string, keyword: Keyword): Promise<EditPlan> {
   const state = await readAdGroup(target, adGroupId)
   refuseIfNoKeywords(state)
   const twin = state.criteria.some(
@@ -291,6 +297,7 @@ async function planAddAdGroupNegative(target: GoogleAdsTarget, adGroupId: string
       }),
     ),
   ]
+  refuseIfBlocking(account, blocked, 'ad group')
   return {
     service: 'adGroupCriteria',
     operations: [{ create: { adGroup: `customers/${target.customerId}/adGroups/${adGroupId}`, negative: true, keyword } }],
@@ -304,7 +311,7 @@ async function planAddAdGroupNegative(target: GoogleAdsTarget, adGroupId: string
   }
 }
 
-async function planAddCampaignNegative(target: GoogleAdsTarget, campaignId: string, keyword: Keyword): Promise<EditPlan> {
+async function planAddCampaignNegative(account: AdsAccount, target: GoogleAdsTarget, campaignId: string, keyword: Keyword): Promise<EditPlan> {
   const [campaigns, negatives, keywords] = await Promise.all([
     searchGoogleAds({ ...target, query: `SELECT campaign.id, campaign.name, campaign.status FROM campaign WHERE campaign.id = ${campaignId}` }),
     searchGoogleAds({
@@ -325,6 +332,7 @@ async function planAddCampaignNegative(target: GoogleAdsTarget, campaignId: stri
   const isTwin = (row: GoogleAdsRow) => sameText(row.campaignCriterion?.keyword?.text, keyword.text) && matchTypeOf(row.campaignCriterion?.keyword?.matchType) === keyword.matchType
   if (negatives.some(isTwin)) throw new EditRefused('That negative keyword is already on this campaign')
   const blocked = [...new Set(keywords.flatMap(row => (row.adGroupCriterion?.keyword?.text && negativeBlocks(keyword, row.adGroupCriterion.keyword.text) ? [row.adGroupCriterion.keyword.text] : [])))]
+  refuseIfBlocking(account, blocked, 'campaign')
   return {
     service: 'campaignCriteria',
     operations: [{ create: { campaign: `customers/${target.customerId}/campaigns/${campaignId}`, negative: true, keyword } }],
@@ -346,10 +354,10 @@ async function planAddCampaignNegative(target: GoogleAdsTarget, campaignId: stri
   }
 }
 
-function planAddNegative(target: GoogleAdsTarget, edit: Extract<AdsEdit, { kind: 'addNegative' }>): Promise<EditPlan> {
+function planAddNegative(account: AdsAccount, target: GoogleAdsTarget, edit: Extract<AdsEdit, { kind: 'addNegative' }>): Promise<EditPlan> {
   const keyword: Keyword = { text: edit.text, matchType: edit.matchType }
   const scopeId = digits(edit.scopeId)
-  return edit.scope === 'campaign' ? planAddCampaignNegative(target, scopeId, keyword) : planAddAdGroupNegative(target, scopeId, keyword)
+  return edit.scope === 'campaign' ? planAddCampaignNegative(account, target, scopeId, keyword) : planAddAdGroupNegative(account, target, scopeId, keyword)
 }
 
 async function planSetAdFinalUrl(account: AdsAccount, target: GoogleAdsTarget, edit: Extract<AdsEdit, { kind: 'setAdFinalUrl' }>): Promise<EditPlan> {
@@ -406,7 +414,7 @@ function plan(account: AdsAccount, target: GoogleAdsTarget, edit: AdsEdit): Prom
     case 'removeKeyword':
       return planRemoveKeyword(target, edit)
     case 'addNegative':
-      return planAddNegative(target, edit)
+      return planAddNegative(account, target, edit)
     case 'setAdFinalUrl':
       return planSetAdFinalUrl(account, target, edit)
   }
