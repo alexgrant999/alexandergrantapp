@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ADS_RANGES, type AdsMetrics, type AdsRange, type AdsStatus } from '@/types/ads'
+import { JumpSelect } from './JumpSelect'
 import { RefreshButton } from './RefreshButton'
 import { RANGE_LABEL, money, onePlace, percent, when, whole } from './format'
 
@@ -20,6 +21,11 @@ export const TD_NUM = `${TD} text-right tabular-nums whitespace-nowrap`
 export const ROW = 'border-b border-[#1e1e2e] last:border-0'
 // From md up the name column stays put while the figures scroll under it.
 export const FIRST = 'md:sticky md:left-0 md:z-10'
+// The same at every width, for a name column kept narrow on phones.
+export const STICKY = 'sticky left-0 z-10'
+// A campaign or ad group name that opens it. It keeps the row's own colour so a column of names stays quiet,
+// and the after: box makes the tap target 44px tall inside a py-3 cell without making the row taller.
+export const NAME_LINK = `relative rounded underline decoration-[#6b6b8a] underline-offset-4 hover:text-[#8b85ff] hover:decoration-[#8b85ff] after:absolute after:inset-x-0 after:-inset-y-3 ${FOCUS}`
 
 export type Tone = 'good' | 'bad' | 'waiting' | 'plain'
 export const TONE: Record<Tone, string> = {
@@ -31,18 +37,42 @@ export const TONE: Record<Tone, string> = {
 
 export const STATUS_WORD: Record<AdsStatus, string> = { ENABLED: 'On', PAUSED: 'Paused', REMOVED: 'Removed' }
 
-export const METRIC_HEADS = ['Cost', 'Clicks', 'Cost per click', 'Times shown', 'Click rate', 'Conversions', 'Conversion value'] as const
+// Money and what came of it first, then how the clicks got there. Every table uses this order.
+export const METRIC_HEADS = ['Cost', 'Clicks', 'Conversions', 'Conversion value', 'Cost per click', 'Times shown', 'Click rate'] as const
 
 export function metricValues(metrics: AdsMetrics, currency: string): string[] {
   return [
     money(metrics.cost, currency),
     whole(metrics.clicks),
+    onePlace(metrics.conversions),
+    money(metrics.conversionValue, currency),
     money(metrics.avgCpc, currency),
     whole(metrics.impressions),
     percent(metrics.ctr),
-    onePlace(metrics.conversions),
-    money(metrics.conversionValue, currency),
   ]
+}
+
+/** The same seven columns, in the same order, for tables whose headings sort. */
+export const METRIC_COLUMNS = [
+  { key: 'cost', label: 'Cost', value: (m: AdsMetrics) => m.cost },
+  { key: 'clicks', label: 'Clicks', value: (m: AdsMetrics) => m.clicks },
+  { key: 'conversions', label: 'Conversions', value: (m: AdsMetrics) => m.conversions },
+  { key: 'conversionValue', label: 'Conversion value', value: (m: AdsMetrics) => m.conversionValue },
+  { key: 'avgCpc', label: 'Cost per click', value: (m: AdsMetrics) => m.avgCpc },
+  { key: 'impressions', label: 'Times shown', value: (m: AdsMetrics) => m.impressions },
+  { key: 'ctr', label: 'Click rate', value: (m: AdsMetrics) => m.ctr },
+] as const
+export type MetricKey = (typeof METRIC_COLUMNS)[number]['key']
+
+/** What each metric column sorts on, for any row that carries metrics. Spread it into a table's sort values. */
+export const metricSort: Record<MetricKey, (row: { metrics: AdsMetrics }) => number | null> = {
+  cost: row => row.metrics.cost,
+  clicks: row => row.metrics.clicks,
+  avgCpc: row => row.metrics.avgCpc,
+  impressions: row => row.metrics.impressions,
+  ctr: row => row.metrics.ctr,
+  conversions: row => row.metrics.conversions,
+  conversionValue: row => row.metrics.conversionValue,
 }
 
 export function MetricHeads() {
@@ -92,17 +122,18 @@ export function ErrorPanel({ error }: { error: string }) {
     <div className={`${PANEL} px-6 py-8`}>
       <p className={`text-sm font-semibold ${TONE.bad}`}>The figures could not be read</p>
       <p className={`mt-1 max-w-prose text-sm ${TEXT}`}>{error}</p>
-      <p className={`mt-1 max-w-prose text-sm ${MUTED}`}>Nothing in Google Ads has changed. Refresh to try again.</p>
+      <p className={`mt-1 max-w-prose text-sm ${MUTED}`}>Nothing in Google Ads has changed.</p>
       <div className="mt-5">
-        <RefreshButton />
+        <RefreshButton label="Try again" />
       </div>
     </div>
   )
 }
 
-export function RangeSwitcher({ range, hrefFor }: { range: AdsRange; hrefFor: (range: AdsRange) => string }) {
+/** The seven ranges as direct links. Wide screens only: on a phone it is a strip to hunt through sideways. */
+export function RangeLinks({ range, hrefFor, className = '' }: { range: AdsRange; hrefFor: (range: AdsRange) => string; className?: string }) {
   return (
-    <nav aria-label="Date range" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border border-[#1e1e2e] bg-[#16161f] p-1">
+    <nav aria-label="Date range" className={`max-w-full gap-1 overflow-x-auto rounded-xl border border-[#1e1e2e] bg-[#16161f] p-1 ${className}`}>
       {ADS_RANGES.map(option => {
         const active = option === range
         return (
@@ -110,7 +141,7 @@ export function RangeSwitcher({ range, hrefFor }: { range: AdsRange; hrefFor: (r
             key={option}
             href={hrefFor(option)}
             aria-current={active ? 'true' : undefined}
-            className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-4 text-sm transition-colors ${FOCUS} ${
+            className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm transition-colors ${FOCUS} ${
               active ? `bg-[#6c63ff]/20 font-semibold ${TEXT}` : `${MUTED} hover:bg-[#1e1e2e] hover:text-[#e8e8f0]`
             }`}
           >
@@ -119,6 +150,23 @@ export function RangeSwitcher({ range, hrefFor }: { range: AdsRange; hrefFor: (r
         )
       })}
     </nav>
+  )
+}
+
+/** The same choice as one labelled menu, for narrow screens. */
+export function RangeSelect({ range, hrefFor }: { range: AdsRange; hrefFor: (range: AdsRange) => string }) {
+  return <JumpSelect label="Dates" value={hrefFor(range)} options={ADS_RANGES.map(option => ({ label: RANGE_LABEL[option], href: hrefFor(option) }))} />
+}
+
+/** A menu on a phone, direct links from 56rem of room. Needs an @container ancestor. */
+export function RangeSwitcher({ range, hrefFor }: { range: AdsRange; hrefFor: (range: AdsRange) => string }) {
+  return (
+    <>
+      <div className="w-full @4xl:hidden">
+        <RangeSelect range={range} hrefFor={hrefFor} />
+      </div>
+      <RangeLinks range={range} hrefFor={hrefFor} className="hidden @4xl:inline-flex" />
+    </>
   )
 }
 

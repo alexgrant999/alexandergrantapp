@@ -503,7 +503,7 @@ export async function applyAdsEdit(key: string, edit: AdsEdit): Promise<AdsResul
       // Outside a Server Action there is no cache to clear.
     }
     const warnings = confirmed ? planned.preview.warnings : [...planned.preview.warnings, 'Google accepted the change, but reading it back did not show it yet. Check the Changes tab before trying again']
-    return { ok: true, data: { ...planned.preview, warnings, appliedAt } }
+    return { ok: true, data: { ...planned.preview, warnings, appliedAt, verified: confirmed } }
   } catch (err) {
     return fail(err)
   } finally {

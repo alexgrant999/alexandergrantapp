@@ -1,8 +1,8 @@
 import crypto from 'node:crypto'
 import { unstable_cache } from 'next/cache'
-import { ADS_CACHE_TAG, adGroupIdFromUtmContent, findAdsAccount, getAdGroupLookup } from '@/lib/services/ads-report'
+import { ADS_CACHE_TAG, adGroupIdFromUtmContent, asksForScope, findAdsAccount, getAdGroupLookup } from '@/lib/services/ads-report'
 import { localParts, shiftDate } from '@/lib/time'
-import type { AdsRange, AdsResult, AdsVisitorRow, AdsVisitors } from '@/types/ads'
+import type { AdsRange, AdsResult, AdsScope, AdsScopeInfo, AdsVisitorRow, AdsVisitors } from '@/types/ads'
 
 /**
  * What people who clicked an ad did on the site: Google Analytics for the figures, Microsoft
@@ -157,7 +157,8 @@ export function ga4Requests(range: AdsRange, host: string, today: string = local
     { ...base, dimensions, metrics: [{ name: 'sessions' }], dimensionFilter: { andGroup: { expressions: [...paid, exact('eventName', BOOKING_EVENT)] } } },
     {
       ...base,
-      dimensions: [{ name: 'landingPage' }, { name: 'pagePath' }],
+      // The ad group tag rides along so these pages can be narrowed to a selection like the rows are.
+      dimensions: [{ name: 'landingPage' }, { name: 'pagePath' }, { name: 'sessionManualAdContent' }],
       metrics: [{ name: 'sessions' }],
       dimensionFilter: { andGroup: { expressions: [...paid, exact('eventName', 'page_view')] } },
       orderBys: sessionsDesc,
@@ -250,12 +251,19 @@ function searchTermsByRow(report: Ga4Report | undefined): Map<string, string> {
   )
 }
 
-/** The contract's rows, most sessions first. */
-export function mapVisitorRows(reports: Ga4Report[], lookup: AdGroupLookup | null): AdsVisitorRow[] {
+/** Whether a utm_content value names one of the given ad groups. */
+function namesOneOf(adContent: string | undefined, lookup: AdGroupLookup | null, adGroupIds: ReadonlySet<string>): boolean {
+  const adGroupId = adGroupIdFromUtmContent(ga4Value(adContent), lookup?.tags)
+  return adGroupId !== null && adGroupIds.has(adGroupId)
+}
+
+/** The contract's rows, most sessions first. With `adGroupIds`, only the rows whose tag names one of those ad groups. */
+export function mapVisitorRows(reports: Ga4Report[], lookup: AdGroupLookup | null, adGroupIds: ReadonlySet<string> | null = null): AdsVisitorRow[] {
   const reachedBooking = sessionsByRow(reports[1])
   const booked = sessionsByRow(reports[2])
   const searchTerms = searchTermsByRow(reports[4])
   return (reports[0]?.rows ?? [])
+    .filter(row => adGroupIds === null || namesOneOf(row.dimensionValues?.[1]?.value, lookup, adGroupIds))
     .map(row => {
       const dims = (row.dimensionValues ?? []).map(d => d.value ?? '')
       const key = dims.join('\n')
@@ -280,10 +288,11 @@ export function mapVisitorRows(reports: Ga4Report[], lookup: AdGroupLookup | nul
     .sort((a, b) => b.sessions - a.sessions)
 }
 
-/** Pages seen in paid sessions other than the one the session landed on, most sessions first. */
-export function mapNextPages(report: Ga4Report | undefined): { path: string; sessions: number }[] {
+/** Pages seen in paid sessions other than the one the session landed on, most sessions first. Narrowed the same way as the rows. */
+export function mapNextPages(report: Ga4Report | undefined, lookup: AdGroupLookup | null = null, adGroupIds: ReadonlySet<string> | null = null): { path: string; sessions: number }[] {
   const byPath = new Map<string, number>()
   for (const row of report?.rows ?? []) {
+    if (adGroupIds !== null && !namesOneOf(row.dimensionValues?.[2]?.value, lookup, adGroupIds)) continue
     const landing = row.dimensionValues?.[0]?.value ?? ''
     const path = ga4Value(row.dimensionValues?.[1]?.value)
     // The landing page arrives with its query string, the page path without.
@@ -376,41 +385,75 @@ const cachedGa4 = unstable_cache(
     const reports = await fetchGa4Reports(propertyId, ga4Requests(range, host), await ga4AccessToken(account))
     return { reports, fetchedAt: new Date().toISOString() }
   },
-  ['ga4-ads-visitors'],
+  ['ga4-ads-visitors-2'],
   { tags: [ADS_CACHE_TAG], revalidate: GA4_CACHE_SECONDS },
 )
 
+/** A selection resolved against the account, with the ad groups in it. */
+export interface VisitorSelection {
+  scope: AdsScopeInfo
+  adGroupIds: readonly string[]
+}
+
+/**
+ * `selection` is null for the whole account, and 'unreadable' when one was asked for but Google Ads
+ * could not be read to resolve it. Analytics knows a visit's ad group only by the tag in its
+ * utm_content, so the rows are narrowed when at least one visit in the range names an ad group.
+ * Otherwise they stay account-wide and a note says so.
+ */
 export function buildVisitors(
   reports: Ga4Report[],
   fetchedAt: string,
   lookup: AdGroupLookup | null,
   clarity: { projectId: string | null; insights: { label: string; value: string }[] | null },
+  selection: VisitorSelection | 'unreadable' | null = null,
 ): AdsVisitors {
-  const rows = mapVisitorRows(reports, lookup)
+  const all = reports[0]?.rows ?? []
+  const placed = (row: NonNullable<Ga4Report['rows']>[number]) => adGroupIdFromUtmContent(ga4Value(row.dimensionValues?.[1]?.value), lookup?.tags) !== null
+  const separable = selection !== null && selection !== 'unreadable' && selection.adGroupIds.length > 0 && all.some(placed)
+  const adGroupIds = separable ? new Set(selection.adGroupIds) : null
+  const covers = !separable ? 'account' : selection.scope.adGroupId !== null ? 'adGroup' : 'campaign'
+  const thing = covers === 'adGroup' ? 'ad group' : 'campaign'
+
+  const rows = mapVisitorRows(reports, lookup, adGroupIds)
   const recordingsUrl = clarityRecordingsUrl(clarity.projectId)
   const notes: string[] = []
-  if (rows.length === 0) notes.push('Google Analytics has no visits from Google ads in this range')
+  if (selection === 'unreadable') notes.push('Google Ads could not be read to find the selection, so these are all paid visits')
+  else if (selection !== null && !separable) {
+    const what = selection.scope.adGroupId !== null ? 'ad group' : 'campaign'
+    notes.push(`Google Analytics cannot tell this ${what}'s visits from the rest, because none of the visits in this range carry an ad group tag. These are all paid visits`)
+  }
+  if (separable) {
+    const untagged = all.filter(row => !placed(row)).reduce((sum, row) => sum + num(row.metricValues?.[0]?.value), 0)
+    if (rows.length === 0) notes.push(`Google Analytics has no visits tagged with this ${thing} in this range`)
+    if (untagged > 0) notes.push(`${untagged} paid ${untagged === 1 ? 'visit' : 'visits'} in this range carried no ad group tag, so ${untagged === 1 ? 'it' : 'they'} could not be placed and ${untagged === 1 ? 'is' : 'are'} left out`)
+    if (all.length >= ROW_LIMIT) notes.push(`Only the ${ROW_LIMIT} busiest rows were read from Google Analytics, so a quiet ${thing} can be missing visits`)
+  } else if (rows.length === 0) notes.push('Google Analytics has no visits from Google ads in this range')
   if (rows.length > 0 && rows.every(row => row.searchTerm === null)) {
     notes.push('The typed search is blank because Google Analytics was linked to Google Ads on 13 December 2026. It fills in for visits after that, where Google shares it')
   }
   notes.push('Google Analytics counts days on its own clock (Los Angeles time), so a day here can differ a little from the same day in Google Ads')
-  if (recordingsUrl) notes.push('Clarity cannot be opened already filtered. On its recordings page, add the filters Source: google and Medium: cpc to see paid visits')
-  if (clarity.insights) notes.push(clarity.insights.length > 0 ? `The Clarity figures cover paid visits over the last ${CLARITY_DAYS} days, whatever range is chosen above` : `Clarity has no paid visits on record for the last ${CLARITY_DAYS} days`)
-  return { rows, nextPages: mapNextPages(reports[3]), clarity: { recordingsUrl, insights: clarity.insights }, notes, fetchedAt }
+  if (clarity.insights) notes.push(clarity.insights.length > 0 ? `The Clarity figures cover ${separable ? 'all ' : ''}paid visits over the last ${CLARITY_DAYS} days, whatever ${separable ? 'is selected and whatever ' : ''}range is chosen above` : `Clarity has no paid visits on record for the last ${CLARITY_DAYS} days`)
+  return { rows, nextPages: mapNextPages(reports[3], lookup, adGroupIds), clarity: { recordingsUrl, insights: clarity.insights }, notes, covers, fetchedAt }
 }
 
-export async function getAdsVisitors(key: string, range: AdsRange): Promise<AdsResult<AdsVisitors>> {
+/**
+ * What paid visitors did, for the account or narrowed to a campaign or ad group. `covers` says which
+ * the rows are: a selection Analytics cannot separate comes back account-wide, with a note.
+ */
+export async function getAdsVisitors(key: string, range: AdsRange, scope?: AdsScope): Promise<AdsResult<AdsVisitors>> {
   const account = findAdsAccount(key)
   if (!account) return { ok: false, error: 'Unknown account' }
-  if (!account.ga4PropertyId || !account.appHost) return { ok: false, error: 'Visitor data is not connected for this account' }
+  if (!account.ga4PropertyId || !account.appHost) return { ok: false, error: 'Google Analytics is not connected for this account, so there is nothing to show about its visitors' }
   if (!ga4ServiceAccount()) return { ok: false, error: ERROR_SENTENCES.not_connected }
   try {
     const [{ reports, fetchedAt }, lookup, insights] = await Promise.all([
       cachedGa4(account.ga4PropertyId, account.appHost, range, Math.floor(Date.now() / (GA4_CACHE_SECONDS * 1000))),
-      getAdGroupLookup(key, range),
+      getAdGroupLookup(key, range, scope),
       clarityInsights(account.clarityProjectId),
     ])
-    return { ok: true, data: buildVisitors(reports, fetchedAt, lookup, { projectId: account.clarityProjectId, insights }) }
+    const selection = lookup === null ? (asksForScope(scope) ? 'unreadable' : null) : lookup.scope ? { scope: lookup.scope, adGroupIds: lookup.adGroupIds } : null
+    return { ok: true, data: buildVisitors(reports, fetchedAt, lookup, { projectId: account.clarityProjectId, insights }, selection) }
   } catch (err) {
     if (!(err instanceof VisitorError)) console.error('[ads-visitors] failed:', err instanceof Error ? err.message : 'unknown error')
     return { ok: false, error: ERROR_SENTENCES[err instanceof VisitorError ? err.kind : 'failed'] }

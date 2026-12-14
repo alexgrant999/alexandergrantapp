@@ -1,11 +1,13 @@
 import Link from 'next/link'
-import type { AdsAccountSummary, AdsRange, AdsResult } from '@/types/ads'
+import type { AdsAccountRef, AdsAccountSummary, AdsOverviewCard, AdsRange, AdsResult } from '@/types/ads'
+import { RefreshButton } from './RefreshButton'
 import { RANGE_WORDS, customerId, money, onePlace, whole } from './format'
+import { adsHref } from './params'
 import { EmptyPanel, ErrorPanel, FOCUS, Freshness, MUTED, PANEL, RangeSwitcher, TEXT, TONE } from './ui'
 
-export function OverviewView({ range, result }: { range: AdsRange; result: AdsResult<AdsAccountSummary[]> }) {
-  const summaries = result.ok ? result.data : []
-  const oldest = summaries.map(s => s.fetchedAt).sort()[0]
+export function OverviewView({ range, result }: { range: AdsRange; result: AdsResult<AdsOverviewCard[]> }) {
+  const cards = result.ok ? result.data : []
+  const oldest = cards.flatMap(card => (card.ok ? [card.summary.fetchedAt] : [])).sort()[0]
 
   return (
     <div className="@container p-4 lg:p-8">
@@ -19,21 +21,23 @@ export function OverviewView({ range, result }: { range: AdsRange; result: AdsRe
 
       {!result.ok && <ErrorPanel error={result.error} />}
 
-      {result.ok && summaries.length === 0 && (
+      {result.ok && cards.length === 0 && (
         <EmptyPanel title="No accounts are connected">
           An account shows up here once its Google Ads customer number is set up for this dashboard.
         </EmptyPanel>
       )}
 
       {oldest && (
-        <>
-          <div className="mb-5">
-            <Freshness fetchedAt={oldest} />
-          </div>
-          <ul className="grid max-w-5xl grid-cols-1 gap-5 @3xl:grid-cols-2">
-            {summaries.map(summary => <AccountCard key={summary.account.key} summary={summary} range={range} />)}
-          </ul>
-        </>
+        <div className="mb-5">
+          <Freshness fetchedAt={oldest} />
+        </div>
+      )}
+      {cards.length > 0 && (
+        <ul className="grid max-w-5xl grid-cols-1 gap-5 @3xl:grid-cols-2">
+          {cards.map(card =>
+            card.ok ? <AccountCard key={card.summary.account.key} summary={card.summary} range={range} /> : <FailedCard key={card.account.key} account={card.account} error={card.error} />,
+          )}
+        </ul>
       )}
     </div>
   )
@@ -43,10 +47,11 @@ function AccountCard({ summary, range }: { summary: AdsAccountSummary; range: Ad
   const { account, totals, enabledCampaigns, dailyBudget } = summary
   const running = enabledCampaigns > 0
   const rows: [string, string][] = [
+    ['Conversions, as Google counts them', onePlace(totals.conversions)],
+    ['Cost per conversion', money(totals.conversions > 0 ? totals.cost / totals.conversions : null, account.currency)],
+    ['Conversion value, as Google counts it', money(totals.conversionValue, account.currency)],
     ['Clicks', whole(totals.clicks)],
     ['Average cost per click', money(totals.avgCpc, account.currency)],
-    ['Conversions', onePlace(totals.conversions)],
-    ['Conversion value, as Google counts it', money(totals.conversionValue, account.currency)],
     ['Campaigns switched on', whole(enabledCampaigns)],
     ['Daily budget across them', running ? money(dailyBudget, account.currency) : 'None'],
   ]
@@ -56,7 +61,7 @@ function AccountCard({ summary, range }: { summary: AdsAccountSummary; range: Ad
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className={`text-lg font-semibold ${TEXT}`}>
           <Link
-            href={`/dashboard/ads/${account.key}?range=${range}`}
+            href={adsHref({ accountKey: account.key, range, tab: 'campaigns' })}
             className={`rounded after:absolute after:inset-0 after:rounded-2xl ${FOCUS}`}
           >
             {account.name}
@@ -78,6 +83,24 @@ function AccountCard({ summary, range }: { summary: AdsAccountSummary; range: Ad
           </div>
         ))}
       </dl>
+    </li>
+  )
+}
+
+/** An account whose figures could not be read keeps its place, with the service's own sentence and a way to try again. */
+function FailedCard({ account, error }: { account: AdsAccountRef; error: string }) {
+  return (
+    <li className={`${PANEL} min-w-0 p-6`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className={`text-lg font-semibold ${TEXT}`}>{account.name}</h2>
+        <p className={`text-sm ${TONE.bad}`}>Could not be read</p>
+      </div>
+      <p className={`mt-0.5 text-sm ${MUTED}`}>Account {customerId(account.customerId)}, in {account.currency}</p>
+      <p className={`mt-5 max-w-prose text-sm ${TEXT}`}>{error}</p>
+      <p className={`mt-1 max-w-prose text-sm ${MUTED}`}>Nothing in Google Ads has changed. The other accounts are not affected.</p>
+      <div className="mt-5">
+        <RefreshButton label={`Try ${account.name} again`} />
+      </div>
     </li>
   )
 }

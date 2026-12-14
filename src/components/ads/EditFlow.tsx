@@ -1,10 +1,12 @@
 'use client'
+import Link from 'next/link'
 import { createContext, useContext, useEffect, useRef, useState, useTransition } from 'react'
 import { applyAdsEditAction, previewAdsEditAction } from '@/app/dashboard/ads/actions'
 import { KEYWORD_MAX_CHARS, KEYWORD_MAX_WORDS, adsKeywordTextSchema } from '@/lib/validators/ads'
 import type { AdsEdit, AdsEditPreview, AdsEditReceipt, AdsMatchType } from '@/types/ads'
 import { customerId, when } from './format'
-import { FIELD, FOCUS, LABEL, MUTED, TEXT, TONE } from './ui'
+import { adsHref, type AdsNav } from './params'
+import { FIELD, FOCUS, LABEL, LINK, MUTED, TEXT, TONE } from './ui'
 
 /** What a button asks to change, with the names the form needs to describe it. Plain data, so server-rendered tables can pass it. */
 export type EditIntent =
@@ -32,6 +34,13 @@ const MATCH_OPTIONS: [AdsMatchType, string][] = [
   ['BROAD', 'Broad: anything Google thinks is related'],
 ]
 
+// Google matches a negative literally: no close wordings, no plurals, nothing it thinks is related.
+const NEGATIVE_MATCH_OPTIONS: [AdsMatchType, string][] = [
+  ['EXACT', 'Exact: blocks only this search, word for word'],
+  ['PHRASE', 'Phrase: blocks searches that contain this phrase, in this order'],
+  ['BROAD', 'Broad: blocks searches that contain all of these words, in any order'],
+]
+
 const PRIMARY = `inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-[#8b85ff] px-4 text-sm font-semibold text-[#0a0a0f] transition-opacity hover:opacity-90 aria-disabled:cursor-progress aria-disabled:opacity-60 ${FOCUS} focus-visible:ring-offset-2 focus-visible:ring-offset-[#16161f]`
 const QUIET = `inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-[#1e1e2e] px-4 text-sm font-semibold text-[#e8e8f0] transition-colors hover:bg-[#252535] ${FOCUS}`
 
@@ -43,6 +52,18 @@ function title(intent: EditIntent): string {
     case 'removeKeyword': return `Remove the keyword "${intent.text}"`
     case 'addNegative': return 'Stop ads showing for a search'
     case 'setAdFinalUrl': return `Change where the ad in ${intent.adGroupName} sends people`
+  }
+}
+
+/** The last button before Google is changed says what it does and where. */
+function confirmLabel(edit: AdsEdit, accountName: string): string {
+  switch (edit.kind) {
+    case 'addKeyword': return `Add keyword in ${accountName}`
+    case 'replaceKeyword': return `Replace keyword in ${accountName}`
+    case 'setKeywordStatus': return edit.status === 'PAUSED' ? `Pause keyword in ${accountName}` : `Switch keyword on in ${accountName}`
+    case 'removeKeyword': return `Remove keyword in ${accountName}`
+    case 'addNegative': return `Exclude from this ${edit.scope === 'campaign' ? 'campaign' : 'ad group'} in ${accountName}`
+    case 'setAdFinalUrl': return `Change landing page in ${accountName}`
   }
 }
 
@@ -102,8 +123,9 @@ const EditContext = createContext<((intent: EditIntent) => void) | null>(null)
  * Holds the one edit dialog for a tab. It lives above the tables so the receipt stays on screen when the
  * refreshed table no longer has the row, or the button, the change started from.
  */
-export function EditProvider({ account, children }: { account: Account; children: React.ReactNode }) {
+export function EditProvider({ account, nav, children }: { account: Account; nav?: AdsNav; children: React.ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const form = useRef<HTMLFormElement>(null)
   const [intent, setIntent] = useState<EditIntent | null>(null)
   const [run, setRun] = useState(0)
   const [step, setStep] = useState<Step>({ name: 'form' })
@@ -113,8 +135,10 @@ export function EditProvider({ account, children }: { account: Account; children
   const current = useRef(0)
 
   // The button that had focus is gone once the step changes, so focus moves to the dialog itself, never onto Confirm.
+  // Coming back to the form, it goes to the first field.
   useEffect(() => {
     if (step.name !== 'form') dialog.current?.focus()
+    else form.current?.querySelector<HTMLElement>('input:not([type=radio]), select')?.focus()
   }, [step])
 
   function preview(edit: AdsEdit) {
@@ -149,6 +173,12 @@ export function EditProvider({ account, children }: { account: Account; children
 
   const close = () => dialog.current?.close()
 
+  function backToEdit() {
+    if (pending) return
+    setError('')
+    setStep({ name: 'form' })
+  }
+
   return (
     <EditContext.Provider value={open}>
       {children}
@@ -165,10 +195,12 @@ export function EditProvider({ account, children }: { account: Account; children
           <>
             <h2 id="ads-edit-title" className="text-lg font-semibold break-words">{title(intent)}</h2>
 
-            {step.name === 'form' && hasFields(intent) && (
+            {/* The form stays mounted through the confirm step, hidden, so Back to edit finds the draft as it was left. */}
+            {step.name !== 'done' && hasFields(intent) && (
               <form
                 key={run}
-                className="mt-4 flex flex-col gap-4"
+                ref={form}
+                className={`mt-4 flex-col gap-4 ${step.name === 'form' ? 'flex' : 'hidden'}`}
                 onSubmit={event => {
                   event.preventDefault()
                   if (pending) return
@@ -180,7 +212,7 @@ export function EditProvider({ account, children }: { account: Account; children
               >
                 <Fields intent={intent} />
                 <p className={`text-sm ${MUTED}`}>Next, Google checks this and shows what it would do. Nothing changes until you confirm.</p>
-                <Problem error={error} />
+                <Problem error={step.name === 'form' ? error : ''} unchanged />
                 <div className="flex flex-wrap gap-3">
                   <button type="submit" aria-disabled={pending} className={PRIMARY}>{pending ? 'Checking with Google…' : 'Check with Google'}</button>
                   <button type="button" onClick={close} className={QUIET}>Cancel</button>
@@ -191,7 +223,7 @@ export function EditProvider({ account, children }: { account: Account; children
             {step.name === 'form' && !hasFields(intent) && (
               <div className="mt-4 flex flex-col gap-4">
                 <p className={`text-sm ${MUTED}`} role="status">{pending ? 'Checking with Google. Nothing has changed.' : ''}</p>
-                <Problem error={error} />
+                <Problem error={error} unchanged />
                 <div className="flex flex-wrap gap-3">
                   {error && !pending && <button type="button" onClick={() => preview(toEdit(intent, null))} className={PRIMARY}>Try again</button>}
                   <button type="button" onClick={close} className={QUIET}>Cancel</button>
@@ -223,8 +255,9 @@ export function EditProvider({ account, children }: { account: Account; children
                     }}
                     className={PRIMARY}
                   >
-                    {pending ? 'Sending to Google…' : `Confirm, change ${account.name}`}
+                    {pending ? 'Sending to Google…' : confirmLabel(step.edit, account.name)}
                   </button>
+                  {hasFields(intent) && <button type="button" onClick={backToEdit} className={QUIET}>Back to edit</button>}
                   <button
                     type="button"
                     onClick={() => {
@@ -240,13 +273,37 @@ export function EditProvider({ account, children }: { account: Account; children
 
             {step.name === 'done' && (
               <div className="mt-4 flex flex-col gap-4">
-                <p className={`text-sm font-semibold ${TONE.good}`} role="status">
-                  Done. Google accepted this in {account.name} on {when(step.receipt.appliedAt)}, New York time.
+                {step.receipt.verified ? (
+                  <p className={`text-sm font-semibold ${TONE.good}`} role="status">
+                    Done. Google accepted this in {account.name} on {when(step.receipt.appliedAt)}, New York time.
+                  </p>
+                ) : (
+                  <p className={`text-sm font-semibold ${TONE.waiting}`} role="status">
+                    Google accepted the change. It has not shown up in a read yet.
+                  </p>
+                )}
+                <Outcome preview={step.receipt} labels={step.receipt.verified ? ['Before', 'Now'] : ['Before', 'Asked for']} />
+                {step.receipt.warnings.length > 0 && (
+                  <ul className={`flex flex-col gap-1 text-sm ${TONE.waiting}`}>
+                    {step.receipt.warnings.map(warning => <li key={warning}>{warning}</li>)}
+                  </ul>
+                )}
+                <p className={`text-sm ${MUTED}`}>
+                  {step.receipt.verified
+                    ? 'The figures behind this have been read again, so the table shows the change.'
+                    : `Google took it in ${account.name} on ${when(step.receipt.appliedAt)}, New York time, but reading the account back did not show it. The table may still show the old state. The Changes tab lists it once Google has recorded it.`}
                 </p>
-                <Outcome preview={step.receipt} applied />
-                <p className={`text-sm ${MUTED}`}>The figures behind this have been read again, so the table shows the change.</p>
-                <div>
+                <div className="flex flex-wrap items-center gap-3">
                   <button type="button" onClick={close} className={QUIET}>Close</button>
+                  {!step.receipt.verified && (
+                    <Link
+                      href={adsHref({ accountKey: account.key, range: nav?.range ?? '7d', tab: 'changes', scope: nav?.scope })}
+                      onClick={close}
+                      className={`inline-flex min-h-11 items-center text-sm ${LINK}`}
+                    >
+                      Open the Changes tab
+                    </Link>
+                  )}
                 </div>
               </div>
             )}
@@ -257,11 +314,17 @@ export function EditProvider({ account, children }: { account: Account; children
   )
 }
 
-function Problem({ error }: { error: string }) {
-  return <p className={`text-sm empty:-mt-4 ${TONE.bad}`} aria-live="assertive">{error}</p>
+/** The service's own sentence. unchanged is for the steps where nothing has been sent yet, so a refusal reads as one. */
+function Problem({ error, unchanged = false }: { error: string; unchanged?: boolean }) {
+  return (
+    <p className={`text-sm empty:-mt-4 ${TONE.bad}`} aria-live="assertive">
+      {error && unchanged && <span className="block font-semibold">Google Ads was not changed.</span>}
+      {error}
+    </p>
+  )
 }
 
-function Outcome({ preview, applied = false }: { preview: AdsEditPreview; applied?: boolean }) {
+function Outcome({ preview, labels = ['Now', 'After'] }: { preview: AdsEditPreview; labels?: [string, string] }) {
   return (
     <div>
       <p className="text-sm font-medium break-words">{preview.summary}</p>
@@ -269,13 +332,13 @@ function Outcome({ preview, applied = false }: { preview: AdsEditPreview; applie
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           {preview.before !== null && (
             <>
-              <dt className={MUTED}>{applied ? 'Before' : 'Now'}</dt>
+              <dt className={MUTED}>{labels[0]}</dt>
               <dd className="break-words">{preview.before}</dd>
             </>
           )}
           {preview.after !== null && (
             <>
-              <dt className={MUTED}>{applied ? 'Now' : 'After'}</dt>
+              <dt className={MUTED}>{labels[1]}</dt>
               <dd className="break-words">{preview.after}</dd>
             </>
           )}
@@ -313,11 +376,14 @@ function Fields({ intent }: { intent: EditIntent }) {
         </p>
       )}
       <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">How closely a search has to match</span>
+        <span className="text-sm font-medium">{negative ? 'Which searches to block' : 'How closely a search has to match'}</span>
         <select name="matchType" defaultValue={negative ? 'EXACT' : intent.matchType} className={`${FIELD} cursor-pointer`}>
-          {MATCH_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {(negative ? NEGATIVE_MATCH_OPTIONS : MATCH_OPTIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
+      {negative && (
+        <p className={`-mt-2 text-sm ${MUTED}`}>Google reads an exclusion literally. Plurals and other close wordings of it still get through, so exclude those separately if they matter.</p>
+      )}
       {negative && (
         <fieldset className="flex flex-col gap-1">
           <legend className={`mb-1 ${LABEL}`}>Where to exclude it</legend>
