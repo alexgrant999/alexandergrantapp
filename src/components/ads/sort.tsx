@@ -59,10 +59,11 @@ export function SortHead<K extends string>({
       <button
         type="button"
         onClick={() => onSort(sortKey, numeric ? 'desc' : 'asc')}
-        className={`inline-flex min-h-11 cursor-pointer items-end gap-1.5 rounded-lg px-3 py-3 ${numeric ? 'text-right' : 'text-left'} ${LABEL} ${FOCUS} ${active ? 'text-[#e8e8f0]' : 'hover:text-[#e8e8f0]'}`}
+        className={`relative inline-flex min-h-11 cursor-pointer items-end rounded-lg px-3 py-3 ${numeric ? 'text-right' : 'text-left'} ${LABEL} ${FOCUS} ${active ? 'text-[#e8e8f0]' : 'hover:text-[#e8e8f0]'}`}
       >
         {label}
-        {active ? <Arrow size={12} aria-hidden="true" className="mb-0.5 shrink-0" /> : <span className="w-3 shrink-0" />}
+        {/* The arrow sits in the right padding, so a heading is no wider sorted than unsorted and eleven of them fit. */}
+        {active && <Arrow size={10} aria-hidden="true" className="absolute right-0.5 bottom-3.5" />}
         <span className="sr-only">{active ? `, sorted ${sort.dir === 'asc' ? 'lowest or A first' : 'highest or Z first'}, press to reverse` : ', press to sort'}</span>
       </button>
     </th>
