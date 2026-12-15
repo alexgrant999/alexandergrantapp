@@ -25,8 +25,8 @@ import type { AdsEdit, AdsEditConfirmation, AdsEditPreview, AdsEditReceipt, AdsM
  * except a replace, which is a remove and an add that land together or not at all.
  *
  * The three changes that touch spending carry more: the preview says what the account could then
- * spend, a client's account asks for its word before anything that lets it spend more and is held
- * under its ceiling, and pausing or lowering is never held back by either.
+ * spend, and a client's account asks for its word before anything that lets it spend more. There is
+ * no limit on the amount: what the account may spend is Alex's call, not this app's.
  */
 
 /** A reason this edit will not be sent, already in words Alex can read. */
@@ -452,15 +452,6 @@ function spendSentence(account: AdsAccount, beforeMicros: number, afterMicros: n
   return `This account could then spend up to ${after} a day, ${moneyWords(account, Math.abs(afterMicros - beforeMicros))} ${afterMicros > beforeMicros ? 'more' : 'less'} than now.`
 }
 
-/** Holds an account under its ceiling. Only ever called for a change that raises what it may spend. */
-function refuseOverCeiling(account: AdsAccount, afterMicros: number): void {
-  if (account.dailySpendCeiling === null) return
-  const ceilingMicros = Math.round(account.dailySpendCeiling * 1_000_000)
-  if (afterMicros > ceilingMicros) {
-    throw new EditRefused(`Not changed. ${account.name} could then spend up to ${moneyWords(account, afterMicros)} a day, and this dashboard may not take it above ${moneyWords(account, ceilingMicros)} a day`)
-  }
-}
-
 async function planSetCampaignStatus(account: AdsAccount, target: GoogleAdsTarget, edit: Extract<AdsEdit, { kind: 'setCampaignStatus' }>): Promise<EditPlan> {
   const campaignId = digits(edit.campaignId)
   if (edit.status !== 'ENABLED' && edit.status !== 'PAUSED') throw new EditRefused('That change could not be read')
@@ -474,12 +465,8 @@ async function planSetCampaignStatus(account: AdsAccount, target: GoogleAdsTarge
     throw new EditRefused('That campaign has ended, so it cannot be switched on here. Give it a new end date in Google Ads first')
   }
   const daily = row.campaignBudget?.period === 'DAILY'
-  if (on && !daily && account.dailySpendCeiling !== null) {
-    throw new EditRefused(`That campaign's budget is not a daily one, so it cannot be checked against what ${account.name} may spend. It is not switched on from here`)
-  }
   const before = dailySpendMicros(rows)
   const after = dailySpendMicros(rows, { campaignId, status: edit.status })
-  if (after > before) refuseOverCeiling(account, after)
   const budgetWords = daily ? `, ${moneyWords(account, Number(row.campaignBudget?.amountMicros ?? 0) || 0)} a day` : ''
   return {
     service: 'campaigns',
@@ -520,9 +507,6 @@ async function planSetAdGroupStatus(account: AdsAccount, target: GoogleAdsTarget
   }
 }
 
-const BUDGET_FLOOR_MICROS = 1_000_000
-const BUDGET_MAX_TIMES = 10
-
 async function planSetCampaignBudget(account: AdsAccount, target: GoogleAdsTarget, edit: Extract<AdsEdit, { kind: 'setCampaignBudget' }>): Promise<EditPlan> {
   const campaignId = digits(edit.campaignId)
   const rows = await readCampaigns(target)
@@ -537,14 +521,9 @@ async function planSetCampaignBudget(account: AdsAccount, target: GoogleAdsTarge
   const newMicros = Math.round(edit.dailyBudget * 100) * 10_000
   if (!Number.isSafeInteger(currentMicros) || !Number.isSafeInteger(newMicros)) throw new EditRefused('That change could not be read')
   if (newMicros === currentMicros) throw new EditRefused('That is the budget as it already stands, so nothing would change')
-  if (newMicros < BUDGET_FLOOR_MICROS) throw new EditRefused(`A daily budget cannot go below ${moneyWords(account, BUDGET_FLOOR_MICROS)} here. Pause the campaign instead`)
-  if (newMicros > currentMicros * BUDGET_MAX_TIMES) {
-    throw new EditRefused(`That is more than ten times the budget as it stands (${moneyWords(account, currentMicros)} a day). Raise it in smaller steps`)
-  }
   const raising = newMicros > currentMicros
   const before = dailySpendMicros(rows)
   const after = dailySpendMicros(rows, { campaignId, amountMicros: newMicros })
-  if (after > before) refuseOverCeiling(account, after)
   const resourceName = `customers/${target.customerId}/campaignBudgets/${budgetId[2]}`
   return {
     service: 'campaignBudgets',
