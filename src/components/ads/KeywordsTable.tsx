@@ -13,7 +13,10 @@ const MATCH_WORD: Record<AdsKeywordRow['matchType'], string> = { EXACT: 'Exact m
 
 // The name column stays put at every width, narrower on a phone so the figures still have room beside it.
 const NAME = `${STICKY} bg-[#16161f] shadow-[1px_0_0_#1e1e2e]`
-const NAME_WIDTH = 'min-w-[9.5rem] max-w-[11rem] break-words md:min-w-[13rem] md:max-w-[22rem]'
+// From md up the Change column stays at the right edge, so it is in reach however narrow the window is.
+// A phone has no room for two pinned columns, so there it scrolls with the figures.
+const PINNED_RIGHT = 'md:sticky md:right-0 md:z-10 bg-[#16161f] md:shadow-[-1px_0_0_#1e1e2e]'
+const NAME_WIDTH = 'min-w-[9.5rem] max-w-[11rem] break-words md:min-w-[11rem] md:max-w-[22rem]'
 
 // A name that opens its campaign or ad group, as in the Campaigns table, but 44px tall in its own right for cells where two sit together.
 const TALL_LINK = `inline-flex min-h-11 items-center after:hidden ${NAME_LINK}`
@@ -107,7 +110,7 @@ export function KeywordsTable({ keywords, adGroups, currency, nav }: { keywords:
           <td className={`${TD} whitespace-nowrap ${keyword.qualityScore === null ? MUTED : qualityTone(keyword.qualityScore)}`}>
             {keyword.qualityScore === null ? 'Not rated yet' : `${keyword.qualityScore} out of 10`}
           </td>
-          <td className="px-1 py-0 align-top whitespace-nowrap">
+          <td className={`px-1 py-0 align-top whitespace-nowrap ${PINNED_RIGHT}`}>
             {keyword.status !== 'REMOVED' && (
               <button
                 type="button"
@@ -174,7 +177,7 @@ export function KeywordsTable({ keywords, adGroups, currency, nav }: { keywords:
             <SortHead label="Status" sortKey="status" sort={sort} onSort={toggle} />
             {METRIC_COLUMNS.map(column => <SortHead key={column.key} label={column.label} sortKey={column.key} sort={sort} onSort={toggle} numeric />)}
             <SortHead label="Quality score" sortKey="quality" sort={sort} onSort={toggle} />
-            <th scope="col" className={TH}>Change</th>
+            <th scope="col" className={`${TH} ${PINNED_RIGHT}`}>Change</th>
           </tr>
         </thead>
         {flat ? (
