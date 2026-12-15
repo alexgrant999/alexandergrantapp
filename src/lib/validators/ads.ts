@@ -4,7 +4,7 @@ import { ADS_RANGES, ADS_TABS } from '@/types/ads'
 // These read URL values, where a missing or mistyped one should land on the default page, not an error.
 export const adsRangeSchema = z.enum(ADS_RANGES).catch('7d')
 
-export const adsTabSchema = z.enum(ADS_TABS).catch('campaigns')
+export const adsTabSchema = z.enum(ADS_TABS).catch('summary')
 
 /** The shape of an account key only. Whether the account exists is the service's answer ("Unknown account"). */
 export const adsAccountKeySchema = z

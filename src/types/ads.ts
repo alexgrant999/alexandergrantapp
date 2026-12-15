@@ -6,7 +6,8 @@
 export const ADS_RANGES = ['today', 'yesterday', '7d', '30d', 'month', 'last-month', 'all'] as const
 export type AdsRange = (typeof ADS_RANGES)[number]
 
-export const ADS_TABS = ['campaigns', 'search-terms', 'keywords', 'ads', 'pages', 'visitors', 'changes'] as const
+// 'summary' replaced 'campaigns' on 2026-12-15: an account opens on its figures, graphs and campaigns. An old ?tab=campaigns link lands on it.
+export const ADS_TABS = ['summary', 'search-terms', 'keywords', 'ads', 'pages', 'visitors', 'changes'] as const
 export type AdsTab = (typeof ADS_TABS)[number]
 
 export type AdsStatus = 'ENABLED' | 'PAUSED' | 'REMOVED'
@@ -47,6 +48,8 @@ export interface AdsCampaignRow {
   dailyBudget: number | null
   /** YYYY-MM-DD, null when it has no end date. */
   endDate: string | null
+  /** True when the dashboard may change the daily budget: a daily budget this campaign does not share with another. */
+  budgetEditable: boolean
   metrics: AdsMetrics
 }
 
@@ -177,6 +180,11 @@ export type AdsEdit =
   | { kind: 'addNegative'; scope: 'adGroup' | 'campaign'; scopeId: string; text: string; matchType: AdsMatchType }
   /** Changes where one ad sends people. Google reviews the ad again afterwards. */
   | { kind: 'setAdFinalUrl'; adGroupId: string; adId: string; finalUrl: string }
+  // Added 2026-12-15. These three change what an account may spend, so they carry the guards described on AdsEditPreview.
+  | { kind: 'setCampaignStatus'; campaignId: string; status: 'ENABLED' | 'PAUSED' }
+  | { kind: 'setAdGroupStatus'; adGroupId: string; status: 'ENABLED' | 'PAUSED' }
+  /** A new average daily budget in the account currency, for a campaign whose budget is daily and not shared. */
+  | { kind: 'setCampaignBudget'; campaignId: string; dailyBudget: number }
 
 /** What an edit would do, checked with Google (validate only) but not applied. */
 export interface AdsEditPreview {
@@ -186,6 +194,23 @@ export interface AdsEditPreview {
   after: string | null
   /** Things worth knowing before confirming, for example "Google will review this ad again". */
   warnings: string[]
+  /** One plain sentence on what the change does to spending, for example "This account could then spend up to $62.41 a day, $20.00 more than now." Null when spending is unaffected. */
+  spendChange: string | null
+  /**
+   * The word the person must type to confirm, null when none is needed. Set on a client's account
+   * when the change lets it spend more (switching a campaign or ad group on, raising a budget).
+   */
+  confirmWord: string | null
+}
+
+/**
+ * What comes back with a confirmation, so the service can refuse a stale or unconfirmed one:
+ * `before` is the preview's own `before`, and the change is refused with "check it again" when the
+ * account no longer matches it. `word` is what the person typed when the preview asked for one.
+ */
+export interface AdsEditConfirmation {
+  before: string | null
+  word: string | null
 }
 
 export interface AdsEditReceipt extends AdsEditPreview {
@@ -277,3 +302,91 @@ export interface AdsScopeInfo {
 
 /** One card on the overview. A failed read keeps its card, with the service's own sentence. */
 export type AdsOverviewCard = { ok: true; summary: AdsAccountSummary } | { ok: false; account: AdsAccountRef; error: string }
+
+// ---------------------------------------------------------------------------
+// Added 2026-12-15: one screen for every campaign in every account, with a verdict on each,
+// graphs by day, and campaign, ad group and budget changes.
+// ---------------------------------------------------------------------------
+
+/** What an account counts as a result. 'calls' are calls booked on this site that came from an ad. 'purchases' are the purchases Google reports for the account's own purchase action. */
+export type AdsOutcomeKind = 'calls' | 'purchases'
+
+export interface AdsOutcome {
+  kind: AdsOutcomeKind
+  /** Null when the figure could not be read (for example the bookings table was unreachable). */
+  count: number | null
+  /** What Google values the purchases at. Always null for calls. */
+  value: number | null
+}
+
+export type AdsVerdict = 'not-working' | 'too-early' | 'working' | 'not-running'
+
+/**
+ * The verdict rules, per account. A verdict always covers the last 30 complete days, whatever
+ * range the figures show, and the first rule that matches wins:
+ *  1. not-running: Google says the campaign is paused, removed, ended, not started or unable to serve. Limited by budget still counts as running.
+ *  2. too-early: shown on fewer than minDaysShown days, or the outcome could not be read.
+ *  3. working: at least minOutcomes outcomes, and (calls) spend per call at or under maxCostPerCall, or (purchases) value at least minValuePerDollar times spend.
+ *  4. not-working: (calls) spent at least spendWithNothing with no calls, or at least minOutcomes calls costing more than maxCostPerCall each.
+ *     (purchases) spent at least spendWithNothing over at least clicksWithNothing clicks with no purchases, or at least minOutcomes purchases worth less than minValuePerDollar times spend.
+ *  5. too-early: everything else.
+ */
+export interface AdsVerdictRules {
+  minDaysShown: number
+  minOutcomes: number
+  spendWithNothing: number
+  /** Purchases only. */
+  clicksWithNothing: number | null
+  /** Calls only. */
+  maxCostPerCall: number | null
+  /** Purchases only. */
+  minValuePerDollar: number | null
+}
+
+/** One campaign on the all-campaigns screen. */
+export interface AdsBoardCampaign {
+  account: AdsAccountRef
+  /** Figures for the range the screen shows. Every campaign that is not removed is listed, including paused ones nobody saw. */
+  campaign: AdsCampaignRow
+  /** Outcomes for the range the screen shows. */
+  outcome: AdsOutcome
+  /** Its ad groups, figures for the same range. Empty for Performance Max. */
+  adGroups: AdsAdGroupRow[]
+  verdict: AdsVerdict
+  /** One line of evidence in plain words: "Paused", "Shown on 3 days so far", "0 calls from $512.40", "4 purchases worth 3.1 times the spend". */
+  reason: string
+}
+
+/** One day of one account or campaign. Days with nothing are present with zeros. */
+export interface AdsDailyPoint {
+  /** YYYY-MM-DD in the account's time zone. */
+  date: string
+  cost: number
+  clicks: number
+  impressions: number
+  /** Booked calls or purchases that day, null when they could not be read. */
+  outcomes: number | null
+  /** True for today, which is not over yet. */
+  partial: boolean
+}
+
+export interface AdsSeries {
+  outcomeKind: AdsOutcomeKind
+  /** Oldest first. The days of the range shown, capped at the last 90. For 'today', 'yesterday' and 'all' it is the last 30 complete days plus today, and `title` says so. */
+  days: AdsDailyPoint[]
+  /** For example "Last 7 days" or "Last 30 days (the range above is too short to chart)". */
+  title: string
+}
+
+/** One account on the all-campaigns screen. A failed read keeps its place, named, with the service's sentence. */
+export type AdsBoardAccount =
+  | { ok: true; account: AdsAccountRef; totals: AdsMetrics; outcome: AdsOutcome; rules: AdsVerdictRules; series: AdsSeries }
+  | { ok: false; account: AdsAccountRef; error: string }
+
+export interface AdsBoard {
+  range: AdsRange
+  fetchedAt: string
+  accounts: AdsBoardAccount[]
+  /** Every campaign of every account that could be read. The screen sorts and filters them. */
+  campaigns: AdsBoardCampaign[]
+}

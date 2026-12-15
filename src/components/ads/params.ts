@@ -15,7 +15,7 @@ export function readRange(value: Param): AdsRange {
 
 export function readTab(value: Param): AdsTab {
   const parsed = adsTabSchema.safeParse(first(value))
-  return parsed.success ? parsed.data : 'campaigns'
+  return parsed.success ? parsed.data : 'summary'
 }
 
 function readId(value: Param): string | null {
