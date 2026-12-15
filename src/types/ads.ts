@@ -168,8 +168,8 @@ export type AdsResult<T> = { ok: true; data: T } | { ok: false; error: string }
 export type AdsMatchType = 'EXACT' | 'PHRASE' | 'BROAD'
 
 /**
- * Every change the dashboard can make in Google Ads. Nothing else is possible: no budgets, bids,
- * campaign or ad group status, and no removal of ads.
+ * Every change the dashboard can make in Google Ads. Nothing else is possible: no bids, no new
+ * campaigns or ad groups, and nothing is ever removed except a keyword.
  */
 export type AdsEdit =
   | { kind: 'addKeyword'; adGroupId: string; text: string; matchType: AdsMatchType }

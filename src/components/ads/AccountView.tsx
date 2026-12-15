@@ -1,8 +1,9 @@
 import Link from 'next/link'
-import { ADS_TABS, type AdsAccountRef, type AdsAccountReport, type AdsChangeRow, type AdsRange, type AdsResult, type AdsScope, type AdsScopeInfo, type AdsTab, type AdsVisitors } from '@/types/ads'
+import { ADS_TABS, type AdsAccountRef, type AdsAccountReport, type AdsChangeRow, type AdsRange, type AdsResult, type AdsScope, type AdsScopeInfo, type AdsSeries, type AdsTab, type AdsVisitors } from '@/types/ads'
 import { AdCards } from './AdCards'
 import { CampaignsTable } from './CampaignsTable'
 import { ChangesTable } from './ChangesTable'
+import { OutcomeChart, SpendChart } from './charts'
 import { EditProvider } from './EditFlow'
 import { JumpSelect } from './JumpSelect'
 import { KeywordsTable } from './KeywordsTable'
@@ -11,12 +12,12 @@ import { RefreshButton } from './RefreshButton'
 import { SearchTermsTable } from './SearchTermsTable'
 import { SpendToReview } from './SpendToReview'
 import { VisitorsView } from './VisitorsView'
-import { RANGE_LABEL, RANGE_WORDS, customerId, money, onePlace, percent, whole } from './format'
+import { RANGE_WORDS, customerId, money, onePlace, percent, whole } from './format'
 import { adsHref, type AdsNav } from './params'
 import { EmptyPanel, ErrorPanel, FOCUS, Freshness, LINK, MUTED, PANEL, RangeLinks, RangeSelect, TEXT, TONE } from './ui'
 
 const TAB_LABEL: Record<AdsTab, string> = {
-  campaigns: 'Campaigns',
+  summary: 'Summary',
   'search-terms': 'Search terms',
   keywords: 'Keywords',
   ads: 'Ads',
@@ -25,9 +26,19 @@ const TAB_LABEL: Record<AdsTab, string> = {
   changes: 'Changes',
 }
 
+// How the line under the heading starts, before it says where and when.
+const SHOWING: Record<AdsTab, string> = {
+  summary: 'What was spent and what came of it',
+  'search-terms': 'What people searched before clicking an ad',
+  keywords: 'Keywords',
+  ads: 'Ads',
+  pages: 'Pages the ads send people to',
+  visitors: 'What people did on the site after clicking an ad',
+  changes: 'Latest 100 changes in 14 days',
+}
+
 function counts(report: AdsAccountReport): Partial<Record<AdsTab, number>> {
   return {
-    campaigns: report.campaigns.length,
     'search-terms': report.searchTerms.length,
     keywords: report.keywords.length,
     ads: report.ads.length,
@@ -36,7 +47,7 @@ function counts(report: AdsAccountReport): Partial<Record<AdsTab, number>> {
 }
 
 // A text link with a 44px tap target that does not push the lines around it apart.
-const STEP = `relative after:absolute after:inset-x-0 after:-inset-y-3 ${LINK}`
+const STEP = `relative after:absolute after:inset-x-0 after:-inset-y-3.5 ${LINK}`
 
 interface Props {
   account: AdsAccountRef
@@ -50,9 +61,13 @@ interface Props {
   /** Fetched by the page only when its tab is the one showing. */
   visitors?: AdsResult<AdsVisitors>
   changes?: AdsResult<AdsChangeRow[]>
+  /** The days behind the Summary graphs. Data is null when an ad group is selected, which has no graph. */
+  series?: AdsResult<AdsSeries | null>
+  /** False when the account has no Analytics connection, so Visitors is shown as unavailable instead of as a link. */
+  visitorsConnected?: boolean
 }
 
-export function AccountView({ account, range, tab, requested, mistyped = false, result, visitors, changes }: Props) {
+export function AccountView({ account, range, tab, requested, mistyped = false, result, visitors, changes, series, visitorsConnected = true }: Props) {
   const asked = requested.campaignId !== null || requested.adGroupId !== null
   const info = result.ok ? result.data.scope : null
   // With a report, links keep what it resolved to. Without one the names are unknown, so links keep what was asked for.
@@ -63,40 +78,59 @@ export function AccountView({ account, range, tab, requested, mistyped = false, 
   const wholeAccount = adsHref({ ...nav, tab, scope: null })
   const rangeHref = (option: AdsRange) => adsHref({ ...nav, range: option, tab })
   const independent = tab === 'visitors' || tab === 'changes'
+  // The tab being read stays a link even when unavailable, so its own message has somewhere to live.
+  const off = (option: AdsTab) => option === 'visitors' && !visitorsConnected && tab !== 'visitors'
 
   return (
     <div className="@container p-4 lg:p-8">
       <Trail account={account} range={range} tab={tab} info={info} wholeAccount={wholeAccount} />
 
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0 flex-1 basis-80">
-          <h1 className={`text-2xl font-bold ${TEXT}`}>{account.name}</h1>
-          <p className={`mt-1 text-sm ${MUTED}`}>
-            Google Ads account {customerId(account.customerId)}.{fixedDates ? '' : ` Figures are for ${RANGE_WORDS[range]}, in ${account.currency}.`}
-          </p>
-          <Selection info={info} asked={asked || mistyped} readable={asked} failed={!result.ok} requested={requested} wholeAccount={wholeAccount} campaignHref={info ? adsHref({ ...nav, tab, scope: { campaignId: info.campaignId } }) : ''} />
-        </div>
-        <div className="hidden @4xl:block">
-          {fixedDates ? <FixedDates range={range} boxed /> : <RangeLinks range={range} hrefFor={rangeHref} className="inline-flex" />}
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <h1 className={`min-w-0 flex-1 basis-80 text-2xl font-bold break-words ${TEXT}`}>{info ? (info.adGroupName ?? info.campaignName) : account.name}</h1>
+        {!fixedDates && (
+          <div className="hidden @4xl:block">
+            <RangeLinks range={range} hrefFor={rangeHref} className="inline-flex" />
+          </div>
+        )}
+      </div>
+      <div className="mb-5">
+        <Showing
+          account={account}
+          range={range}
+          tab={tab}
+          info={info}
+          campaignHref={info ? adsHref({ ...nav, tab, scope: { campaignId: info.campaignId } }) : ''}
+          wholeAccount={wholeAccount}
+        />
+        <Unresolved asked={asked || mistyped} readable={asked} resolved={info !== null} failed={!result.ok} requested={requested} wholeAccount={wholeAccount} />
       </div>
 
-      <div className="mb-5 grid grid-cols-2 items-start gap-3 @4xl:hidden">
+      <div className={`mb-5 grid items-start gap-3 @4xl:hidden ${fixedDates ? 'grid-cols-1' : 'grid-cols-2'}`}>
         <JumpSelect
           label="Report"
           value={adsHref({ ...nav, tab })}
           options={ADS_TABS.map(option => ({
-            label: count[option] === undefined ? TAB_LABEL[option] : `${TAB_LABEL[option]} (${whole(count[option])})`,
+            label: off(option) ? `${TAB_LABEL[option]} (not available for ${account.name})` : count[option] === undefined ? TAB_LABEL[option] : `${TAB_LABEL[option]} (${whole(count[option])})`,
             href: adsHref({ ...nav, tab: option }),
+            disabled: off(option),
           }))}
         />
-        {fixedDates ? <FixedDates range={range} /> : <RangeSelect range={range} hrefFor={rangeHref} />}
+        {!fixedDates && <RangeSelect range={range} hrefFor={rangeHref} />}
       </div>
 
       <nav aria-label="Reports for this account" className="mb-5 hidden gap-x-6 overflow-x-auto border-b border-[#1e1e2e] @4xl:flex">
         {ADS_TABS.map(option => {
           const active = option === tab
           const total = count[option]
+          if (off(option)) {
+            return (
+              <span key={option} className={`-mb-px inline-flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-1 text-sm ${MUTED}`}>
+                <span className="line-through decoration-[#6b6b8a]">{TAB_LABEL[option]}</span>
+                <span>not available</span>
+                <span className="sr-only">for {account.name}, which has no Google Analytics connection here</span>
+              </span>
+            )
+          }
           return (
             <Link
               key={option}
@@ -113,7 +147,6 @@ export function AccountView({ account, range, tab, requested, mistyped = false, 
         })}
       </nav>
 
-      {result.ok && !fixedDates && <Totals report={result.data} />}
       {result.ok && (
         <div className="mb-5">
           <Freshness fetchedAt={result.data.fetchedAt} />
@@ -131,7 +164,7 @@ export function AccountView({ account, range, tab, requested, mistyped = false, 
 
       <section aria-labelledby="ads-tab-title">
         <h2 id="ads-tab-title" className="sr-only">{TAB_LABEL[tab]}</h2>
-        {result.ok && !independent && <ReportTab report={result.data} tab={tab} nav={nav} />}
+        {result.ok && !independent && <ReportTab report={result.data} tab={tab} nav={nav} series={series} />}
         {tab === 'visitors' && visitors && (
           visitors.ok ? <VisitorsView visitors={visitors.data} nav={nav} /> : <EmptyPanel title="Visitor figures are not available">{visitors.error}</EmptyPanel>
         )}
@@ -169,63 +202,36 @@ function Trail({ account, range, tab, info, wholeAccount }: { account: AdsAccoun
   )
 }
 
-/** Says in plain words when the page covers less than the account, with the way back out. */
-function Selection({
-  info,
-  asked,
-  readable,
-  failed,
-  requested,
-  wholeAccount,
-  campaignHref,
-}: {
-  info: AdsScopeInfo | null
-  asked: boolean
-  /** False when the address value was not an id at all. */
-  readable: boolean
-  failed: boolean
-  requested: AdsScope
-  wholeAccount: string
-  campaignHref: string
-}) {
-  if (!asked) return null
-  const out = <Link href={wholeAccount} className={STEP}>Show the whole account</Link>
-  const line = 'mt-3 max-w-prose text-sm leading-6'
-
-  if (info) {
-    return (
-      <p className={`${line} ${TEXT}`}>
-        Showing only <strong className="font-semibold">{info.adGroupName ?? info.campaignName}</strong>
-        {info.adGroupName === null ? `, a ${info.channel} campaign. ` : <>, an ad group in <Link href={campaignHref} className={STEP}>{info.campaignName}</Link>. </>}
-        {out}
-      </p>
-    )
-  }
-  if (failed) {
-    return readable ? <p className={`${line} ${TEXT}`}>Narrowed to one {requested.adGroupId ? 'ad group' : 'campaign'}. {out}</p> : null
-  }
-  return <p className={`${line} ${MUTED}`}>The campaign or ad group in the address is not in this account for these dates, so this is the whole account.</p>
+/** One line under the heading: which report, of what, for when. Narrowed, it ends with the one way back to the whole account. */
+function Showing({ account, range, tab, info, campaignHref, wholeAccount }: { account: AdsAccountRef; range: AdsRange; tab: AdsTab; info: AdsScopeInfo | null; campaignHref: string; wholeAccount: string }) {
+  const dated = tab !== 'changes'
+  return (
+    <p className={`mt-1 max-w-[85ch] text-sm leading-6 ${MUTED}`}>
+      {SHOWING[tab]}
+      {info === null && (tab === 'changes' ? ' across the whole account' : ', across the whole account')}
+      {info !== null && info.adGroupName === null && `${dated ? ',' : ''} in this ${info.channel} campaign`}
+      {info !== null && info.adGroupName !== null && (
+        <>{dated ? ',' : ''} in this ad group of <Link href={campaignHref} className={STEP}>{info.campaignName}</Link></>
+      )}
+      {dated ? `, for ${RANGE_WORDS[range]}. ` : '. The dates chosen on the other reports do not apply here. '}
+      {info !== null && `${account.name}, `}Google Ads account <span className="whitespace-nowrap">{customerId(account.customerId)}</span>{dated ? `, in ${account.currency}` : ''}.
+      {info !== null && <> <Link href={wholeAccount} className={STEP}>Show the whole account</Link></>}
+    </p>
+  )
 }
 
-/** Stands where the date range goes on the Changes report, which Google keeps for 14 days whatever is chosen. */
-function FixedDates({ range, boxed = false }: { range: AdsRange; boxed?: boolean }) {
-  const rest = `Your choice, ${RANGE_LABEL[range]}, comes back on the other reports.`
-  if (boxed) {
-    return (
-      <p className={`max-w-md rounded-xl border border-[#1e1e2e] bg-[#16161f] px-4 py-3 text-sm ${MUTED}`}>
-        <strong className={`font-semibold ${TEXT}`}>Dates: last 14 days, always.</strong> {rest}
+/** For an address whose campaign or ad group could not be shown: says so, with the way out where there is one. */
+function Unresolved({ asked, readable, resolved, failed, requested, wholeAccount }: { asked: boolean; /** False when the address value was not an id at all. */ readable: boolean; resolved: boolean; failed: boolean; requested: AdsScope; wholeAccount: string }) {
+  if (!asked || resolved) return null
+  const line = 'mt-3 max-w-prose text-sm leading-6'
+  if (failed) {
+    return readable ? (
+      <p className={`${line} ${TEXT}`}>
+        Narrowed to one {requested.adGroupId ? 'ad group' : 'campaign'}. <Link href={wholeAccount} className={STEP}>Show the whole account</Link>
       </p>
-    )
+    ) : null
   }
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <p className={`text-sm font-medium ${TEXT}`}>Dates</p>
-      <p className={`text-sm ${MUTED}`}>
-        <span className={`flex min-h-11 items-center font-semibold ${TEXT}`}>Last 14 days, always</span>
-        {rest}
-      </p>
-    </div>
-  )
+  return <p className={`${line} ${MUTED}`}>The campaign or ad group in the address is not in this account for these dates, so this is the whole account.</p>
 }
 
 /** What it cost and what came of it, first. How it got there (clicks, views) sits under, quieter. */
@@ -247,7 +253,7 @@ function Totals({ report }: { report: AdsAccountReport }) {
   ]
 
   return (
-    <div className={`${PANEL} mb-4 px-5 py-5`}>
+    <div className={`${PANEL} px-5 py-5`}>
       <dl className={`grid grid-cols-2 items-end gap-x-6 gap-y-4 ${counted.length > 0 ? '@2xl:grid-cols-5' : '@2xl:grid-cols-4'}`}>
         <div className="col-span-2 @2xl:col-span-1">
           <dt className={`text-sm ${MUTED}`}>Spent</dt>
@@ -276,20 +282,56 @@ function Totals({ report }: { report: AdsAccountReport }) {
   )
 }
 
-function ReportTab({ report, tab, nav }: { report: AdsAccountReport; tab: AdsTab; nav: AdsNav }) {
+/** The two graphs side by side, or one line saying why there are none. */
+function Graphs({ series, report, nav }: { series: AdsResult<AdsSeries | null> | undefined; report: AdsAccountReport; nav: AdsNav }) {
+  const info = report.scope
+  if (!series) return null
+  if (!series.ok) {
+    return <p className={`max-w-prose text-sm ${MUTED}`}><span className={`font-semibold ${TONE.bad}`}>The graphs could not be read.</span> {series.error} The figures and the campaigns below are not affected.</p>
+  }
+  if (series.data === null) {
+    return (
+      <p className={`max-w-prose text-sm ${MUTED}`}>
+        No graphs here: spend and results by day are kept for a whole account or one campaign, not for an ad group.
+        {info && <> <Link href={adsHref({ ...nav, tab: 'summary', scope: { campaignId: info.campaignId } })} className={STEP}>See the graphs for {info.campaignName}</Link></>}
+      </p>
+    )
+  }
+  const { days, title, outcomeKind } = series.data
+  return (
+    <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-2">
+      <div className={`${PANEL} min-w-0 px-5 py-4`}>
+        <SpendChart days={days} currency={report.account.currency} title={title} />
+      </div>
+      <div className={`${PANEL} min-w-0 px-5 py-4`}>
+        <OutcomeChart days={days} kind={outcomeKind} title={title} />
+      </div>
+    </div>
+  )
+}
+
+function ReportTab({ report, tab, nav, series }: { report: AdsAccountReport; tab: AdsTab; nav: AdsNav; series: AdsResult<AdsSeries | null> | undefined }) {
   const { account } = report
   const currency = account.currency
   const campaignIdByAdGroup = Object.fromEntries(report.adGroups.filter(group => group.status !== 'REMOVED' && group.takesKeywords).map(group => [group.id, group.campaignId]))
 
   return (
-    <EditProvider account={{ key: account.key, name: account.name, customerId: account.customerId }} nav={nav}>
-      {tab === 'campaigns' && (
+    <EditProvider account={{ key: account.key, name: account.name, customerId: account.customerId, currency }} nav={nav}>
+      {tab === 'summary' && (
+        <div className="flex flex-col gap-5">
+          <Totals report={report} />
+          <Graphs series={series} report={report} nav={nav} />
+          <div className="mt-3">
+            <CampaignsTable campaigns={report.campaigns} adGroups={report.adGroups} currency={currency} nav={nav} />
+          </div>
+        </div>
+      )}
+      {tab === 'search-terms' && (
         <>
           <SpendToReview terms={report.searchTerms} currency={currency} campaignIdByAdGroup={campaignIdByAdGroup} nav={nav} range={report.range} />
-          <CampaignsTable campaigns={report.campaigns} adGroups={report.adGroups} currency={currency} nav={nav} />
+          <SearchTermsTable terms={report.searchTerms} currency={currency} campaignIdByAdGroup={campaignIdByAdGroup} nav={nav} />
         </>
       )}
-      {tab === 'search-terms' && <SearchTermsTable terms={report.searchTerms} currency={currency} campaignIdByAdGroup={campaignIdByAdGroup} nav={nav} />}
       {tab === 'keywords' && <KeywordsTable keywords={report.keywords} adGroups={report.adGroups} currency={currency} nav={nav} />}
       {tab === 'ads' && <AdCards ads={report.ads} currency={currency} nav={nav} campaignIdByAdGroup={Object.fromEntries(report.adGroups.map(group => [group.id, group.campaignId]))} />}
       {tab === 'pages' && <LandingPagesTable pages={report.landingPages} currency={currency} nav={nav} />}

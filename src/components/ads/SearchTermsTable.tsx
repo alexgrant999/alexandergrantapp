@@ -17,6 +17,8 @@ const STATE_TONE: Record<AdsSearchTermRow['state'], string> = { ADDED: TONE.good
 // The name column stays put at every width, narrower on a phone so the figures still have room beside it.
 const NAME = `${STICKY} bg-[#16161f] shadow-[1px_0_0_#1e1e2e]`
 // A name that opens its campaign or ad group, as in the Campaigns table, but 44px tall in its own right for cells where two sit together.
+// From md up the Change column stays at the right edge, as in the Keywords table, so it is in reach when the figures scroll.
+const PINNED_RIGHT = 'md:sticky md:right-0 md:z-10 bg-[#16161f] md:shadow-[-1px_0_0_#1e1e2e]'
 const TALL_LINK = `inline-flex min-h-11 items-center after:hidden ${NAME_LINK}`
 
 const VALUES: Record<SortKey, (row: AdsSearchTermRow) => SortValue> = {
@@ -143,21 +145,21 @@ export function SearchTermsTable({ terms, currency, campaignIdByAdGroup, nav }: 
               <SortHead label="Clicks" sortKey="clicks" sort={sort} onSort={toggle} numeric />
               <SortHead label="Conversions" sortKey="conversions" sort={sort} onSort={toggle} numeric />
               <SortHead label="Conversion value" sortKey="conversionValue" sort={sort} onSort={toggle} numeric />
-              <th scope="col" className={TH}>Change</th>
+              <th scope="col" className={`${TH} ${PINNED_RIGHT}`}>Change</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(row => (
               <tr key={`${row.campaignName}:${row.adGroupId}:${row.term}:${row.matchedKeyword ?? ''}`} className={`${ROW} group transition-colors hover:bg-[#1a1a24]`}>
-                <th scope="row" className={`${TD} ${NAME} min-w-[9.5rem] max-w-[11rem] break-words text-left font-medium transition-colors group-hover:bg-[#1a1a24] md:min-w-[13rem] md:max-w-[22rem] ${TEXT}`}>{row.term}</th>
+                <th scope="row" className={`${TD} ${NAME} min-w-[9.5rem] max-w-[11rem] break-words text-left font-medium transition-colors group-hover:bg-[#1a1a24] md:min-w-[11rem] md:max-w-[22rem] ${TEXT}`}>{row.term}</th>
                 <td className={`${TD} max-w-[16rem] break-words ${row.matchedKeyword === null ? MUTED : TEXT}`}>{row.matchedKeyword ?? 'Not reported'}</td>
-                <td className="min-w-[11rem] px-3 py-0 align-top text-sm md:min-w-[18rem]">{where(row)}</td>
+                <td className="min-w-[9rem] max-w-[15rem] px-3 py-0 align-top text-sm">{where(row)}</td>
                 <td className={`${TD} whitespace-nowrap ${STATE_TONE[row.state]}`}>{STATE_WORD[row.state]}</td>
                 <td className={`${TD_NUM} ${TEXT}`}>{money(row.metrics.cost, currency)}</td>
                 <td className={`${TD_NUM} ${TEXT}`}>{whole(row.metrics.clicks)}</td>
                 <td className={`${TD_NUM} ${TEXT}`}>{onePlace(row.metrics.conversions)}</td>
                 <td className={`${TD_NUM} ${TEXT}`}>{money(row.metrics.conversionValue, currency)}</td>
-                <td className="px-1 py-0 align-top whitespace-nowrap">{actions(row)}</td>
+                <td className={`px-1 py-0 align-top whitespace-nowrap transition-colors group-hover:bg-[#1a1a24] ${PINNED_RIGHT}`}><span className="flex flex-col items-start">{actions(row)}</span></td>
               </tr>
             ))}
           </tbody>
@@ -165,7 +167,7 @@ export function SearchTermsTable({ terms, currency, campaignIdByAdGroup, nav }: 
       )}
 
       <p className={`mt-3 max-w-prose text-sm ${MUTED}`}>
-        Google only lists a search once enough people have made it, so the clicks and cost here can add up to less than the account totals above.
+        Google only lists a search once enough people have made it, so the clicks and cost here can add up to less than the totals on Summary.
       </p>
 
       {unreported && (

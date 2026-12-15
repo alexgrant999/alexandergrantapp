@@ -3,11 +3,11 @@ import type { AdsRange, AdsSearchTermRow } from '@/types/ads'
 import { EditButton } from './EditFlow'
 import { RANGE_WORDS, money, whole } from './format'
 import { adsHref, type AdsNav } from './params'
-import { LINK, MUTED, NAME_LINK, PANEL, TEXT } from './ui'
+import { MUTED, NAME_LINK, PANEL, TEXT } from './ui'
 
 /**
- * The searches that cost the most without a conversion, so the money most worth a look is on the
- * first screen. campaignIdByAdGroup follows the rule in SearchTermsTable: a row whose ad group is
+ * The searches that cost the most without a conversion, at the top of the Search terms report.
+ * campaignIdByAdGroup follows the rule in SearchTermsTable: a row whose ad group is
  * not in it (Performance Max, YouTube) cannot be excluded from here.
  */
 export function SpendToReview({
@@ -29,23 +29,17 @@ export function SpendToReview({
     .filter(row => row.state !== 'EXCLUDED' && row.metrics.conversions === 0 && row.metrics.cost > 0)
     .sort((a, b) => b.metrics.cost - a.metrics.cost || b.metrics.clicks - a.metrics.clicks)
     .slice(0, 5)
-  const allSearches = adsHref({ ...nav, tab: 'search-terms' })
 
   return (
-    <section aria-labelledby="spend-to-review" className={`${PANEL} mb-5 px-5 py-5`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h2 id="spend-to-review" className={`text-base font-semibold ${TEXT}`}>Spend to review</h2>
-        <Link href={allSearches} className={`relative text-sm after:absolute after:inset-x-0 after:-inset-y-3 ${LINK}`}>
-          See all {whole(terms.length)} searches
-        </Link>
-      </div>
+    <section aria-labelledby="spend-to-review" className={`${PANEL} mb-6 px-5 py-5`}>
+      <h3 id="spend-to-review" className={`text-base font-semibold ${TEXT}`}>Searches with spend and no conversions</h3>
 
       {rows.length === 0 ? (
-        <p className={`mt-1 max-w-prose text-sm ${MUTED}`}>Nothing to flag. No listed search spent money without a conversion {RANGE_WORDS[range]}.</p>
+        <p className={`mt-1 max-w-prose text-sm ${MUTED}`}>Nothing to flag. No search listed below spent money without a conversion {RANGE_WORDS[range]}.</p>
       ) : (
         <>
           <p className={`mt-1 max-w-prose text-sm ${MUTED}`}>
-            The searches that cost the most {RANGE_WORDS[range]} without a conversion. One costly click is a reason to look, not proof the search is wrong.
+            Up to five, the ones that cost the most {RANGE_WORDS[range]} without a conversion Google counted. One costly click is a reason to look, not proof the search is wrong.
           </p>
           <ul className="mt-3">
             {rows.map(row => {
@@ -89,7 +83,7 @@ export function SpendToReview({
 
       <div className={`border-t border-[#1e1e2e] pt-3 ${rows.length === 0 ? 'mt-3' : ''}`}>
         <p className={`max-w-prose text-sm ${MUTED}`}>
-          Drawn from up to 200 Search and 100 Performance Max searches, the ones with the most clicks. Google lists a search only once enough people have made it.
+          Limits: drawn only from the searches in the table below, which holds at most 200 from Search campaigns and 100 from Performance Max, the ones with the most clicks. Google lists a search only once enough people have made it, and searches already excluded are left out.
         </p>
       </div>
     </section>

@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, describe, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { assertOperationsAllowed, GoogleAdsError, mutateBody, type GoogleAdsOperation, type GoogleAdsRow } from '@/lib/services/google-ads'
+import { assertOperationsAllowed, GoogleAdsError, mutateBody, type GoogleAdsMutateService, type GoogleAdsOperation, type GoogleAdsRow } from '@/lib/services/google-ads'
 import { applyAdsEdit, editErrorMessage, hostAllowed, hostsInUse, keywordWords, negativeBlocks, previewAdsEdit } from '@/lib/services/ads-edit'
 import { adGroupTakesKeywords, adUrlEditable } from '@/lib/services/ads-report'
-import { adsEditSchema, adsFinalUrlSchema, adsKeywordTextSchema } from '@/lib/validators/ads'
+import { adsEditConfirmationSchema, adsEditSchema, adsFinalUrlSchema, adsKeywordTextSchema } from '@/lib/validators/ads'
 import type { AdsEdit } from '@/types/ads'
 
 const CID = '5605819790'
 const AD_GROUP = '204299130844'
 const KEYWORD_ID = '2011492965'
 const AD_ID = '833778365754'
+/** The confirmation for an edit whose preview had nothing before it and asked for no word. */
+const UNCHANGED = { before: null, word: null }
 
 describe('adsEditSchema', () => {
   const valid: AdsEdit[] = [
@@ -19,14 +21,17 @@ describe('adsEditSchema', () => {
     { kind: 'removeKeyword', adGroupId: AD_GROUP, keywordId: KEYWORD_ID },
     { kind: 'addNegative', scope: 'campaign', scopeId: '24594727086', text: 'free', matchType: 'BROAD' },
     { kind: 'setAdFinalUrl', adGroupId: AD_GROUP, adId: AD_ID, finalUrl: 'https://alexandergrant.app/dance-studio-software' },
+    { kind: 'setCampaignStatus', campaignId: '24594727086', status: 'ENABLED' },
+    { kind: 'setAdGroupStatus', adGroupId: AD_GROUP, status: 'PAUSED' },
+    { kind: 'setCampaignBudget', campaignId: '24594727086', dailyBudget: 27.5 },
   ]
 
   test('every kind of edit parses to itself', () => {
     for (const edit of valid) assert.deepEqual(adsEditSchema.parse(edit), edit, edit.kind)
   })
 
-  test('there is no kind beyond the six', () => {
-    for (const kind of ['setBudget', 'setCampaignStatus', 'setAdGroupStatus', 'removeAd', 'setBid', 'mutate', '']) {
+  test('there is no kind beyond the nine', () => {
+    for (const kind of ['setBudget', 'removeCampaign', 'removeAdGroup', 'removeAd', 'setBid', 'mutate', '']) {
       assert.equal(adsEditSchema.safeParse({ kind, adGroupId: AD_GROUP, campaignId: '1', status: 'PAUSED', amount: 100 }).success, false, kind)
     }
   })
@@ -48,6 +53,26 @@ describe('adsEditSchema', () => {
 
   test('a keyword can only be enabled or paused, never removed through status', () => {
     for (const status of ['REMOVED', 'enabled', '', undefined]) assert.equal(adsEditSchema.safeParse({ ...valid[2], status }).success, false, String(status))
+  })
+
+  test('a campaign and an ad group can only be switched on or paused, never removed', () => {
+    for (const status of ['REMOVED', 'paused', '', undefined]) {
+      assert.equal(adsEditSchema.safeParse({ ...valid[6], status }).success, false, String(status))
+      assert.equal(adsEditSchema.safeParse({ ...valid[7], status }).success, false, String(status))
+    }
+  })
+
+  test('a budget is a positive amount to the cent, and nothing else rides along', () => {
+    for (const ok of [1, 0.01, 42.41, 250, 100000]) assert.equal(adsEditSchema.safeParse({ ...valid[8], dailyBudget: ok }).success, true, String(ok))
+    for (const bad of [0, -5, 10.001, 100000.01, Number.NaN, Number.POSITIVE_INFINITY, '25', null, undefined]) assert.equal(adsEditSchema.safeParse({ ...valid[8], dailyBudget: bad }).success, false, String(bad))
+    assert.equal(adsEditSchema.safeParse({ ...valid[8], amountMicros: '1' }).success, false)
+    assert.equal(adsEditSchema.safeParse({ ...valid[8], period: 'CUSTOM_PERIOD' }).success, false)
+  })
+
+  test('a confirmation is the before text and the word, and nothing else', () => {
+    assert.deepEqual(adsEditConfirmationSchema.parse({ before: null, word: null }), { before: null, word: null })
+    assert.deepEqual(adsEditConfirmationSchema.parse({ before: 'Paused, $5.00 a day', word: 'Playday' }), { before: 'Paused, $5.00 a day', word: 'Playday' })
+    for (const bad of [undefined, null, {}, { before: null }, { before: 1, word: null }, { before: null, word: null, skip: true }, { before: null, word: 'x'.repeat(41) }]) assert.equal(adsEditConfirmationSchema.safeParse(bad).success, false, JSON.stringify(bad))
   })
 
   test('match type and scope are from their lists', () => {
@@ -159,7 +184,7 @@ describe('the mutate lock', () => {
   const criterion = `customers/${CID}/adGroupCriteria/${AD_GROUP}~${KEYWORD_ID}`
   const adGroup = `customers/${CID}/adGroups/${AD_GROUP}`
   const keyword = { text: 'class booking', matchType: 'EXACT' as const }
-  const refused = (service: 'adGroupCriteria' | 'campaignCriteria' | 'ads', ops: GoogleAdsOperation[], customer = CID) => assert.throws(() => assertOperationsAllowed(customer, service, ops), GoogleAdsError)
+  const refused = (service: GoogleAdsMutateService, ops: GoogleAdsOperation[], customer = CID) => assert.throws(() => assertOperationsAllowed(customer, service, ops), GoogleAdsError)
 
   test('the shapes ads-edit sends are allowed', () => {
     assertOperationsAllowed(CID, 'adGroupCriteria', [{ create: { adGroup, status: 'ENABLED', keyword } }])
@@ -192,6 +217,40 @@ describe('the mutate lock', () => {
       refused('adGroupCriteria', [{ update: { resourceName: name, status: 'PAUSED' }, updateMask: 'status' }])
     }
     refused('adGroupCriteria', [{ create: { adGroup: `customers/${CID}/campaignBudgets/1`, status: 'ENABLED', keyword } }])
+  })
+
+  const campaign = `customers/${CID}/campaigns/24594727086`
+  const budget = `customers/${CID}/campaignBudgets/16156114294`
+
+  test('a campaign and an ad group take a status, a budget takes an amount, one at a time', () => {
+    assertOperationsAllowed(CID, 'campaigns', [{ update: { resourceName: campaign, status: 'PAUSED' }, updateMask: 'status' }])
+    assertOperationsAllowed(CID, 'adGroups', [{ update: { resourceName: adGroup, status: 'ENABLED' }, updateMask: 'status' }])
+    assertOperationsAllowed(CID, 'campaignBudgets', [{ update: { resourceName: budget, amountMicros: '27500000' }, updateMask: 'amount_micros' }])
+    refused('campaigns', [{ update: { resourceName: campaign, status: 'PAUSED' }, updateMask: 'status' }], '8018971884')
+    refused('campaigns', [
+      { update: { resourceName: campaign, status: 'PAUSED' }, updateMask: 'status' },
+      { update: { resourceName: campaign, status: 'ENABLED' }, updateMask: 'status' },
+    ])
+  })
+
+  test('nothing is removed or created there, no other field is touched, and each name fits its service', () => {
+    refused('campaigns', [{ remove: campaign }])
+    refused('adGroups', [{ remove: adGroup }])
+    refused('campaignBudgets', [{ remove: budget }])
+    refused('campaigns', [{ create: { campaign, negative: true, keyword } }])
+    refused('adGroups', [{ create: { adGroup, status: 'ENABLED', keyword } }])
+    refused('campaigns', [{ update: { resourceName: campaign, status: 'REMOVED' }, updateMask: 'status' } as unknown as GoogleAdsOperation])
+    refused('adGroups', [{ update: { resourceName: adGroup, status: 'REMOVED' }, updateMask: 'status' } as unknown as GoogleAdsOperation])
+    refused('campaigns', [{ update: { resourceName: campaign, status: 'PAUSED', name: 'x' }, updateMask: 'status' } as unknown as GoogleAdsOperation])
+    refused('campaigns', [{ update: { resourceName: campaign, status: 'PAUSED' }, updateMask: 'status,name' } as unknown as GoogleAdsOperation])
+    refused('campaigns', [{ update: { resourceName: campaign, amountMicros: '1000000' }, updateMask: 'amount_micros' }])
+    refused('campaignBudgets', [{ update: { resourceName: budget, status: 'PAUSED' }, updateMask: 'status' }])
+    refused('campaigns', [{ update: { resourceName: adGroup, status: 'PAUSED' }, updateMask: 'status' }])
+    refused('adGroups', [{ update: { resourceName: campaign, status: 'PAUSED' }, updateMask: 'status' }])
+    refused('campaignBudgets', [{ update: { resourceName: campaign, amountMicros: '1000000' }, updateMask: 'amount_micros' }])
+    for (const amountMicros of ['0', '-1', '1.5', '', '1e9', ' 5', '9'.repeat(16)]) refused('campaignBudgets', [{ update: { resourceName: budget, amountMicros }, updateMask: 'amount_micros' }])
+    refused('campaignBudgets', [{ update: { resourceName: budget, amountMicros: 27500000 }, updateMask: 'amount_micros' } as unknown as GoogleAdsOperation])
+    refused('campaignBudgets', [{ update: { resourceName: budget, amountMicros: '1', period: 'CUSTOM_PERIOD' }, updateMask: 'amount_micros' } as unknown as GoogleAdsOperation])
   })
 
   test('nothing empty and nothing longer than a replace', () => {
@@ -290,7 +349,7 @@ describe('preview and apply, against a stand-in for Google', () => {
     const google = fakeGoogle()
     t.mock.method(globalThis, 'fetch', google.handler)
     const result = await previewAdsEdit('alexgrant', addKeyword)
-    assert.deepEqual(result, { ok: true, data: { summary: 'Add exact "pottery class booking" keyword to T2 studio booking software.', before: null, after: 'exact "pottery class booking"', warnings: [] } })
+    assert.deepEqual(result, { ok: true, data: { summary: 'Add exact "pottery class booking" keyword to T2 studio booking software.', before: null, after: 'exact "pottery class booking"', warnings: [], spendChange: null, confirmWord: null } })
     assert.equal(google.mutates.length, 1)
     assert.equal(google.mutates[0].body.validateOnly, true)
     assert.equal(google.mutates[0].body.partialFailure, false)
@@ -317,7 +376,7 @@ describe('preview and apply, against a stand-in for Google', () => {
   test('apply validates, then mutates once, then reads the change back', async t => {
     const google = fakeGoogle()
     t.mock.method(globalThis, 'fetch', google.handler)
-    const result = await applyAdsEdit('alexgrant', addKeyword)
+    const result = await applyAdsEdit('alexgrant', addKeyword, UNCHANGED)
     assert.equal(result.ok, true)
     assert.deepEqual(google.mutates.map(m => m.body.validateOnly), [true, false])
     assert.deepEqual(google.mutates[0].body.operations, google.mutates[1].body.operations)
@@ -332,7 +391,7 @@ describe('preview and apply, against a stand-in for Google', () => {
   test('a change that cannot be read back is still reported as made, with a warning and no error', async t => {
     const google = fakeGoogle({ afterApply: false })
     t.mock.method(globalThis, 'fetch', google.handler)
-    const result = await applyAdsEdit('alexgrant', addKeyword)
+    const result = await applyAdsEdit('alexgrant', addKeyword, UNCHANGED)
     assert.equal(result.ok, true)
     if (result.ok) {
       assert.equal(result.data.verified, false)
@@ -346,24 +405,24 @@ describe('preview and apply, against a stand-in for Google', () => {
       if (String(JSON.parse(String(init?.body ?? '{}')).query ?? '').includes('resource_name =')) throw new TypeError('fetch failed')
       return google.handler(input, init)
     })
-    const unread = await applyAdsEdit('alexgrant', addKeyword)
+    const unread = await applyAdsEdit('alexgrant', addKeyword, UNCHANGED)
     assert.ok(unread.ok && unread.data.verified === false)
     assert.equal(google.mutates.filter(m => !m.body.validateOnly).length, 1)
 
     const wrongPage = fakeGoogle({ finalUrl: 'https://alexandergrant.app/somewhere-else' })
     t.mock.method(globalThis, 'fetch', wrongPage.handler)
-    const mismatch = await applyAdsEdit('alexgrant', { kind: 'setAdFinalUrl', adGroupId: AD_GROUP, adId: AD_ID, finalUrl: 'https://alexandergrant.app/dance-studio-software' })
+    const mismatch = await applyAdsEdit('alexgrant', { kind: 'setAdFinalUrl', adGroupId: AD_GROUP, adId: AD_ID, finalUrl: 'https://alexandergrant.app/dance-studio-software' }, { before: 'https://alexandergrant.app/custom-booking-software-for-studios', word: null })
     assert.ok(mismatch.ok && mismatch.data.verified === false && mismatch.data.warnings.some(w => w.startsWith('Google accepted the change')))
 
     t.mock.method(globalThis, 'fetch', fakeGoogle().handler)
-    const paused = await applyAdsEdit('alexgrant', { kind: 'setKeywordStatus', adGroupId: AD_GROUP, keywordId: KEYWORD_ID, status: 'PAUSED' })
+    const paused = await applyAdsEdit('alexgrant', { kind: 'setKeywordStatus', adGroupId: AD_GROUP, keywordId: KEYWORD_ID, status: 'PAUSED' }, { before: 'Enabled', word: null })
     assert.ok(paused.ok && paused.data.verified === true)
   })
 
   test('when Google refuses the validation nothing is applied and its wording stays out of the answer', async t => {
     const google = fakeGoogle({ mutateStatus: 400 })
     t.mock.method(globalThis, 'fetch', google.handler)
-    const result = await applyAdsEdit('alexgrant', addKeyword)
+    const result = await applyAdsEdit('alexgrant', addKeyword, UNCHANGED)
     assert.deepEqual(result, { ok: false, error: 'Google says this breaks one of its ad policies, so it was not made' })
     assert.deepEqual(google.mutates.map(m => m.body.validateOnly), [true])
   })
@@ -402,7 +461,7 @@ describe('preview and apply, against a stand-in for Google', () => {
     ]
     for (const [edit, error] of cases) {
       assert.deepEqual(await previewAdsEdit('alexgrant', edit), { ok: false, error }, `${edit.kind} preview`)
-      assert.deepEqual(await applyAdsEdit('alexgrant', edit), { ok: false, error }, `${edit.kind} apply`)
+      assert.deepEqual(await applyAdsEdit('alexgrant', edit, UNCHANGED), { ok: false, error }, `${edit.kind} apply`)
     }
     assert.equal(google.mutates.length, 0)
   })
@@ -412,7 +471,7 @@ describe('preview and apply, against a stand-in for Google', () => {
     t.mock.method(globalThis, 'fetch', google.handler)
     const noKeywords = { ok: false, error: 'This kind of ad group cannot hold keywords' }
     assert.deepEqual(await previewAdsEdit('alexgrant', addKeyword), noKeywords)
-    assert.deepEqual(await applyAdsEdit('alexgrant', addKeyword), noKeywords)
+    assert.deepEqual(await applyAdsEdit('alexgrant', addKeyword, UNCHANGED), noKeywords)
     assert.deepEqual(await previewAdsEdit('alexgrant', { kind: 'addNegative', scope: 'adGroup', scopeId: AD_GROUP, text: 'cheap', matchType: 'PHRASE' }), noKeywords)
     assert.deepEqual(await previewAdsEdit('alexgrant', { kind: 'replaceKeyword', adGroupId: AD_GROUP, keywordId: KEYWORD_ID, text: 'class booking app', matchType: 'EXACT' }), noKeywords)
     assert.deepEqual(await previewAdsEdit('alexgrant', { kind: 'setAdFinalUrl', adGroupId: AD_GROUP, adId: AD_ID, finalUrl: 'https://alexandergrant.app/dance-studio-software' }), { ok: false, error: 'Only search ads can have their landing page changed here' })
@@ -429,7 +488,7 @@ describe('preview and apply, against a stand-in for Google', () => {
     const edit = { kind: 'addNegative', scope: 'adGroup', scopeId: AD_GROUP, text: 'class booking', matchType: 'PHRASE' } as const
     const refused = { ok: false, error: 'Not added. It would block Playday\'s own keywords in this ad group: "class booking software"' }
     assert.deepEqual(await previewAdsEdit('playday', edit), refused)
-    assert.deepEqual(await applyAdsEdit('playday', edit), refused)
+    assert.deepEqual(await applyAdsEdit('playday', edit, UNCHANGED), refused)
     assert.equal(google.mutates.length, 0)
     const harmless = await previewAdsEdit('playday', { ...edit, text: 'free' })
     assert.equal(harmless.ok, true)
@@ -452,12 +511,15 @@ describe('preview and apply, against a stand-in for Google', () => {
     const smuggled = [
       { kind: 'removeKeyword', adGroupId: `${AD_GROUP} OR ad_group.id > 0`, keywordId: KEYWORD_ID },
       { kind: 'addKeyword', adGroupId: AD_GROUP, text: "x' OR '1'='1", matchType: 'EXACT' },
-      { kind: 'setCampaignStatus', campaignId: '24594727086', status: 'PAUSED' },
+      { kind: 'setCampaignStatus', campaignId: '24594727086', status: 'REMOVED' },
+      { kind: 'setAdGroupStatus', adGroupId: `${AD_GROUP} OR 1=1`, status: 'PAUSED' },
+      { kind: 'setCampaignBudget', campaignId: '24594727086', dailyBudget: '25' },
+      { kind: 'setCampaignBudget', campaignId: '24594727086', dailyBudget: 25, budgetId: '1' },
       { kind: 'setKeywordStatus', adGroupId: AD_GROUP, keywordId: KEYWORD_ID, status: 'REMOVED' },
     ] as unknown as AdsEdit[]
     for (const edit of smuggled) {
       assert.deepEqual(await previewAdsEdit('alexgrant', edit), { ok: false, error: 'That change could not be read' })
-      assert.deepEqual(await applyAdsEdit('alexgrant', edit), { ok: false, error: 'That change could not be read' })
+      assert.deepEqual(await applyAdsEdit('alexgrant', edit, UNCHANGED), { ok: false, error: 'That change could not be read' })
     }
     assert.equal(fetchMock.mock.callCount(), 0)
   })
@@ -465,7 +527,7 @@ describe('preview and apply, against a stand-in for Google', () => {
   test('an unknown account key reaches nothing, and a customer id is not a key', async t => {
     const fetchMock = t.mock.method(globalThis, 'fetch', fakeGoogle().handler)
     for (const key of ['nobody', '8018971884', CID, '', '__proto__']) {
-      assert.deepEqual(await applyAdsEdit(key, addKeyword), { ok: false, error: 'Unknown account' }, key)
+      assert.deepEqual(await applyAdsEdit(key, addKeyword, UNCHANGED), { ok: false, error: 'Unknown account' }, key)
     }
     assert.equal(fetchMock.mock.callCount(), 0)
   })
@@ -476,21 +538,21 @@ describe('preview and apply, against a stand-in for Google', () => {
       if (String(input).endsWith(':mutate') && !JSON.parse(String(init?.body)).validateOnly) throw new TypeError('fetch failed')
       return google.handler(input, init)
     })
-    const result = await applyAdsEdit('alexgrant', addKeyword)
+    const result = await applyAdsEdit('alexgrant', addKeyword, UNCHANGED)
     assert.deepEqual(result, { ok: false, error: 'Google did not answer, so this change may or may not have gone through. Look at the Changes tab in a few minutes before trying again' })
   })
 
   test('without credentials an edit says not connected and sends nothing', async t => {
     delete process.env.GOOGLE_ADS_REFRESH_TOKEN
     const fetchMock = t.mock.method(globalThis, 'fetch', fakeGoogle().handler)
-    assert.deepEqual(await applyAdsEdit('alexgrant', addKeyword), { ok: false, error: 'Google Ads is not connected' })
+    assert.deepEqual(await applyAdsEdit('alexgrant', addKeyword, UNCHANGED), { ok: false, error: 'Google Ads is not connected' })
     assert.equal(fetchMock.mock.callCount(), 0)
   })
 
   test('two applies to one account at once: the second is turned away', async t => {
     const google = fakeGoogle()
     t.mock.method(globalThis, 'fetch', google.handler)
-    const [first, second] = await Promise.all([applyAdsEdit('alexgrant', addKeyword), applyAdsEdit('alexgrant', addKeyword)])
+    const [first, second] = await Promise.all([applyAdsEdit('alexgrant', addKeyword, UNCHANGED), applyAdsEdit('alexgrant', addKeyword, UNCHANGED)])
     assert.equal(first.ok, true)
     assert.deepEqual(second, { ok: false, error: 'Another change to this account is still going through. Try again in a moment' })
     assert.equal(google.mutates.filter(m => !m.body.validateOnly).length, 1)

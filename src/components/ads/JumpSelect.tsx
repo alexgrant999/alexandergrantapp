@@ -8,7 +8,7 @@ import { useTransition } from 'react'
  * page is being read, and the real one once it arrives. Colours are written out, as in RefreshButton,
  * because ui.tsx imports this file.
  */
-export function JumpSelect({ label, value, options }: { label: string; value: string; options: { label: string; href: string }[] }) {
+export function JumpSelect({ label, value, options }: { label: string; value: string; options: { label: string; href: string; disabled?: boolean }[] }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
 
@@ -27,7 +27,7 @@ export function JumpSelect({ label, value, options }: { label: string; value: st
         }}
         className="min-h-11 w-full cursor-pointer rounded-lg border border-[#6b6b8a] bg-[#13131a] px-3.5 pr-8 text-sm text-[#e8e8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b85ff]"
       >
-        {options.map(option => <option key={option.href} value={option.href}>{option.label}</option>)}
+        {options.map(option => <option key={option.href} value={option.href} disabled={option.disabled}>{option.label}</option>)}
       </select>
     </label>
   )

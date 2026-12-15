@@ -2,10 +2,11 @@
 
 import { revalidatePath } from 'next/cache'
 import { hasSession } from '@/lib/auth/session'
+import { getAdsSeries } from '@/lib/services/ads-board'
 import { applyAdsEdit, previewAdsEdit } from '@/lib/services/ads-edit'
 import { refreshAds } from '@/lib/services/ads-report'
-import { adsAccountKeySchema, adsEditSchema } from '@/lib/validators/ads'
-import type { AdsEdit, AdsEditPreview, AdsEditReceipt, AdsResult } from '@/types/ads'
+import { adsAccountKeySchema, adsEditConfirmationSchema, adsEditSchema, adsRangeSchema, adsScopeIdSchema } from '@/lib/validators/ads'
+import type { AdsEdit, AdsEditConfirmation, AdsEditPreview, AdsEditReceipt, AdsRange, AdsResult, AdsSeries } from '@/types/ads'
 
 export type RefreshResult = { ok: boolean; error?: string }
 
@@ -36,14 +37,25 @@ export async function previewAdsEditAction(key: string, edit: AdsEdit): Promise<
   return previewAdsEdit(input.key, input.edit)
 }
 
-export async function applyAdsEditAction(key: string, edit: AdsEdit): Promise<AdsResult<AdsEditReceipt>> {
+/** `confirmation` is what the preview showed (its `before`) and the word the person typed, when one was asked for. */
+export async function applyAdsEditAction(key: string, edit: AdsEdit, confirmation: AdsEditConfirmation): Promise<AdsResult<AdsEditReceipt>> {
   if (!(await hasSession())) return SIGNED_OUT
   const input = parse(key, edit)
-  if (!input) return NOT_UNDERSTOOD
-  const result = await applyAdsEdit(input.key, input.edit)
+  const confirmed = adsEditConfirmationSchema.safeParse(confirmation)
+  if (!input || !confirmed.success) return NOT_UNDERSTOOD
+  const result = await applyAdsEdit(input.key, input.edit, confirmed.data)
   if (result.ok) {
     refreshAds()
     revalidatePath('/dashboard/ads', 'layout')
   }
   return result
+}
+
+/** One campaign's figures by day, for the graphs in its Manage panel. It reads the same cached entries the screen already loaded. */
+export async function getAdsSeriesAction(key: string, range: AdsRange, campaignId: string): Promise<AdsResult<AdsSeries | null>> {
+  if (!(await hasSession())) return SIGNED_OUT
+  const parsedKey = adsAccountKeySchema.safeParse(key)
+  const parsedId = adsScopeIdSchema.safeParse(campaignId)
+  if (!parsedKey.success || !parsedId.success) return { ok: false, error: 'That campaign could not be read.' }
+  return getAdsSeries(parsedKey.data, adsRangeSchema.parse(range), { campaignId: parsedId.data, adGroupId: null })
 }
