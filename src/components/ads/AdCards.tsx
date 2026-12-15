@@ -126,7 +126,7 @@ function AdCard({ ad, currency, nav, campaignId }: { ad: AdsAdRow; currency: str
         )}
         {ad.status !== 'REMOVED' && ad.urlEditable && (
           <EditButton intent={{ kind: 'setAdFinalUrl', adGroupId: ad.adGroupId, adId: ad.id, adGroupName: ad.adGroupName, finalUrl: ad.finalUrl ?? '' }}>
-            Change landing page<span className="sr-only"> for the ad in {ad.adGroupName}</span>
+            Change ad destination<span className="sr-only"> for the ad in {ad.adGroupName}</span>
           </EditButton>
         )}
       </div>

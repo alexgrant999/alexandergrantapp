@@ -29,6 +29,12 @@ function duration(seconds: number): string {
   return `${Math.floor(total / 60)} min ${total % 60} sec`
 }
 
+const COVERS: Record<AdsVisitors['covers'], string> = {
+  account: 'every visit to the site that began with an ad from this account',
+  campaign: 'only visits that began with an ad from the campaign you picked',
+  adGroup: 'only visits that began with an ad from the ad group you picked',
+}
+
 const isWeb = (url: string | null): url is string => url !== null && /^https:\/\//.test(url)
 
 export function VisitorsView({ visitors, nav }: { visitors: AdsVisitors; nav: AdsNav }) {
@@ -39,12 +45,16 @@ export function VisitorsView({ visitors, nav }: { visitors: AdsVisitors; nav: Ad
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <p className={`text-sm ${MUTED}`}>What people did on the site after clicking an ad. Read from Google Analytics {when(visitors.fetchedAt)}, New York time.</p>
-        {narrowed && visitors.covers === 'account' && (
+        {narrowed && visitors.covers === 'account' ? (
           <p className={`w-fit max-w-prose rounded-xl border border-[#d9b87a] px-4 py-3 text-sm ${TONE.waiting}`}>
-            These figures are for the whole account. Analytics cannot separate out the campaign or ad group you picked.
+            <strong className="font-semibold">These figures cover the whole account,</strong> every visit that began with an ad. Analytics cannot separate out the campaign or ad group you picked.
+          </p>
+        ) : (
+          <p className={`max-w-prose text-sm ${TEXT}`}>
+            <strong className="font-semibold">These figures cover {COVERS[visitors.covers]}.</strong>
           </p>
         )}
+        <p className={`text-sm ${MUTED}`}>Read from Google Analytics {when(visitors.fetchedAt)}, New York time.</p>
       </div>
 
       {rows.length === 0 ? (
@@ -77,7 +87,7 @@ export function VisitorsView({ visitors, nav }: { visitors: AdsVisitors; nav: Ad
                   {row.adGroupName && <span className={`block ${MUTED}`}>{row.adGroupName}</span>}
                 </th>
                 <td className={`${TD} max-w-[16rem] break-words ${row.searchTerm === null ? MUTED : TEXT}`}>{row.searchTerm ?? 'Not shared'}</td>
-                <td className={`${TD} min-w-[14rem] max-w-[20rem] [overflow-wrap:anywhere] ${TEXT}`}>{bareUrl(row.landingPage)}</td>
+                <td className={`${TD} min-w-[12rem] max-w-[20rem] [overflow-wrap:anywhere] ${TEXT}`}>{bareUrl(row.landingPage)}</td>
                 <td className={`${TD_NUM} ${TEXT}`}>{whole(row.sessions)}</td>
                 <td className={`${TD_NUM} ${TEXT}`}>{whole(row.engagedSessions)}</td>
                 <td className={`${TD_NUM} ${TEXT}`}>{duration(row.avgEngagementSeconds)}</td>

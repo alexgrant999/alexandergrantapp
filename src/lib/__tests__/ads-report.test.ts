@@ -14,7 +14,6 @@ import {
   approvalLabel,
   biddingLabel,
   buildAccountReport,
-  buildAccountSummary,
   channelLabel,
   countBookedCalls,
   editUrlFor,
@@ -26,7 +25,6 @@ import {
   getAdsChanges,
   mapChange,
   mapChanges,
-  getAdsOverview,
   hasActivePmax,
   listAdsAccounts,
   mapAd,
@@ -39,7 +37,6 @@ import {
   pinnedPosition,
   rangeBounds,
   readChanges,
-  readOverview,
   readReportRows,
   resolveAdsScope,
   servingLabel,
@@ -440,6 +437,7 @@ describe('row mapping', () => {
       cpcCap: 12,
       dailyBudget: 25,
       endDate: null,
+      budgetEditable: false,
       metrics: { impressions: 347, clicks: 18, cost: 143.52, conversions: 0, conversionValue: 0, ctr: 18 / 347, avgCpc: 7.97 },
     })
   })
@@ -559,28 +557,6 @@ describe('row mapping', () => {
       assert.equal(editUrlFor(url, ours), null, url)
     }
     assert.equal(editUrlFor('https://alexandergrant.app/dance-studio-software', null), null)
-  })
-})
-
-describe('summary', () => {
-  test('totals cover every campaign, budget and count only the enabled ones', () => {
-    const summary = buildAccountSummary(ACCOUNT, '7d', AT, [SEARCH_CAMPAIGN, PAUSED_CAMPAIGN, PMAX_CAMPAIGN, ENDED_DEMAND_GEN])
-    assert.equal(summary.enabledCampaigns, 2)
-    assert.equal(summary.dailyBudget, 47.41)
-    assert.equal(summary.totals.impressions, 347 + 25830 + 23936)
-    assert.equal(summary.totals.cost, 368.42)
-    assert.equal(summary.fetchedAt, AT)
-    assert.equal(summary.range, '7d')
-  })
-
-  test('a budget two enabled campaigns share is counted once', () => {
-    const second: GoogleAdsRow = { ...SEARCH_CAMPAIGN, campaign: { ...SEARCH_CAMPAIGN.campaign, id: '2' } }
-    assert.equal(buildAccountSummary(ACCOUNT, '7d', AT, [SEARCH_CAMPAIGN, second]).dailyBudget, 25)
-  })
-
-  test('an account with nothing in it', () => {
-    const summary = buildAccountSummary(ACCOUNT, 'today', AT, [])
-    assert.deepEqual([summary.enabledCampaigns, summary.dailyBudget, summary.totals.ctr], [0, 0, null])
   })
 })
 
@@ -707,7 +683,6 @@ describe('without credentials', () => {
     })
     const silenced = t.mock.method(console, 'error', () => {})
     try {
-      assert.deepEqual(await getAdsOverview('7d'), { ok: false, error: 'Google Ads is not connected' })
       assert.deepEqual(await getAdsAccountReport('alexgrant', '7d'), { ok: false, error: 'Google Ads is not connected' })
       assert.deepEqual(await getAdsAccountReport('playday', 'today'), { ok: false, error: 'Google Ads is not connected' })
       assert.equal(fetchMock.mock.callCount(), 0)
@@ -724,9 +699,9 @@ describe('URL inputs', () => {
     for (const bad of [undefined, '', '90d', 'TODAY', ['7d', '30d'], 7, null]) assert.equal(adsRangeSchema.parse(bad), '7d', String(bad))
   })
 
-  test('tab falls back to campaigns', () => {
+  test('tab falls back to summary, and so does an old campaigns link', () => {
     for (const tab of ADS_TABS) assert.equal(adsTabSchema.parse(tab), tab)
-    for (const bad of [undefined, '', 'budget', ['ads'], null]) assert.equal(adsTabSchema.parse(bad), 'campaigns', String(bad))
+    for (const bad of [undefined, '', 'budget', 'campaigns', ['ads'], null]) assert.equal(adsTabSchema.parse(bad), 'summary', String(bad))
   })
 
   test('an account key is a short slug', () => {
@@ -1127,26 +1102,5 @@ describe('a narrowed report, against a stand-in for Google', () => {
     assert.equal((await readChanges(alexgrant!, undefined, viaFetch)).length, 27)
     assert.equal(short.queries.length, before + 1)
     assert.equal((await readChanges(alexgrant!, { campaignId: null, adGroupId: '999' }, viaFetch)).length, 27)
-  })
-
-  test('the overview keeps a card for an account that could not be read', async () => {
-    const google = fakeAds(TABLES, ['8018971884'])
-    mock.method(globalThis, 'fetch', google.handler)
-    const cards = await readOverview('7d', viaFetch)
-    assert.deepEqual(cards.map(card => card.ok), [true, false])
-    const [ours, playday] = cards
-    assert.ok(ours.ok && ours.summary.account.key === 'alexgrant' && ours.summary.totals.clicks === 568)
-    assert.deepEqual(playday, { ok: false, account: { key: 'playday', customerId: '8018971884', name: 'Playday', currency: 'USD' }, error: 'The saved Google Ads sign-in is not allowed to read this account' })
-    assert.equal(JSON.stringify(cards).includes('secret detail'), false)
-  })
-
-  test('the overview fails as a whole only when Google Ads is not set up, and one account missing its manager keeps its card', async () => {
-    delete process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID
-    const google = fakeAds(TABLES)
-    mock.method(globalThis, 'fetch', google.handler)
-    const cards = await readOverview('7d', viaFetch)
-    assert.deepEqual(cards.map(card => (card.ok ? card.summary.account.key : card.error)), ['Google Ads is not connected', 'playday'])
-    delete process.env.GOOGLE_ADS_REFRESH_TOKEN
-    assert.deepEqual(await getAdsOverview('7d'), { ok: false, error: 'Google Ads is not connected' })
   })
 })

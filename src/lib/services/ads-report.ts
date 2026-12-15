@@ -7,7 +7,6 @@ import { adsScopeIdSchema } from '@/lib/validators/ads'
 import type {
   AdsAccountRef,
   AdsAccountReport,
-  AdsAccountSummary,
   AdsAdGroupRow,
   AdsAdRow,
   AdsCampaignRow,
@@ -15,13 +14,14 @@ import type {
   AdsKeywordRow,
   AdsLandingPageRow,
   AdsMetrics,
-  AdsOverviewCard,
+  AdsOutcomeKind,
   AdsRange,
   AdsResult,
   AdsScope,
   AdsScopeInfo,
   AdsSearchTermRow,
   AdsStatus,
+  AdsVerdictRules,
 } from '@/types/ads'
 
 export const ADS_CACHE_TAG = 'google-ads'
@@ -44,20 +44,70 @@ export interface AdsAccount extends AdsAccountRef {
   ga4PropertyId: string | null
   /** Microsoft Clarity project that records the site, null when there is none. */
   clarityProjectId: string | null
+  /** What the account counts as a result: calls booked on this app, or the purchases Google reports for `purchaseActionId`. */
+  outcomeKind: AdsOutcomeKind
+  /** The one conversion action whose conversions count as purchases, digits. Null for an account that counts calls. */
+  purchaseActionId: string | null
+  /** When a campaign is called working or not, over the last 30 complete days. */
+  verdictRules: AdsVerdictRules
+  /** The word to type before a change that lets the account spend more. Null when none is asked for (Alex's own account). */
+  confirmWord: string | null
+  /**
+   * The most the daily budgets of the switched-on campaigns may add up to through this dashboard,
+   * in the account currency. Null for no ceiling. Playday's is what its owner has authorised.
+   */
+  dailySpendCeiling: number | null
 }
 
-// One line per account.
 const ACCOUNTS: AdsAccount[] = [
-  { key: 'alexgrant', customerId: '5605819790', name: 'Alexander Grant', currency: 'USD', timeZone: 'America/New_York', viaManager: true, refuseBlockingNegatives: false, appHost: 'alexandergrant.app', ga4PropertyId: '478059970', clarityProjectId: 'zsm6kawkcx' },
-  { key: 'playday', customerId: '8018971884', name: 'Playday', currency: 'USD', timeZone: 'America/New_York', viaManager: false, refuseBlockingNegatives: true, appHost: null, ga4PropertyId: null, clarityProjectId: null },
+  {
+    key: 'alexgrant',
+    customerId: '5605819790',
+    name: 'Alexander Grant',
+    currency: 'USD',
+    timeZone: 'America/New_York',
+    viaManager: true,
+    refuseBlockingNegatives: false,
+    appHost: 'alexandergrant.app',
+    ga4PropertyId: '478059970',
+    clarityProjectId: 'zsm6kawkcx',
+    outcomeKind: 'calls',
+    purchaseActionId: null,
+    verdictRules: { minDaysShown: 7, minOutcomes: 3, spendWithNothing: 500, clicksWithNothing: null, maxCostPerCall: 350, minValuePerDollar: null },
+    confirmWord: null,
+    dailySpendCeiling: null,
+  },
+  {
+    key: 'playday',
+    customerId: '8018971884',
+    name: 'Playday',
+    currency: 'USD',
+    timeZone: 'America/New_York',
+    viaManager: false,
+    refuseBlockingNegatives: true,
+    appHost: null,
+    ga4PropertyId: null,
+    clarityProjectId: null,
+    outcomeKind: 'purchases',
+    // "PLAYDAY Platform (web) purchase".
+    purchaseActionId: '7725772202',
+    verdictRules: { minDaysShown: 7, minOutcomes: 3, spendWithNothing: 100, clicksWithNothing: 50, maxCostPerCall: null, minValuePerDollar: 2 },
+    confirmWord: 'Playday',
+    dailySpendCeiling: 42.41,
+  },
 ]
 
-function refOf({ key, customerId, name, currency }: AdsAccount): AdsAccountRef {
+export function refOf({ key, customerId, name, currency }: AdsAccount): AdsAccountRef {
   return { key, customerId, name, currency }
 }
 
 export function listAdsAccounts(): AdsAccountRef[] {
   return ACCOUNTS.map(refOf)
+}
+
+/** Every account with its full record, in the list's order. */
+export function allAdsAccounts(): AdsAccount[] {
+  return ACCOUNTS
 }
 
 /** The account for a key, from the fixed list above. This is the only way a customer id is ever chosen. */
@@ -103,8 +153,8 @@ function scopeCondition(scope: AdsScopeInfo, level: 'selection' | 'campaign' = '
 }
 
 /**
- * Every query a report can run. The campaigns one also feeds the overview, so the two share a cache
- * entry. With a selection, the search term and landing page queries are narrowed to it, so their
+ * Every query a report can run. The campaigns and ad groups ones also feed the all-campaigns screen
+ * and the graphs (ads-board.ts), so the three share those cache entries. With a selection, the search term and landing page queries are narrowed to it, so their
  * limits and sums apply after the narrowing; the other four are the same with or without one.
  */
 export function adsQueries(range: AdsRange, scope: AdsScopeInfo | null = null) {
@@ -115,7 +165,7 @@ export function adsQueries(range: AdsRange, scope: AdsScopeInfo | null = null) {
     campaigns:
       `SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.primary_status, campaign.primary_status_reasons, ` +
       `campaign.bidding_strategy_type, campaign.target_spend.cpc_bid_ceiling_micros, campaign.end_date_time, ` +
-      `campaign_budget.resource_name, campaign_budget.amount_micros, campaign_budget.period, ${METRICS} FROM campaign WHERE ${during}`,
+      `campaign_budget.resource_name, campaign_budget.amount_micros, campaign_budget.period, campaign_budget.explicitly_shared, campaign_budget.reference_count, ${METRICS} FROM campaign WHERE ${during}`,
     adGroups: `SELECT ad_group.id, ad_group.name, ad_group.status, ad_group.type, ad_group.url_custom_parameters, campaign.id, campaign.name, campaign.status, ${METRICS} FROM ad_group WHERE ${during} AND ${live}`,
     keywords:
       `SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ` +
@@ -347,23 +397,28 @@ export function countBookedCalls(attributions: unknown[], tagToId: ReadonlyMap<s
   return counts
 }
 
-/** The instants a range covers on the account's own calendar, matching the days Google counts. */
-export function rangeBounds(range: AdsRange, timeZone: string, now: Date = new Date()): { from: Date; to: Date } {
-  const today = localParts(timeZone, now).date
-  const tomorrow = shiftDate(today, 1)
+/** The first and last day a range covers, both included, given today on the account's own calendar. */
+export function rangeDays(range: AdsRange, today: string): { first: string; last: string } {
+  const yesterday = shiftDate(today, -1)
   const monthStart = `${today.slice(0, 7)}-01`
   const lastMonthStart = `${shiftDate(monthStart, -1).slice(0, 7)}-01`
   const spans: Record<AdsRange, [string, string]> = {
-    today: [today, tomorrow],
-    yesterday: [shiftDate(today, -1), today],
-    '7d': [shiftDate(today, -7), today],
-    '30d': [shiftDate(today, -30), today],
-    month: [monthStart, tomorrow],
-    'last-month': [lastMonthStart, monthStart],
-    all: ['2015-01-01', tomorrow],
+    today: [today, today],
+    yesterday: [yesterday, yesterday],
+    '7d': [shiftDate(today, -7), yesterday],
+    '30d': [shiftDate(today, -30), yesterday],
+    month: [monthStart, today],
+    'last-month': [lastMonthStart, shiftDate(monthStart, -1)],
+    all: ['2015-01-01', today],
   }
-  const [firstDay, dayAfterLast] = spans[range]
-  return { from: zonedTimeToUtc(firstDay, '00:00', timeZone), to: zonedTimeToUtc(dayAfterLast, '00:00', timeZone) }
+  const [first, last] = spans[range]
+  return { first, last }
+}
+
+/** The instants a range covers on the account's own calendar, matching the days Google counts. */
+export function rangeBounds(range: AdsRange, timeZone: string, now: Date = new Date()): { from: Date; to: Date } {
+  const { first, last } = rangeDays(range, localParts(timeZone, now).date)
+  return { from: zonedTimeToUtc(first, '00:00', timeZone), to: zonedTimeToUtc(shiftDate(last, 1), '00:00', timeZone) }
 }
 
 function id(value: string | number | undefined): string {
@@ -402,7 +457,7 @@ function inScope(row: GoogleAdsRow, scope: AdsScopeInfo): boolean {
   return scope.adGroupId !== null ? id(row.adGroup?.id) === scope.adGroupId : id(row.campaign?.id) === scope.campaignId
 }
 
-function bySpend<T extends { metrics: AdsMetrics }>(a: T, b: T): number {
+export function bySpend<T extends { metrics: AdsMetrics }>(a: T, b: T): number {
   return b.metrics.cost - a.metrics.cost || b.metrics.clicks - a.metrics.clicks || b.metrics.impressions - a.metrics.impressions
 }
 
@@ -414,6 +469,14 @@ function byClicks<T extends { metrics: AdsMetrics }>(a: T, b: T): number {
 function worthShowing(row: GoogleAdsRow, ownStatus: string | undefined): boolean {
   if (count(row.metrics?.impressions) > 0) return true
   return ownStatus === 'ENABLED' && row.campaign?.status === 'ENABLED' && (row.adGroup === undefined || row.adGroup.status === 'ENABLED')
+}
+
+/**
+ * Whether the dashboard may change this budget: a daily one that only this campaign uses. Anything
+ * Google did not say outright reads as not editable.
+ */
+export function budgetEditable(budget: GoogleAdsRow['campaignBudget']): boolean {
+  return budget?.period === 'DAILY' && budget.explicitlyShared === false && count(budget.referenceCount) === 1 && budget.amountMicros !== undefined
 }
 
 export function mapCampaign(row: GoogleAdsRow): AdsCampaignRow {
@@ -431,6 +494,7 @@ export function mapCampaign(row: GoogleAdsRow): AdsCampaignRow {
     dailyBudget: row.campaignBudget?.period === 'DAILY' && row.campaignBudget.amountMicros !== undefined ? microsToUnits(row.campaignBudget.amountMicros) : null,
     // Google writes "no end date" as the last day of 2037.
     endDate: endDate && /^\d{4}-\d{2}-\d{2}$/.test(endDate) && endDate < '2037-01-01' ? endDate : null,
+    budgetEditable: budgetEditable(row.campaignBudget),
     metrics: toMetrics(row.metrics),
   }
 }
@@ -554,25 +618,6 @@ export interface AdsReportRows {
   pmaxSearchTerms: GoogleAdsRow[]
   ads: GoogleAdsRow[]
   landingPages: GoogleAdsRow[]
-}
-
-export function buildAccountSummary(account: AdsAccountRef, range: AdsRange, fetchedAt: string, campaignRows: GoogleAdsRow[]): AdsAccountSummary {
-  const enabled = campaignRows.filter(row => row.campaign?.status === 'ENABLED')
-  // A budget shared by several campaigns is one pot of money, counted once.
-  const budgets = new Map<string, number>()
-  for (const row of enabled) {
-    const budget = row.campaignBudget
-    if (budget?.period !== 'DAILY') continue
-    budgets.set(budget.resourceName ?? `campaign-${id(row.campaign?.id)}`, microsToUnits(budget.amountMicros))
-  }
-  return {
-    account,
-    range,
-    totals: sumMetrics(campaignRows.map(row => toMetrics(row.metrics))),
-    enabledCampaigns: enabled.length,
-    dailyBudget: Math.round([...budgets.values()].reduce((sum, amount) => sum + amount, 0) * 100) / 100,
-    fetchedAt,
-  }
 }
 
 export function buildAccountReport(
@@ -789,7 +834,7 @@ const cachedSearch = unstable_cache(
  * minutes: unstable_cache on its own would hand a dynamic page a stale entry of any age once and
  * refresh behind it, which would show yesterday's figures under "today" on the first visit of the day.
  */
-const read: AdsReader = async (account, query) => {
+export const cachedAdsRead: AdsReader = async (account, query) => {
   const { customerId, loginCustomerId } = adsTarget(account)
   return cachedSearch(customerId, loginCustomerId, query, Math.floor(Date.now() / (CACHE_SECONDS * 1000)))
 }
@@ -824,28 +869,6 @@ async function bookingAttributions(range: AdsRange, timeZone: string): Promise<u
     console.error('[ads-report] booked calls could not be counted:', err instanceof Error ? err.message : 'unknown error')
     return null
   }
-}
-
-/** One card per account, in the list's order. An account that cannot be read keeps its card, with the sentence a page may show. */
-export async function readOverview(range: AdsRange, readRows: AdsReader): Promise<AdsOverviewCard[]> {
-  const query = adsQueries(range).campaigns
-  return Promise.all(
-    ACCOUNTS.map(async (account): Promise<AdsOverviewCard> => {
-      try {
-        const { rows, fetchedAt } = await readRows(account, query)
-        return { ok: true, summary: buildAccountSummary(refOf(account), range, fetchedAt, rows) }
-      } catch (err) {
-        if (!(err instanceof GoogleAdsError)) console.error('[ads-report] overview failed:', err instanceof Error ? err.message : 'unknown error')
-        return { ok: false, account: refOf(account), error: adsErrorMessage(err) }
-      }
-    }),
-  )
-}
-
-/** Fails as a whole only when Google Ads is not set up at all. Otherwise every account has a card, read or not. */
-export async function getAdsOverview(range: AdsRange): Promise<AdsResult<AdsOverviewCard[]>> {
-  if (!googleAdsConnected()) return { ok: false, error: ERROR_SENTENCES.not_connected }
-  return { ok: true, data: await readOverview(range, read) }
 }
 
 /**
@@ -902,7 +925,7 @@ export async function getAdsAccountReport(key: string, range: AdsRange, scope?: 
   try {
     // Throws before the database is asked anything when Google Ads is not connected.
     adsTarget(account)
-    const [loaded, attributions] = await Promise.all([readReportRows(account, range, scope, read), account.appHost ? bookingAttributions(range, account.timeZone) : null])
+    const [loaded, attributions] = await Promise.all([readReportRows(account, range, scope, cachedAdsRead), account.appHost ? bookingAttributions(range, account.timeZone) : null])
     return { ok: true, data: buildAccountReport(refOf(account), range, loaded.fetchedAt, loaded.rows, attributions, account.appHost, loaded.scope) }
   } catch (err) {
     if (!(err instanceof GoogleAdsError)) console.error('[ads-report] report failed:', err instanceof Error ? err.message : 'unknown error')
@@ -930,7 +953,7 @@ export async function getAdsChanges(key: string, scope?: AdsScope): Promise<AdsR
   const account = findAdsAccount(key)
   if (!account) return { ok: false, error: 'Unknown account' }
   try {
-    return { ok: true, data: await readChanges(account, scope, read) }
+    return { ok: true, data: await readChanges(account, scope, cachedAdsRead) }
   } catch (err) {
     if (!(err instanceof GoogleAdsError)) console.error('[ads-report] changes failed:', err instanceof Error ? err.message : 'unknown error')
     return { ok: false, error: adsErrorMessage(err) }
@@ -967,7 +990,7 @@ export async function getAdGroupLookup(key: string, range: AdsRange, scope?: Ads
   if (!account) return null
   try {
     const queries = adsQueries(range)
-    const [adGroups, campaigns] = await Promise.all([read(account, queries.adGroups), asksForScope(scope) ? read(account, queries.campaigns) : null])
+    const [adGroups, campaigns] = await Promise.all([cachedAdsRead(account, queries.adGroups), asksForScope(scope) ? cachedAdsRead(account, queries.campaigns) : null])
     return buildAdGroupLookup(adGroups.rows, campaigns?.rows ?? [], scope)
   } catch {
     return null

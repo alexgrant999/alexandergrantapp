@@ -4,7 +4,7 @@ import { ADS_RANGES, ADS_TABS } from '@/types/ads'
 // These read URL values, where a missing or mistyped one should land on the default page, not an error.
 export const adsRangeSchema = z.enum(ADS_RANGES).catch('7d')
 
-export const adsTabSchema = z.enum(ADS_TABS).catch('campaigns')
+export const adsTabSchema = z.enum(ADS_TABS).catch('summary')
 
 /** The shape of an account key only. Whether the account exists is the service's answer ("Unknown account"). */
 export const adsAccountKeySchema = z
@@ -52,6 +52,13 @@ export const adsFinalUrlSchema = z
     return url.protocol === 'https:' && url.username === '' && url.password === '' && url.port === '' && url.hash === '' && !value.includes('#') && url.hostname.includes('.')
   })
 
+/** A daily budget in whole currency units, to the cent. The service sets the real floor and ceiling against the live budget. */
+export const adsDailyBudgetSchema = z
+  .number()
+  .positive()
+  .max(100_000)
+  .refine(value => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6)
+
 /** Matches AdsEdit in src/types/ads.ts exactly. Unknown keys are refused, so nothing else rides along. */
 export const adsEditSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('addKeyword'), adGroupId: digits, text: adsKeywordTextSchema, matchType }),
@@ -60,4 +67,10 @@ export const adsEditSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('removeKeyword'), adGroupId: digits, keywordId: digits }),
   z.strictObject({ kind: z.literal('addNegative'), scope: z.enum(['adGroup', 'campaign']), scopeId: digits, text: adsKeywordTextSchema, matchType }),
   z.strictObject({ kind: z.literal('setAdFinalUrl'), adGroupId: digits, adId: digits, finalUrl: adsFinalUrlSchema }),
+  z.strictObject({ kind: z.literal('setCampaignStatus'), campaignId: digits, status: z.enum(['ENABLED', 'PAUSED']) }),
+  z.strictObject({ kind: z.literal('setAdGroupStatus'), adGroupId: digits, status: z.enum(['ENABLED', 'PAUSED']) }),
+  z.strictObject({ kind: z.literal('setCampaignBudget'), campaignId: digits, dailyBudget: adsDailyBudgetSchema }),
 ])
+
+/** What comes back with a confirmation: the preview's own `before`, and the word that was typed when one was asked for. */
+export const adsEditConfirmationSchema = z.strictObject({ before: z.string().max(2100).nullable(), word: z.string().max(40).nullable() })

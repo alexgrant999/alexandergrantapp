@@ -1,10 +1,9 @@
 'use client'
-import Link from 'next/link'
 import type { AdsChangeRow } from '@/types/ads'
 import { when } from './format'
-import { adsHref, type AdsNav } from './params'
+import type { AdsNav } from './params'
 import { SortHead, sortRows, useSort, type SortValue } from './sort'
-import { LINK, MUTED, PANEL, ROW, STICKY, TD, TEXT, TablePanel } from './ui'
+import { MUTED, PANEL, ROW, STICKY, TD, TEXT, TablePanel } from './ui'
 
 // The time column stays put at every width while the rest scrolls under it.
 const NAME = `${STICKY} bg-[#16161f] shadow-[1px_0_0_#1e1e2e]`
@@ -28,14 +27,10 @@ export function ChangesTable({ changes, nav }: { changes: AdsChangeRow[]; nav: A
 
   return (
     <>
-      <h3 className={`text-base font-semibold ${TEXT}`}>Latest 100 changes, last 14 days</h3>
-      <p className={`mt-1 max-w-prose text-sm ${MUTED}`}>
-        The date range chosen on the other reports does not apply here. Anything older, or past the first 100, is in Google Ads itself.
+      <p className={`max-w-prose text-sm ${MUTED}`}>
+        Anything older, or past the first 100, is in Google Ads itself.
         {narrowed && ' Only changes that Google records against the campaign or ad group you picked are listed.'}
       </p>
-      {narrowed && (
-        <Link href={adsHref({ ...nav, tab: 'changes', scope: null })} className={`inline-flex min-h-11 items-center text-sm ${LINK}`}>See changes across the whole account</Link>
-      )}
 
       {changes.length === 0 ? (
         <div className={`${PANEL} mt-4 px-6 py-12`}>
@@ -48,7 +43,7 @@ export function ChangesTable({ changes, nav }: { changes: AdsChangeRow[]; nav: A
         </div>
       ) : (
         <div className="mt-4">
-          <TablePanel label="Latest 100 changes, last 14 days. Times are New York.">
+          <TablePanel label="Latest 100 changes in 14 days. Times are New York.">
             <thead>
               <tr className="border-b border-[#1e1e2e]">
                 <SortHead label="When (New York)" sortKey="at" sort={sort} onSort={toggle} className={NAME} />

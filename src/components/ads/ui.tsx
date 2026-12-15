@@ -25,7 +25,7 @@ export const FIRST = 'md:sticky md:left-0 md:z-10'
 export const STICKY = 'sticky left-0 z-10'
 // A campaign or ad group name that opens it. It keeps the row's own colour so a column of names stays quiet,
 // and the after: box makes the tap target 44px tall inside a py-3 cell without making the row taller.
-export const NAME_LINK = `relative rounded underline decoration-[#6b6b8a] underline-offset-4 hover:text-[#8b85ff] hover:decoration-[#8b85ff] after:absolute after:inset-x-0 after:-inset-y-3 ${FOCUS}`
+export const NAME_LINK = `relative rounded underline decoration-[#6b6b8a] underline-offset-4 hover:text-[#8b85ff] hover:decoration-[#8b85ff] after:absolute after:inset-x-0 after:-inset-y-3.5 ${FOCUS}`
 
 export type Tone = 'good' | 'bad' | 'waiting' | 'plain'
 export const TONE: Record<Tone, string> = {
@@ -75,6 +75,29 @@ export const metricSort: Record<MetricKey, (row: { metrics: AdsMetrics }) => num
   conversionValue: row => row.metrics.conversionValue,
 }
 
+// Cost, clicks, conversions and their value show by default. The other three wait behind a table's "More figures" switch.
+export const LEAD_METRICS = 4
+
+export function metricColumns(more: boolean) {
+  return more ? METRIC_COLUMNS : METRIC_COLUMNS.slice(0, LEAD_METRICS)
+}
+
+/** One per table, above it. The table holds the state, so it lasts while the report is open. */
+export function MoreFiguresSwitch({ more, onChange }: { more: boolean; onChange: (more: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!more)}
+      className={`inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-lg border border-[#1e1e2e] px-4 text-sm transition-colors ${FOCUS} ${
+        more ? `bg-[#6c63ff]/20 font-semibold ${TEXT}` : `bg-[#16161f] ${MUTED} hover:bg-[#1e1e2e] hover:text-[#e8e8f0]`
+      }`}
+    >
+      {more ? 'Fewer figures' : 'More figures'}
+      <span className="sr-only">: {more ? 'hide' : 'show'} cost per click, times shown and click rate</span>
+    </button>
+  )
+}
+
 export function MetricHeads() {
   return (
     <>
@@ -83,10 +106,10 @@ export function MetricHeads() {
   )
 }
 
-export function MetricCells({ metrics, currency, quiet = false }: { metrics: AdsMetrics; currency: string; quiet?: boolean }) {
+export function MetricCells({ metrics, currency, quiet = false, more = true }: { metrics: AdsMetrics; currency: string; quiet?: boolean; more?: boolean }) {
   return (
     <>
-      {metricValues(metrics, currency).map((value, i) => (
+      {metricValues(metrics, currency).slice(0, more ? undefined : LEAD_METRICS).map((value, i) => (
         <td key={METRIC_HEADS[i]} className={`${TD_NUM} ${quiet ? MUTED : TEXT}`}>{value}</td>
       ))}
     </>

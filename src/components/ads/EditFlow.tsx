@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, useTransition }
 import { applyAdsEditAction, previewAdsEditAction } from '@/app/dashboard/ads/actions'
 import { KEYWORD_MAX_CHARS, KEYWORD_MAX_WORDS, adsKeywordTextSchema } from '@/lib/validators/ads'
 import type { AdsEdit, AdsEditPreview, AdsEditReceipt, AdsMatchType } from '@/types/ads'
-import { customerId, when } from './format'
+import { customerId, money, when } from './format'
 import { adsHref, type AdsNav } from './params'
 import { FIELD, FOCUS, LABEL, LINK, MUTED, TEXT, TONE } from './ui'
 
@@ -16,6 +16,10 @@ export type EditIntent =
   | { kind: 'removeKeyword'; adGroupId: string; keywordId: string; text: string }
   | { kind: 'addNegative'; adGroupId: string; adGroupName: string; campaignId: string; campaignName: string; text: string }
   | { kind: 'setAdFinalUrl'; adGroupId: string; adId: string; adGroupName: string; finalUrl: string }
+  | { kind: 'setCampaignStatus'; campaignId: string; campaignName: string; status: 'ENABLED' | 'PAUSED' }
+  | { kind: 'setAdGroupStatus'; adGroupId: string; adGroupName: string; status: 'ENABLED' | 'PAUSED' }
+  /** dailyBudget is the current one, which the form starts from. */
+  | { kind: 'setCampaignBudget'; campaignId: string; campaignName: string; dailyBudget: number }
 
 type Step =
   | { name: 'form' }
@@ -26,6 +30,8 @@ interface Account {
   key: string
   name: string
   customerId: string
+  /** Shown beside the budget field when given. */
+  currency?: string
 }
 
 const MATCH_OPTIONS: [AdsMatchType, string][] = [
@@ -52,6 +58,9 @@ function title(intent: EditIntent): string {
     case 'removeKeyword': return `Remove the keyword "${intent.text}"`
     case 'addNegative': return 'Stop ads showing for a search'
     case 'setAdFinalUrl': return `Change where the ad in ${intent.adGroupName} sends people`
+    case 'setCampaignStatus': return intent.status === 'PAUSED' ? `Pause the campaign ${intent.campaignName}` : `Switch on the campaign ${intent.campaignName}`
+    case 'setAdGroupStatus': return intent.status === 'PAUSED' ? `Pause the ad group ${intent.adGroupName}` : `Switch on the ad group ${intent.adGroupName}`
+    case 'setCampaignBudget': return `Change the daily budget of ${intent.campaignName}`
   }
 }
 
@@ -63,12 +72,29 @@ function confirmLabel(edit: AdsEdit, accountName: string): string {
     case 'setKeywordStatus': return edit.status === 'PAUSED' ? `Pause keyword in ${accountName}` : `Switch keyword on in ${accountName}`
     case 'removeKeyword': return `Remove keyword in ${accountName}`
     case 'addNegative': return `Exclude from this ${edit.scope === 'campaign' ? 'campaign' : 'ad group'} in ${accountName}`
-    case 'setAdFinalUrl': return `Change landing page in ${accountName}`
+    case 'setAdFinalUrl': return `Change ad destination in ${accountName}`
+    case 'setCampaignStatus': return edit.status === 'PAUSED' ? `Pause campaign in ${accountName}` : `Switch on campaign in ${accountName}`
+    case 'setAdGroupStatus': return edit.status === 'PAUSED' ? `Pause ad group in ${accountName}` : `Switch on ad group in ${accountName}`
+    case 'setCampaignBudget': return `Change daily budget in ${accountName}`
   }
 }
 
 function hasFields(intent: EditIntent): boolean {
-  return intent.kind !== 'setKeywordStatus' && intent.kind !== 'removeKeyword'
+  return intent.kind !== 'setKeywordStatus' && intent.kind !== 'removeKeyword' && intent.kind !== 'setCampaignStatus' && intent.kind !== 'setAdGroupStatus'
+}
+
+/** The amount as typed ("25", "25.50", "$1,250"), null when it is not an amount of money. */
+function readAmount(typed: string): number | null {
+  const tidy = typed.trim().replace(/^\$/, '').replace(/,/g, '')
+  return /^\d+(\.\d{1,2})?$/.test(tidy) ? Number(tidy) : null
+}
+
+/** Why the typed budget cannot be checked, or null when it can. The floor, the ceiling and any account limit are the service's to refuse. */
+function budgetProblem(typed: string, current: number): string | null {
+  const amount = readAmount(typed)
+  if (amount === null || amount <= 0) return 'Type the new daily budget as an amount, for example 25 or 25.50.'
+  if (amount === current) return 'That is the daily budget it already has.'
+  return null
 }
 
 function toEdit(intent: EditIntent, data: FormData | null): AdsEdit {
@@ -89,6 +115,12 @@ function toEdit(intent: EditIntent, data: FormData | null): AdsEdit {
     }
     case 'setAdFinalUrl':
       return { kind: 'setAdFinalUrl', adGroupId: intent.adGroupId, adId: intent.adId, finalUrl: String(data?.get('finalUrl') ?? '').trim() }
+    case 'setCampaignStatus':
+      return { kind: 'setCampaignStatus', campaignId: intent.campaignId, status: intent.status }
+    case 'setAdGroupStatus':
+      return { kind: 'setAdGroupStatus', adGroupId: intent.adGroupId, status: intent.status }
+    case 'setCampaignBudget':
+      return { kind: 'setCampaignBudget', campaignId: intent.campaignId, dailyBudget: readAmount(String(data?.get('dailyBudget') ?? '')) ?? intent.dailyBudget }
   }
 }
 
@@ -130,6 +162,8 @@ export function EditProvider({ account, nav, children }: { account: Account; nav
   const [run, setRun] = useState(0)
   const [step, setStep] = useState<Step>({ name: 'form' })
   const [error, setError] = useState('')
+  // What has been typed into the confirm word field, emptied with every new check.
+  const [word, setWord] = useState('')
   const [pending, startTransition] = useTransition()
   // Which opening of the dialog is on screen, so an answer for an earlier one is dropped.
   const current = useRef(0)
@@ -143,6 +177,7 @@ export function EditProvider({ account, nav, children }: { account: Account; nav
 
   function preview(edit: AdsEdit) {
     setError('')
+    setWord('')
     const asked = current.current
     startTransition(async () => {
       const result = await previewAdsEditAction(account.key, edit)
@@ -152,10 +187,10 @@ export function EditProvider({ account, nav, children }: { account: Account; nav
     })
   }
 
-  function apply(edit: AdsEdit) {
+  function apply(edit: AdsEdit, checked: AdsEditPreview) {
     setError('')
     startTransition(async () => {
-      const result = await applyAdsEditAction(account.key, edit)
+      const result = await applyAdsEditAction(account.key, edit, { before: checked.before, word: checked.confirmWord === null ? null : word.trim() })
       if (result.ok) setStep({ name: 'done', receipt: result.data })
       else setError(result.error)
     })
@@ -204,13 +239,15 @@ export function EditProvider({ account, nav, children }: { account: Account; nav
                 onSubmit={event => {
                   event.preventDefault()
                   if (pending) return
-                  const edit = toEdit(intent, new FormData(event.currentTarget))
-                  const problem = 'text' in edit ? keywordProblem(edit.text) : null
+                  const data = new FormData(event.currentTarget)
+                  const edit = toEdit(intent, data)
+                  const problem =
+                    intent.kind === 'setCampaignBudget' ? budgetProblem(String(data.get('dailyBudget') ?? ''), intent.dailyBudget) : 'text' in edit ? keywordProblem(edit.text) : null
                   if (problem) setError(problem)
                   else preview(edit)
                 }}
               >
-                <Fields intent={intent} />
+                <Fields intent={intent} currency={account.currency} />
                 <p className={`text-sm ${MUTED}`}>Next, Google checks this and shows what it would do. Nothing changes until you confirm.</p>
                 <Problem error={step.name === 'form' ? error : ''} unchanged />
                 <div className="flex flex-wrap gap-3">
@@ -232,43 +269,19 @@ export function EditProvider({ account, nav, children }: { account: Account; nav
             )}
 
             {step.name === 'confirm' && (
-              <div className="mt-4 flex flex-col gap-4">
-                <div className="rounded-xl border border-[#d9b87a] px-4 py-3">
-                  <p className={`text-sm ${TONE.waiting}`}>This will change the Google Ads account</p>
-                  <p className="mt-0.5 text-xl font-bold break-words">{account.name}</p>
-                  <p className={`text-sm ${MUTED}`}>Account {customerId(account.customerId)}</p>
-                </div>
-                <Outcome preview={step.preview} />
-                {step.preview.warnings.length > 0 && (
-                  <ul className={`flex flex-col gap-1 text-sm ${TONE.waiting}`}>
-                    {step.preview.warnings.map(warning => <li key={warning}>{warning}</li>)}
-                  </ul>
-                )}
-                <p className={`text-sm ${MUTED}`}>Google has checked this and changed nothing yet.</p>
-                <Problem error={error} />
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    aria-disabled={pending}
-                    onClick={() => {
-                      if (!pending) apply(step.edit)
-                    }}
-                    className={PRIMARY}
-                  >
-                    {pending ? 'Sending to Google…' : confirmLabel(step.edit, account.name)}
-                  </button>
-                  {hasFields(intent) && <button type="button" onClick={backToEdit} className={QUIET}>Back to edit</button>}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!pending) close()
-                    }}
-                    className={QUIET}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
+              <ConfirmStep
+                account={account}
+                step={step}
+                word={word}
+                onWord={setWord}
+                error={error}
+                pending={pending}
+                label={confirmLabel(step.edit, account.name)}
+                onApply={() => apply(step.edit, step.preview)}
+                onCheckAgain={() => preview(step.edit)}
+                onBack={hasFields(intent) ? backToEdit : null}
+                onCancel={close}
+              />
             )}
 
             {step.name === 'done' && (
@@ -314,6 +327,93 @@ export function EditProvider({ account, nav, children }: { account: Account; nav
   )
 }
 
+/** The last look before Google is changed: whose account, what changes, what it does to spending, and the typed word when the account asks for one. */
+function ConfirmStep({
+  account,
+  step,
+  word,
+  onWord,
+  error,
+  pending,
+  label,
+  onApply,
+  onCheckAgain,
+  onBack,
+  onCancel,
+}: {
+  account: Account
+  step: { edit: AdsEdit; preview: AdsEditPreview }
+  word: string
+  onWord: (word: string) => void
+  error: string
+  pending: boolean
+  label: string
+  onApply: () => void
+  onCheckAgain: () => void
+  /** Null when the change has no form to go back to. */
+  onBack: (() => void) | null
+  onCancel: () => void
+}) {
+  const { confirmWord } = step.preview
+  const typed = confirmWord === null || word.trim().toLowerCase() === confirmWord.trim().toLowerCase()
+  return (
+    <div className="mt-4 flex flex-col gap-4">
+      <div className="rounded-xl border border-[#d9b87a] px-4 py-3">
+        <p className={`text-sm ${TONE.waiting}`}>This will change the Google Ads account</p>
+        <p className="mt-0.5 text-xl font-bold break-words">{account.name}</p>
+        <p className={`text-sm ${MUTED}`}>Account {customerId(account.customerId)}</p>
+      </div>
+      <Outcome preview={step.preview} />
+      {step.preview.warnings.length > 0 && (
+        <ul className={`flex flex-col gap-1 text-sm ${TONE.waiting}`}>
+          {step.preview.warnings.map(warning => <li key={warning}>{warning}</li>)}
+        </ul>
+      )}
+      <p className={`text-sm ${MUTED}`}>Google has checked this and changed nothing yet.</p>
+      {confirmWord !== null && (
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium">Type {confirmWord} to confirm</span>
+          <input
+            type="text"
+            value={word}
+            onChange={event => onWord(event.target.value)}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            aria-describedby="ads-edit-word-why"
+            className={`${FIELD} sm:max-w-xs`}
+          />
+          <span id="ads-edit-word-why" className={`text-sm ${MUTED}`}>This lets a client&apos;s account spend more, so it asks for the name first.</span>
+        </label>
+      )}
+      <Problem error={error} />
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          aria-disabled={pending || !typed}
+          onClick={() => {
+            if (!pending && typed) onApply()
+          }}
+          className={typed ? PRIMARY : PRIMARY.replace('aria-disabled:cursor-progress', 'aria-disabled:cursor-not-allowed')}
+        >
+          {pending ? 'Sending to Google…' : label}
+        </button>
+        {error && !pending && <button type="button" onClick={onCheckAgain} className={QUIET}>Check it again</button>}
+        {onBack && <button type="button" onClick={onBack} className={QUIET}>Back to edit</button>}
+        <button
+          type="button"
+          onClick={() => {
+            if (!pending) onCancel()
+          }}
+          className={QUIET}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /** The service's own sentence. unchanged is for the steps where nothing has been sent yet, so a refusal reads as one. */
 function Problem({ error, unchanged = false }: { error: string; unchanged?: boolean }) {
   return (
@@ -344,11 +444,30 @@ function Outcome({ preview, labels = ['Now', 'After'] }: { preview: AdsEditPrevi
           )}
         </dl>
       )}
+      {preview.spendChange !== null && (
+        <p className="mt-3 border-t border-[#1e1e2e] pt-3 text-sm break-words">
+          <span className={`block ${MUTED}`}>What this does to spending</span>
+          {preview.spendChange}
+        </p>
+      )}
     </div>
   )
 }
 
-function Fields({ intent }: { intent: EditIntent }) {
+function Fields({ intent, currency }: { intent: EditIntent; currency?: string }) {
+  if (intent.kind === 'setCampaignBudget') {
+    return (
+      <>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium">New daily budget{currency ? `, in ${currency}` : ''}</span>
+          <input name="dailyBudget" type="text" inputMode="decimal" required autoFocus defaultValue={intent.dailyBudget.toFixed(2)} autoComplete="off" aria-describedby="ads-edit-budget-now" className={`${FIELD} tabular-nums sm:max-w-[12rem]`} />
+        </label>
+        <p id="ads-edit-budget-now" className={`-mt-2 text-sm ${MUTED}`}>
+          It is {currency ? money(intent.dailyBudget, currency) : intent.dailyBudget.toFixed(2)} a day now. Google treats this as an average: it can spend up to twice as much on a busy day and less on a quiet one.
+        </p>
+      </>
+    )
+  }
   if (intent.kind === 'setAdFinalUrl') {
     return (
       <>
@@ -360,7 +479,7 @@ function Fields({ intent }: { intent: EditIntent }) {
       </>
     )
   }
-  if (intent.kind === 'setKeywordStatus' || intent.kind === 'removeKeyword') return null
+  if (intent.kind === 'setKeywordStatus' || intent.kind === 'removeKeyword' || intent.kind === 'setCampaignStatus' || intent.kind === 'setAdGroupStatus') return null
 
   const negative = intent.kind === 'addNegative'
   const left = refusedIn(intent.text)

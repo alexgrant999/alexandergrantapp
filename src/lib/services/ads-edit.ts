@@ -1,4 +1,5 @@
-import { adGroupTakesKeywords, adsErrorMessage, adsTarget, adUrlEditable, clearAdsCache, findAdsAccount, type AdsAccount } from '@/lib/services/ads-report'
+import { localParts } from '@/lib/time'
+import { adGroupTakesKeywords, adsErrorMessage, adsTarget, adUrlEditable, budgetEditable, clearAdsCache, findAdsAccount, type AdsAccount } from '@/lib/services/ads-report'
 import {
   GoogleAdsError,
   mutateGoogleAds,
@@ -9,18 +10,23 @@ import {
   type GoogleAdsTarget,
 } from '@/lib/services/google-ads'
 import { adsEditSchema } from '@/lib/validators/ads'
-import type { AdsEdit, AdsEditPreview, AdsEditReceipt, AdsMatchType, AdsResult } from '@/types/ads'
+import type { AdsEdit, AdsEditConfirmation, AdsEditPreview, AdsEditReceipt, AdsMatchType, AdsResult } from '@/types/ads'
 
 /**
  * The only code in this app that changes a Google Ads account. Server only; the caller checks the
  * session (src/app/dashboard/ads/actions.ts).
  *
  * What it can do is the AdsEdit union and nothing more: add, replace, pause, enable or remove a
- * keyword, add a negative keyword, and change where one ad sends people. There is one planner per
- * kind and no path that takes an operation from a caller. The customer id comes from the account
+ * keyword, add a negative keyword, change where one ad sends people, switch a campaign or an ad
+ * group on or pause it, and change a campaign's own daily budget. There is one planner per kind and
+ * no path that takes an operation from a caller. The customer id comes from the account
  * list, every resource name is built here from digit ids, and each id is first found in the
  * account by a read, so an id from another account plans nothing. A request carries one operation,
  * except a replace, which is a remove and an add that land together or not at all.
+ *
+ * The three changes that touch spending carry more: the preview says what the account could then
+ * spend, a client's account asks for its word before anything that lets it spend more and is held
+ * under its ceiling, and pausing or lowering is never held back by either.
  */
 
 /** A reason this edit will not be sent, already in words Alex can read. */
@@ -36,7 +42,8 @@ type Keyword = { text: string; matchType: AdsMatchType }
 interface EditPlan {
   service: GoogleAdsMutateService
   operations: GoogleAdsOperation[]
-  preview: AdsEditPreview
+  /** spendChange and confirmWord are left out by the kinds that do not touch spending, and read as null. */
+  preview: Pick<AdsEditPreview, 'summary' | 'before' | 'after' | 'warnings'> & Partial<AdsEditPreview>
   /** Reads the change back from Google. `created` is the resource names Google returned. True when it is as intended. */
   confirm: (created: string[]) => Promise<boolean>
 }
@@ -403,7 +410,164 @@ async function planSetAdFinalUrl(account: AdsAccount, target: GoogleAdsTarget, e
   }
 }
 
-function plan(account: AdsAccount, target: GoogleAdsTarget, edit: AdsEdit): Promise<EditPlan> {
+const CAMPAIGN_STATE =
+  'campaign.id, campaign.name, campaign.status, campaign.primary_status, campaign.end_date_time, ' +
+  'campaign_budget.resource_name, campaign_budget.amount_micros, campaign_budget.period, campaign_budget.explicitly_shared, campaign_budget.reference_count'
+
+/** Every campaign in the account as it stands now: the one being changed, and the rest for what the account may spend. */
+function readCampaigns(target: GoogleAdsTarget): Promise<GoogleAdsRow[]> {
+  return searchGoogleAds({ ...target, query: `SELECT ${CAMPAIGN_STATE} FROM campaign` })
+}
+
+function findCampaign(rows: GoogleAdsRow[], campaignId: string): GoogleAdsRow {
+  const row = rows.find(r => String(r.campaign?.id ?? '') === campaignId)
+  if (!row) throw new EditRefused('That campaign is not in this account')
+  if (row.campaign?.status === 'REMOVED') throw new EditRefused('That campaign has been removed, so it cannot be changed here')
+  return row
+}
+
+/**
+ * What the account may spend in a day, in micros: the daily budgets of its switched-on campaigns,
+ * a budget several campaigns share counted once. `change` is one campaign as it would be afterwards.
+ */
+export function dailySpendMicros(rows: GoogleAdsRow[], change?: { campaignId: string; status?: 'ENABLED' | 'PAUSED'; amountMicros?: number }): number {
+  const budgets = new Map<string, number>()
+  for (const row of rows) {
+    const changed = change !== undefined && String(row.campaign?.id ?? '') === change.campaignId
+    const status = changed && change.status ? change.status : row.campaign?.status
+    if (status !== 'ENABLED' || row.campaignBudget?.period !== 'DAILY') continue
+    const micros = changed && change.amountMicros !== undefined ? change.amountMicros : Number(row.campaignBudget.amountMicros ?? 0) || 0
+    budgets.set(row.campaignBudget.resourceName ?? `campaign-${String(row.campaign?.id ?? '')}`, micros)
+  }
+  return [...budgets.values()].reduce((sum, micros) => sum + micros, 0)
+}
+
+function moneyWords(account: AdsAccount, micros: number): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: account.currency }).format(micros / 1_000_000)
+}
+
+function spendSentence(account: AdsAccount, beforeMicros: number, afterMicros: number): string {
+  const after = moneyWords(account, afterMicros)
+  if (afterMicros === beforeMicros) return `This account could still spend up to ${after} a day, the same as now.`
+  return `This account could then spend up to ${after} a day, ${moneyWords(account, Math.abs(afterMicros - beforeMicros))} ${afterMicros > beforeMicros ? 'more' : 'less'} than now.`
+}
+
+/** Holds an account under its ceiling. Only ever called for a change that raises what it may spend. */
+function refuseOverCeiling(account: AdsAccount, afterMicros: number): void {
+  if (account.dailySpendCeiling === null) return
+  const ceilingMicros = Math.round(account.dailySpendCeiling * 1_000_000)
+  if (afterMicros > ceilingMicros) {
+    throw new EditRefused(`Not changed. ${account.name} could then spend up to ${moneyWords(account, afterMicros)} a day, and this dashboard may not take it above ${moneyWords(account, ceilingMicros)} a day`)
+  }
+}
+
+async function planSetCampaignStatus(account: AdsAccount, target: GoogleAdsTarget, edit: Extract<AdsEdit, { kind: 'setCampaignStatus' }>): Promise<EditPlan> {
+  const campaignId = digits(edit.campaignId)
+  if (edit.status !== 'ENABLED' && edit.status !== 'PAUSED') throw new EditRefused('That change could not be read')
+  const rows = await readCampaigns(target)
+  const row = findCampaign(rows, campaignId)
+  const campaign = row.campaign ?? {}
+  const on = edit.status === 'ENABLED'
+  if (campaign.status === edit.status) throw new EditRefused(on ? 'That campaign is already switched on' : 'That campaign is already paused')
+  const endDate = campaign.endDateTime?.slice(0, 10)
+  if (on && (campaign.primaryStatus === 'ENDED' || (endDate !== undefined && endDate < localParts(account.timeZone).date))) {
+    throw new EditRefused('That campaign has ended, so it cannot be switched on here. Give it a new end date in Google Ads first')
+  }
+  const daily = row.campaignBudget?.period === 'DAILY'
+  if (on && !daily && account.dailySpendCeiling !== null) {
+    throw new EditRefused(`That campaign's budget is not a daily one, so it cannot be checked against what ${account.name} may spend. It is not switched on from here`)
+  }
+  const before = dailySpendMicros(rows)
+  const after = dailySpendMicros(rows, { campaignId, status: edit.status })
+  if (after > before) refuseOverCeiling(account, after)
+  const budgetWords = daily ? `, ${moneyWords(account, Number(row.campaignBudget?.amountMicros ?? 0) || 0)} a day` : ''
+  return {
+    service: 'campaigns',
+    operations: [{ update: { resourceName: `customers/${target.customerId}/campaigns/${campaignId}`, status: edit.status }, updateMask: 'status' }],
+    preview: {
+      summary: `${on ? 'Switch on' : 'Pause'} the campaign ${campaign.name ?? ''}.`.replace(' .', '.'),
+      before: `${on ? 'Paused' : 'On'}${budgetWords}`,
+      after: `${on ? 'On' : 'Paused'}${budgetWords}`,
+      warnings: daily ? [] : ['Its budget is not a daily one, so it is not counted in the daily figure'],
+      spendChange: spendSentence(account, before, after),
+      confirmWord: on ? account.confirmWord : null,
+    },
+    confirm: async () => (await searchGoogleAds({ ...target, query: `SELECT campaign.id, campaign.status FROM campaign WHERE campaign.id = ${campaignId}` }))[0]?.campaign?.status === edit.status,
+  }
+}
+
+async function planSetAdGroupStatus(account: AdsAccount, target: GoogleAdsTarget, edit: Extract<AdsEdit, { kind: 'setAdGroupStatus' }>): Promise<EditPlan> {
+  const adGroupId = digits(edit.adGroupId)
+  if (edit.status !== 'ENABLED' && edit.status !== 'PAUSED') throw new EditRefused('That change could not be read')
+  const query = `SELECT ad_group.id, ad_group.name, ad_group.status, campaign.id, campaign.name, campaign.status FROM ad_group WHERE ad_group.id = ${adGroupId}`
+  const row = (await searchGoogleAds({ ...target, query }))[0]
+  if (!row) throw new EditRefused('That ad group is not in this account')
+  if (row.adGroup?.status === 'REMOVED' || row.campaign?.status === 'REMOVED') throw new EditRefused('That ad group has been removed, so it cannot be changed here')
+  const on = edit.status === 'ENABLED'
+  if (row.adGroup?.status === edit.status) throw new EditRefused(on ? 'That ad group is already switched on' : 'That ad group is already paused')
+  return {
+    service: 'adGroups',
+    operations: [{ update: { resourceName: `customers/${target.customerId}/adGroups/${adGroupId}`, status: edit.status }, updateMask: 'status' }],
+    preview: {
+      summary: `${on ? 'Switch on' : 'Pause'} the ad group ${row.adGroup?.name ?? ''} in ${row.campaign?.name ?? 'its campaign'}.`.replace('  ', ' '),
+      before: on ? 'Paused' : 'On',
+      after: on ? 'On' : 'Paused',
+      warnings: on && row.campaign?.status !== 'ENABLED' ? ['Its campaign is paused, so this ad group will not show until the campaign is switched on'] : [],
+      spendChange: on ? 'No budget changes. Its campaign can spend more of its daily budget once this ad group is on.' : 'No budget changes. Its campaign has one ad group fewer to spend its daily budget on.',
+      confirmWord: on ? account.confirmWord : null,
+    },
+    confirm: async () => (await searchGoogleAds({ ...target, query }))[0]?.adGroup?.status === edit.status,
+  }
+}
+
+const BUDGET_FLOOR_MICROS = 1_000_000
+const BUDGET_MAX_TIMES = 10
+
+async function planSetCampaignBudget(account: AdsAccount, target: GoogleAdsTarget, edit: Extract<AdsEdit, { kind: 'setCampaignBudget' }>): Promise<EditPlan> {
+  const campaignId = digits(edit.campaignId)
+  const rows = await readCampaigns(target)
+  const row = findCampaign(rows, campaignId)
+  const budget = row.campaignBudget
+  // The budget's own id, taken from Google's name for it and only as digits under this customer.
+  const budgetId = budget?.resourceName?.match(/^customers\/(\d{10})\/campaignBudgets\/(\d{1,20})$/)
+  if (!budget || !budgetEditable(budget) || !budgetId || budgetId[1] !== target.customerId) {
+    throw new EditRefused('That budget is shared with another campaign or is not a daily budget, so it cannot be changed here')
+  }
+  const currentMicros = Number(budget.amountMicros)
+  const newMicros = Math.round(edit.dailyBudget * 100) * 10_000
+  if (!Number.isSafeInteger(currentMicros) || !Number.isSafeInteger(newMicros)) throw new EditRefused('That change could not be read')
+  if (newMicros === currentMicros) throw new EditRefused('That is the budget as it already stands, so nothing would change')
+  if (newMicros < BUDGET_FLOOR_MICROS) throw new EditRefused(`A daily budget cannot go below ${moneyWords(account, BUDGET_FLOOR_MICROS)} here. Pause the campaign instead`)
+  if (newMicros > currentMicros * BUDGET_MAX_TIMES) {
+    throw new EditRefused(`That is more than ten times the budget as it stands (${moneyWords(account, currentMicros)} a day). Raise it in smaller steps`)
+  }
+  const raising = newMicros > currentMicros
+  const before = dailySpendMicros(rows)
+  const after = dailySpendMicros(rows, { campaignId, amountMicros: newMicros })
+  if (after > before) refuseOverCeiling(account, after)
+  const resourceName = `customers/${target.customerId}/campaignBudgets/${budgetId[2]}`
+  return {
+    service: 'campaignBudgets',
+    operations: [{ update: { resourceName, amountMicros: String(newMicros) }, updateMask: 'amount_micros' }],
+    preview: {
+      summary: `${raising ? 'Raise' : 'Lower'} the daily budget of the campaign ${row.campaign?.name ?? ''}.`.replace(' .', '.'),
+      before: `${moneyWords(account, currentMicros)} a day`,
+      after: `${moneyWords(account, newMicros)} a day`,
+      warnings: raising ? ['Google can spend up to twice the daily budget on a busy day, and evens it out over the month'] : [],
+      spendChange:
+        row.campaign?.status === 'ENABLED'
+          ? spendSentence(account, before, after)
+          : `This campaign is paused, so nothing changes until it is switched on. It could then spend up to ${moneyWords(account, newMicros)} a day.`,
+      confirmWord: raising ? account.confirmWord : null,
+    },
+    confirm: async () => {
+      const read = await searchGoogleAds({ ...target, query: `SELECT campaign_budget.id, campaign_budget.amount_micros FROM campaign_budget WHERE campaign_budget.id = ${budgetId[2]}` })
+      return Number(read[0]?.campaignBudget?.amountMicros) === newMicros
+    },
+  }
+}
+
+function planKind(account: AdsAccount, target: GoogleAdsTarget, edit: AdsEdit): Promise<EditPlan> {
   switch (edit.kind) {
     case 'addKeyword':
       return planAddKeyword(target, edit)
@@ -417,7 +581,18 @@ function plan(account: AdsAccount, target: GoogleAdsTarget, edit: AdsEdit): Prom
       return planAddNegative(account, target, edit)
     case 'setAdFinalUrl':
       return planSetAdFinalUrl(account, target, edit)
+    case 'setCampaignStatus':
+      return planSetCampaignStatus(account, target, edit)
+    case 'setAdGroupStatus':
+      return planSetAdGroupStatus(account, target, edit)
+    case 'setCampaignBudget':
+      return planSetCampaignBudget(account, target, edit)
   }
+}
+
+async function plan(account: AdsAccount, target: GoogleAdsTarget, edit: AdsEdit): Promise<EditPlan & { preview: AdsEditPreview }> {
+  const planned = await planKind(account, target, edit)
+  return { ...planned, preview: { spendChange: null, confirmWord: null, ...planned.preview } }
 }
 
 const REFUSALS: [RegExp, string][] = [
@@ -426,6 +601,8 @@ const REFUSALS: [RegExp, string][] = [
   [/^(urlFieldError|adError)\./, 'Google does not accept that landing page for this ad'],
   [/^(criterionError|adGroupCriterionError|campaignCriterionError)\./, 'Google did not accept that keyword change'],
   [/^resourceCountLimitExceededError\./, 'This account has reached a Google limit, so nothing more can be added here'],
+  [/^campaignBudgetError\./, 'Google did not accept that budget'],
+  [/^(campaignError|adGroupError|rangeError)\./, 'Google did not accept that change'],
   [/^(mutateError|requestError|fieldError|fieldMaskError|operationAccessDeniedError)\./, 'Google did not accept that change'],
 ]
 
@@ -469,13 +646,31 @@ const UNSURE = 'Google did not answer, so this change may or may not have gone t
 // One change per account at a time within this server instance, so a double click cannot send the same edit twice.
 const applying = new Set<string>()
 
-/** Plans again from the account as it is now, has Google validate it, makes the change, then reads it back. */
-export async function applyAdsEdit(key: string, edit: AdsEdit): Promise<AdsResult<AdsEditReceipt>> {
+const STALE = 'This changed since you checked it. Check it again.'
+
+/**
+ * Refuses a confirmation that is not for the account as it now stands, or that lacks the word the
+ * preview asked for. Both are judged against the fresh plan, never against what the browser says was asked.
+ */
+function refuseUnconfirmed(preview: AdsEditPreview, confirmation: AdsEditConfirmation): void {
+  if (confirmation.before !== preview.before) throw new EditRefused(STALE)
+  if (preview.confirmWord === null) return
+  const typed = (confirmation.word ?? '').trim().toLowerCase()
+  if (typed === '') throw new EditRefused(`Type ${preview.confirmWord} to confirm this change`)
+  if (typed !== preview.confirmWord.toLowerCase()) throw new EditRefused(`That is not the word. Type ${preview.confirmWord} to confirm this change`)
+}
+
+/**
+ * Plans again from the account as it is now, checks the confirmation against that plan, has Google
+ * validate it, makes the change, then reads it back.
+ */
+export async function applyAdsEdit(key: string, edit: AdsEdit, confirmation: AdsEditConfirmation): Promise<AdsResult<AdsEditReceipt>> {
   if (applying.has(key)) return { ok: false, error: 'Another change to this account is still going through. Try again in a moment' }
   applying.add(key)
   try {
     const { account, target, edit: checked } = begin(key, edit)
     const planned = await plan(account, target, checked)
+    refuseUnconfirmed(planned.preview, confirmation)
     await mutateGoogleAds(target, planned.service, planned.operations, true)
     let created: string[]
     try {

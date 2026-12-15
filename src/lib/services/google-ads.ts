@@ -1,8 +1,8 @@
 /**
  * Google Ads over REST, server only. searchGoogleAds reads (one GAQL query for one customer id).
  * mutateGoogleAds is the only thing here that can change an account, and it accepts nothing but
- * the operation shapes in GoogleAdsOperation: keyword criteria and one ad's final URL. Its only
- * caller is src/lib/services/ads-edit.ts.
+ * the operation shapes in GoogleAdsOperation: keyword criteria, one ad's final URL, a campaign's or
+ * ad group's status (on or paused) and a budget's amount. Its only caller is src/lib/services/ads-edit.ts.
  */
 
 const API_VERSION = 'v25'
@@ -83,7 +83,7 @@ export interface GoogleAdsRow {
     endDateTime?: string
   }
   campaignCriterion?: { resourceName?: string; criterionId?: Int64; negative?: boolean; keyword?: { text?: string; matchType?: string } }
-  campaignBudget?: { resourceName?: string; amountMicros?: Int64; period?: string; explicitlyShared?: boolean }
+  campaignBudget?: { resourceName?: string; amountMicros?: Int64; period?: string; explicitlyShared?: boolean; referenceCount?: Int64 }
   adGroup?: { resourceName?: string; type?: string; id?: Int64; name?: string; status?: string; urlCustomParameters?: { key?: string; value?: string }[] }
   adGroupCriterion?: {
     resourceName?: string
@@ -110,7 +110,7 @@ export interface GoogleAdsRow {
   searchTermView?: { searchTerm?: string; status?: string }
   campaignSearchTermView?: { searchTerm?: string }
   landingPageView?: { unexpandedFinalUrl?: string }
-  segments?: { keyword?: { info?: { text?: string; matchType?: string } } }
+  segments?: { date?: string; conversionAction?: string; keyword?: { info?: { text?: string; matchType?: string } } }
   changeEvent?: GoogleAdsChangeEvent
   metrics?: GoogleAdsMetricsFields
 }
@@ -291,33 +291,53 @@ export type GoogleAdsOperation =
   | { create: { campaign: string; negative: true; keyword: { text: string; matchType: GoogleAdsMatchType } } }
   | { update: { resourceName: string; status: 'ENABLED' | 'PAUSED' }; updateMask: 'status' }
   | { update: { resourceName: string; finalUrls: [string] }; updateMask: 'final_urls' }
+  /** Micros as a string of digits, the way Google takes an int64. */
+  | { update: { resourceName: string; amountMicros: string }; updateMask: 'amount_micros' }
   | { remove: string }
 
-export type GoogleAdsMutateService = 'adGroupCriteria' | 'campaignCriteria' | 'ads'
+export type GoogleAdsMutateService = 'adGroupCriteria' | 'campaignCriteria' | 'ads' | 'campaigns' | 'adGroups' | 'campaignBudgets'
 
 const RESOURCE_NAME: Record<GoogleAdsMutateService, RegExp> = {
   adGroupCriteria: /^customers\/\d{10}\/adGroupCriteria\/\d{1,20}~\d{1,20}$/,
   campaignCriteria: /^customers\/\d{10}\/campaignCriteria\/\d{1,20}~\d{1,20}$/,
   ads: /^customers\/\d{10}\/ads\/\d{1,20}$/,
+  campaigns: /^customers\/\d{10}\/campaigns\/\d{1,20}$/,
+  adGroups: /^customers\/\d{10}\/adGroups\/\d{1,20}$/,
+  campaignBudgets: /^customers\/\d{10}\/campaignBudgets\/\d{1,20}$/,
+}
+// What each service may have updated: one field, named in the mask, and nothing else on the object.
+const UPDATE_FIELD: Partial<Record<GoogleAdsMutateService, { key: string; mask: string }>> = {
+  adGroupCriteria: { key: 'status', mask: 'status' },
+  campaigns: { key: 'status', mask: 'status' },
+  adGroups: { key: 'status', mask: 'status' },
+  ads: { key: 'finalUrls', mask: 'final_urls' },
+  campaignBudgets: { key: 'amountMicros', mask: 'amount_micros' },
 }
 const PARENT_NAME = /^customers\/\d{10}\/(adGroups|campaigns)\/\d{1,20}$/
 
 /**
  * A second lock behind the types: every resource an operation names must sit under this customer
  * and under the service being called, and each service takes only the operations meant for it.
+ * A campaign, an ad group and a budget take a single update of their one field: a status can only
+ * become ENABLED or PAUSED, so nothing is removed through it, and a budget amount is whole micros above zero.
  */
 export function assertOperationsAllowed(customerId: string, service: GoogleAdsMutateService, operations: GoogleAdsOperation[]): void {
   const refuse = (): never => {
     throw new GoogleAdsError('failed')
   }
   if (operations.length < 1 || operations.length > 2) refuse()
+  if ((service === 'campaigns' || service === 'adGroups' || service === 'campaignBudgets') && operations.length !== 1) refuse()
   const own = `customers/${customerId}/`
   for (const op of operations) {
     if ('remove' in op) {
       if (service !== 'adGroupCriteria' || !RESOURCE_NAME[service].test(op.remove) || !op.remove.startsWith(own)) refuse()
     } else if ('update' in op) {
-      const allowed = 'finalUrls' in op.update ? service === 'ads' && op.updateMask === 'final_urls' : service === 'adGroupCriteria' && op.updateMask === 'status'
-      if (!allowed || !RESOURCE_NAME[service].test(op.update.resourceName) || !op.update.resourceName.startsWith(own)) refuse()
+      const field = UPDATE_FIELD[service]
+      const update: Record<string, unknown> = op.update
+      if (!field || op.updateMask !== field.mask || Object.keys(update).sort().join() !== ['resourceName', field.key].sort().join()) refuse()
+      if (!RESOURCE_NAME[service].test(op.update.resourceName) || !op.update.resourceName.startsWith(own)) refuse()
+      if (field?.key === 'status' && update.status !== 'ENABLED' && update.status !== 'PAUSED') refuse()
+      if (field?.key === 'amountMicros' && (typeof update.amountMicros !== 'string' || !/^[1-9]\d{0,14}$/.test(update.amountMicros))) refuse()
     } else {
       const parent = 'adGroup' in op.create ? op.create.adGroup : op.create.campaign
       const rightService = 'adGroup' in op.create ? service === 'adGroupCriteria' : service === 'campaignCriteria'

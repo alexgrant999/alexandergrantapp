@@ -7,7 +7,7 @@ import { EditButton } from './EditFlow'
 import { whole } from './format'
 import { adsHref, type AdsNav } from './params'
 import { SortHead, sortRows, useSort, type SortValue } from './sort'
-import { EmptyPanel, FOCUS, LINK, METRIC_COLUMNS, MUTED, MetricCells, NAME_LINK, ROW, STATUS_WORD, STICKY, TD, TEXT, TH, TONE, TablePanel, metricSort, type MetricKey } from './ui'
+import { EmptyPanel, FOCUS, LINK, MUTED, MetricCells, MoreFiguresSwitch, NAME_LINK, ROW, STATUS_WORD, STICKY, TD, TEXT, TH, TONE, TablePanel, metricColumns, metricSort, type MetricKey } from './ui'
 
 const MATCH_WORD: Record<AdsKeywordRow['matchType'], string> = { EXACT: 'Exact match', PHRASE: 'Phrase match', BROAD: 'Broad match' }
 
@@ -61,6 +61,7 @@ function groupByAdGroup(keywords: AdsKeywordRow[], adGroups: AdsAdGroupRow[]): G
 export function KeywordsTable({ keywords, adGroups, currency, nav }: { keywords: AdsKeywordRow[]; adGroups: AdsAdGroupRow[]; currency: string; nav: AdsNav }) {
   const [view, setView] = useState<View>('grouped')
   const [openRow, setOpenRow] = useState<string | null>(null)
+  const [more, setMore] = useState(false)
   const { sort, toggle } = useSort<SortKey>({ key: 'cost', dir: 'desc' })
 
   const groups = groupByAdGroup(keywords, adGroups)
@@ -76,7 +77,8 @@ export function KeywordsTable({ keywords, adGroups, currency, nav }: { keywords:
   }
 
   const flat = view === 'flat' && groups.length > 1
-  const columns = METRIC_COLUMNS.length + (flat ? 5 : 4)
+  const metrics = metricColumns(more)
+  const columns = metrics.length + (flat ? 5 : 4)
   const campaignIdOf = new Map(adGroups.map(adGroup => [adGroup.id, adGroup.campaignId]))
   const groupHref = (adGroupId: string) => adsHref({ ...nav, tab: 'keywords', scope: { adGroupId } })
   const campaignName = (adGroupId: string, name: string) => {
@@ -98,7 +100,7 @@ export function KeywordsTable({ keywords, adGroups, currency, nav }: { keywords:
             <span className={`block ${MUTED}`}>{MATCH_WORD[keyword.matchType]}</span>
           </th>
           {flat && (
-            <td className="min-w-[12rem] px-3 py-0 align-top text-sm md:min-w-[18rem]">
+            <td className="min-w-[9rem] max-w-[14rem] px-3 py-0 align-top text-sm">
               <span className="flex flex-wrap items-center gap-x-3">
                 <Link href={groupHref(keyword.adGroupId)} className={`${TALL_LINK} ${TEXT}`}>{keyword.adGroupName}</Link>
                 {campaignName(keyword.adGroupId, keyword.campaignName)}
@@ -106,7 +108,7 @@ export function KeywordsTable({ keywords, adGroups, currency, nav }: { keywords:
             </td>
           )}
           <td className={`${TD} whitespace-nowrap ${live ? TONE.good : MUTED}`}>{STATUS_WORD[keyword.status]}</td>
-          <MetricCells metrics={keyword.metrics} currency={currency} quiet={!live} />
+          <MetricCells metrics={keyword.metrics} currency={currency} quiet={!live} more={more} />
           <td className={`${TD} whitespace-nowrap ${keyword.qualityScore === null ? MUTED : qualityTone(keyword.qualityScore)}`}>
             {keyword.qualityScore === null ? 'Not rated yet' : `${keyword.qualityScore} out of 10`}
           </td>
@@ -167,6 +169,9 @@ export function KeywordsTable({ keywords, adGroups, currency, nav }: { keywords:
           {whole(keywords.length)} {keywords.length === 1 ? 'keyword' : 'keywords'}
           {flat ? ', sorted across every ad group' : groups.length > 1 ? `, sorted inside each of ${groups.length} ad groups` : ''}
         </p>
+        <div className="ml-auto">
+          <MoreFiguresSwitch more={more} onChange={setMore} />
+        </div>
       </div>
 
       <TablePanel label={flat ? 'Every keyword in one list' : 'Keywords, grouped by ad group'}>
@@ -175,7 +180,7 @@ export function KeywordsTable({ keywords, adGroups, currency, nav }: { keywords:
             <SortHead label="Keyword" sortKey="keyword" sort={sort} onSort={toggle} className={NAME} />
             {flat && <SortHead label="Ad group" sortKey="adGroup" sort={sort} onSort={toggle} />}
             <SortHead label="Status" sortKey="status" sort={sort} onSort={toggle} />
-            {METRIC_COLUMNS.map(column => <SortHead key={column.key} label={column.label} sortKey={column.key} sort={sort} onSort={toggle} numeric />)}
+            {metrics.map(column => <SortHead key={column.key} label={column.label} sortKey={column.key} sort={sort} onSort={toggle} numeric />)}
             <SortHead label="Quality score" sortKey="quality" sort={sort} onSort={toggle} />
             <th scope="col" className={`${TH} ${PINNED_RIGHT}`}>Change</th>
           </tr>
