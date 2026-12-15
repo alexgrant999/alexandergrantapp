@@ -1,12 +1,16 @@
-import { describe, test } from 'node:test'
+import { afterEach, beforeEach, describe, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ADS_RANGES, ADS_TABS, type AdsRange } from '@/types/ads'
-import { failureKind, GoogleAdsError, readApiError, rowsFromStream, type GoogleAdsRow } from '@/lib/services/google-ads'
+import { failureKind, GoogleAdsError, readApiError, rowsFromStream, searchGoogleAds, type GoogleAdsRow } from '@/lib/services/google-ads'
 import {
   adGroupIdFromUtmContent,
   adGroupTags,
+  adsChangesQuery,
   adsErrorMessage,
   adsQueries,
+  adsTarget,
+  asksForScope,
+  buildAdGroupLookup,
   approvalLabel,
   biddingLabel,
   buildAccountReport,
@@ -34,14 +38,19 @@ import {
   microsToUnits,
   pinnedPosition,
   rangeBounds,
+  readChanges,
+  readOverview,
+  readReportRows,
+  resolveAdsScope,
   servingLabel,
   strengthLabel,
   stripTracking,
   sumMetrics,
   toMetrics,
+  type AdsReader,
   type AdsReportRows,
 } from '@/lib/services/ads-report'
-import { adsAccountKeySchema, adsRangeSchema, adsTabSchema } from '@/lib/validators/ads'
+import { adsAccountKeySchema, adsRangeSchema, adsScopeIdSchema, adsTabSchema } from '@/lib/validators/ads'
 
 // Rows as searchStream returned them on 2026-12-14, cut down to a few and with the figures changed.
 const SEARCH_CAMPAIGN: GoogleAdsRow = {
@@ -530,8 +539,16 @@ describe('row mapping', () => {
     const pages = mapLandingPages(LANDING_PAGES, [mapAd(RSA), mapAd(BARE_AD)], 'alexandergrant.app')
     assert.deepEqual(pages.map(p => [p.url, p.editUrl, p.ads]), [
       ['https://alexandergrant.app/ai-consulting-for-small-business', '/edit/ai-consulting-for-small-business', []],
-      ['https://alexandergrant.app/custom-booking-software-for-studios', '/edit/custom-booking-software-for-studios', [{ id: '833778365754', adGroupId: '204299130844', adGroupName: 'T2 studio booking software', urlEditable: true }]],
+      ['https://alexandergrant.app/custom-booking-software-for-studios', '/edit/custom-booking-software-for-studios', [{ id: '833778365754', adGroupId: '204299130844', adGroupName: 'T2 studio booking software', urlEditable: true, finalUrl: 'https://alexandergrant.app/custom-booking-software-for-studios' }]],
     ])
+  })
+
+  test("each ad on a landing page carries its own full address, tracking included", () => {
+    const tagged = 'https://alexandergrant.app/custom-booking-software-for-studios?utm_source=google&utm_content={_adgroup}'
+    const ad = mapAd({ ...RSA, adGroupAd: { ...RSA.adGroupAd, ad: { ...RSA.adGroupAd?.ad, finalUrls: [tagged] } } })
+    const [page] = mapLandingPages(LANDING_PAGES.slice(0, 1), [ad, mapAd(BARE_AD)])
+    assert.equal(page.url, 'https://alexandergrant.app/custom-booking-software-for-studios')
+    assert.deepEqual(page.ads.map(a => a.finalUrl), [tagged])
   })
 
   test('only our own editable pages get an editor link', () => {
@@ -819,5 +836,317 @@ describe('change history', () => {
     assert.equal(findAdsAccount('alexgrant')?.ga4PropertyId, '478059970')
     assert.equal(findAdsAccount('playday')?.ga4PropertyId, null)
     for (const key of ['5605819790', 'Alexgrant', 'constructor', '']) assert.equal(findAdsAccount(key), undefined, key)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Drilling into one campaign or ad group, and the overview's cards.
+// ---------------------------------------------------------------------------
+
+const SEARCH_ID = '24594727086'
+const PMAX_ID = '24289306238'
+const T2 = '204299130844'
+const T5 = '207873344372'
+const REMOVED_CAMPAIGN: GoogleAdsRow = { campaign: { id: '22347346293', name: 'Enjoyable Art Classes', status: 'REMOVED', advertisingChannelType: 'PERFORMANCE_MAX' }, metrics: { impressions: '0' } }
+const CAMPAIGNS = [SEARCH_CAMPAIGN, PAUSED_CAMPAIGN, PMAX_CAMPAIGN, REMOVED_CAMPAIGN]
+
+describe('the selection', () => {
+  const info = (adGroupId: string | null, adGroupName: string | null) => ({ campaignId: SEARCH_ID, campaignName: 'AG Software, US', channel: 'Search', adGroupId, adGroupName })
+
+  test('an ad group id alone finds its campaign', () => {
+    assert.deepEqual(resolveAdsScope({ campaignId: null, adGroupId: T5 }, CAMPAIGNS, AD_GROUPS), info(T5, 'T5 AI consulting'))
+  })
+
+  test('a campaign id alone is the whole campaign, whatever its channel', () => {
+    assert.deepEqual(resolveAdsScope({ campaignId: SEARCH_ID, adGroupId: null }, CAMPAIGNS, AD_GROUPS), info(null, null))
+    assert.deepEqual(resolveAdsScope({ campaignId: PMAX_ID, adGroupId: null }, CAMPAIGNS, AD_GROUPS), { campaignId: PMAX_ID, campaignName: 'Performance Max new site', channel: 'Performance Max', adGroupId: null, adGroupName: null })
+  })
+
+  test('with both, the ad group decides, even beside another campaign id', () => {
+    assert.deepEqual(resolveAdsScope({ campaignId: SEARCH_ID, adGroupId: T2 }, CAMPAIGNS, AD_GROUPS), info(T2, 'T2 studio booking software'))
+    assert.deepEqual(resolveAdsScope({ campaignId: PMAX_ID, adGroupId: T2 }, CAMPAIGNS, AD_GROUPS), info(T2, 'T2 studio booking software'))
+  })
+
+  test('ids that are not in the account are no selection', () => {
+    assert.equal(resolveAdsScope({ campaignId: '999', adGroupId: null }, CAMPAIGNS, AD_GROUPS), null)
+    assert.equal(resolveAdsScope({ campaignId: null, adGroupId: '999' }, CAMPAIGNS, AD_GROUPS), null)
+    // An ad group that is not there is not quietly swapped for the campaign beside it.
+    assert.equal(resolveAdsScope({ campaignId: SEARCH_ID, adGroupId: '999' }, CAMPAIGNS, AD_GROUPS), null)
+    for (const nothing of [undefined, null, { campaignId: null, adGroupId: null }]) assert.equal(resolveAdsScope(nothing, CAMPAIGNS, AD_GROUPS), null)
+  })
+
+  test('removed campaigns and ad groups are no selection', () => {
+    assert.equal(resolveAdsScope({ campaignId: '22347346293', adGroupId: null }, CAMPAIGNS, AD_GROUPS), null)
+    const removedGroup = adGroupRow('555', 'Gone', 'REMOVED', null, 9)
+    assert.equal(resolveAdsScope({ campaignId: null, adGroupId: '555' }, CAMPAIGNS, [...AD_GROUPS, removedGroup]), null)
+    const inRemovedCampaign: GoogleAdsRow = { campaign: { id: '22347346293' }, adGroup: { id: '556', name: 'Orphan', status: 'ENABLED' } }
+    assert.equal(resolveAdsScope({ campaignId: null, adGroupId: '556' }, CAMPAIGNS, [...AD_GROUPS, inRemovedCampaign]), null)
+  })
+
+  test('an id that is not digits is as good as missing', () => {
+    for (const bad of ['', ' 1', '1 OR 1=1', `${T5} OR ad_group.id > 0`, "1'", '-1', '1.5', 'abc', '9'.repeat(21)]) {
+      assert.equal(adsScopeIdSchema.safeParse(bad).success, false, bad)
+      assert.equal(asksForScope({ campaignId: bad, adGroupId: bad }), false, bad)
+      assert.equal(resolveAdsScope({ campaignId: bad, adGroupId: bad }, CAMPAIGNS, AD_GROUPS), null, bad)
+      // The good half of a half-bad address still counts.
+      assert.deepEqual(resolveAdsScope({ campaignId: SEARCH_ID, adGroupId: bad }, CAMPAIGNS, AD_GROUPS), info(null, null), bad)
+    }
+    assert.equal(asksForScope({ campaignId: null, adGroupId: T5 }), true)
+    assert.equal(asksForScope(undefined), false)
+  })
+
+  test('narrowed queries filter on a selected field, and refuse an id that is not digits', () => {
+    const group = adsQueries('7d', info(T5, 'T5 AI consulting'))
+    const campaign = adsQueries('7d', info(null, null))
+    assert.match(group.searchTerms, new RegExp(`ad_group\\.id, .* FROM search_term_view WHERE segments\\.date DURING LAST_7_DAYS AND ad_group\\.id = ${T5} ORDER BY .* LIMIT 200$`))
+    assert.match(campaign.searchTerms, new RegExp(`campaign\\.id, .* AND campaign\\.id = ${SEARCH_ID} ORDER BY .* LIMIT 200$`))
+    assert.match(group.landingPages, new RegExp(`campaign\\.id, ad_group\\.id, .* FROM landing_page_view WHERE .* AND ad_group\\.id = ${T5}$`))
+    // Performance Max terms have no ad group, so they are only ever narrowed to the campaign.
+    assert.match(group.pmaxSearchTerms, new RegExp(`campaign\\.id, .* AND campaign\\.id = ${SEARCH_ID} ORDER BY .* LIMIT 100$`))
+    assert.doesNotMatch(adsQueries('7d').landingPages, /ad_group\.id/)
+    for (const name of ['campaigns', 'adGroups', 'keywords', 'ads'] as const) assert.equal(group[name], adsQueries('7d')[name], name)
+    assert.match(adsChangesQuery(info(T5, 'T5 AI consulting')), new RegExp(`LAST_14_DAYS AND ad_group\\.id = ${T5} ORDER BY .* LIMIT 100$`))
+    assert.throws(() => adsQueries('7d', { ...info(null, null), campaignId: '1 OR 1=1' }), GoogleAdsError)
+    assert.throws(() => adsQueries('7d', info(`${T5} OR 1=1`, 'x')), GoogleAdsError)
+    assert.throws(() => adsChangesQuery(info('x', 'x')), GoogleAdsError)
+  })
+
+  test('the ad groups of a selection, for matching Analytics rows', () => {
+    assert.deepEqual(buildAdGroupLookup(AD_GROUPS, CAMPAIGNS, { campaignId: null, adGroupId: T5 }).adGroupIds, [T5])
+    const campaign = buildAdGroupLookup(AD_GROUPS, CAMPAIGNS, { campaignId: SEARCH_ID, adGroupId: null })
+    assert.equal(campaign.adGroupIds.length, AD_GROUPS.length)
+    assert.equal(campaign.scope?.adGroupId, null)
+    assert.deepEqual(buildAdGroupLookup(AD_GROUPS, CAMPAIGNS, { campaignId: PMAX_ID, adGroupId: null }).adGroupIds, [])
+    const none = buildAdGroupLookup(AD_GROUPS, [], undefined)
+    assert.deepEqual([none.scope, none.adGroupIds, none.names.get(T5), none.tags.get('t5-ai-consulting')], [null, [], 'T5 AI consulting', T5])
+  })
+})
+
+/**
+ * A stand-in for Google's search: one table per resource, narrowed by the query's own
+ * campaign.id or ad_group.id filter and then cut at its LIMIT, as Google does.
+ */
+function fakeAds(tables: Record<string, GoogleAdsRow[]>, failFor: string[] = []) {
+  const queries: string[] = []
+  const handler = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+    const url = String(input)
+    if (url === 'https://oauth2.googleapis.com/token') return json({ access_token: 'test-access-token', expires_in: 3600 })
+    assert.ok(url.endsWith('/googleAds:searchStream'), url)
+    if (failFor.some(customerId => url.includes(`/customers/${customerId}/`))) return json({ error: { status: 'PERMISSION_DENIED', message: 'secret detail' } }, 403)
+    const query = (JSON.parse(String(init?.body)) as { query: string }).query
+    queries.push(query)
+    const adGroupId = query.match(/ AND ad_group\.id = (\d+)/)?.[1]
+    const campaignId = query.match(/ AND campaign\.id = (\d+)/)?.[1]
+    const rows = (tables[query.match(/ FROM (\w+) /)?.[1] ?? ''] ?? []).filter(row => (!adGroupId || String(row.adGroup?.id) === adGroupId) && (!campaignId || String(row.campaign?.id) === campaignId))
+    return json([{ results: rows.slice(0, Number(query.match(/ LIMIT (\d+)$/)?.[1] ?? rows.length)) }])
+  }
+  return { handler, queries, from: (resource: string) => queries.filter(query => query.includes(` FROM ${resource} `)) }
+}
+
+const viaFetch: AdsReader = async (account, query) => ({ rows: await searchGoogleAds({ ...adsTarget(account), query }), fetchedAt: AT })
+
+const inGroup = (adGroupId: string, name: string) => ({ campaign: { id: SEARCH_ID, name: 'AG Software, US', status: 'ENABLED' }, adGroup: { id: adGroupId, name, status: 'ENABLED' } })
+const term = (adGroupId: string, name: string, text: string, clicks: number): GoogleAdsRow => ({ ...inGroup(adGroupId, name), searchTermView: { searchTerm: text, status: 'NONE' }, metrics: { clicks: String(clicks), impressions: '500', costMicros: String(clicks * 1_000_000) } })
+const pmaxTerm = (text: string, clicks: number): GoogleAdsRow => ({ campaign: { id: PMAX_ID, name: 'Performance Max new site' }, campaignSearchTermView: { searchTerm: text }, metrics: { clicks: String(clicks), impressions: '900' } })
+const page = (place: Partial<GoogleAdsRow>, url: string, clicks: number): GoogleAdsRow => ({ ...place, landingPageView: { unexpandedFinalUrl: url }, metrics: { clicks: String(clicks), impressions: '100', costMicros: String(clicks * 2_000_000) } })
+const keywordIn = (adGroupId: string, name: string, criterionId: string, text: string, costMicros: string): GoogleAdsRow => ({ ...inGroup(adGroupId, name), adGroupCriterion: { criterionId, status: 'ENABLED', keyword: { text, matchType: 'EXACT' } }, metrics: { impressions: '40', clicks: '2', costMicros } })
+const adIn = (adGroupId: string, name: string, adId: string, finalUrl: string): GoogleAdsRow => ({ ...inGroup(adGroupId, name), adGroupAd: { status: 'ENABLED', ad: { id: adId, type: 'RESPONSIVE_SEARCH_AD', finalUrls: [finalUrl] } }, metrics: { impressions: '30', clicks: '1', costMicros: '5000000' } })
+
+const SHARED_PAGE = 'https://alexandergrant.app/book'
+const TABLES: Record<string, GoogleAdsRow[]> = {
+  campaign: CAMPAIGNS,
+  ad_group: AD_GROUPS,
+  keyword_view: [keywordIn(T5, 'T5 AI consulting', '11', 'ai consulting', '32850000'), keywordIn(T2, 'T2 studio booking software', '22', 'class booking software', '8000000')],
+  ad_group_ad: [adIn(T5, 'T5 AI consulting', '901', `${SHARED_PAGE}?utm_content=t5`), adIn(T2, 'T2 studio booking software', '902', `${SHARED_PAGE}?utm_content=t2`)],
+  // The busy ad group fills the account's 200 on its own, so the quiet one only shows when asked for by itself.
+  search_term_view: [...Array.from({ length: 230 }, (_, i) => term(T5, 'T5 AI consulting', `busy ${i}`, 900 - i)), ...Array.from({ length: 30 }, (_, i) => term(T2, 'T2 studio booking software', `quiet ${i}`, 40 - i))],
+  campaign_search_term_view: Array.from({ length: 140 }, (_, i) => pmaxTerm(`pmax ${i}`, 2000 - i)),
+  landing_page_view: [
+    page(inGroup(T5, 'T5 AI consulting'), `${SHARED_PAGE}{ignore}?utm_content={_adgroup}`, 10),
+    page(inGroup(T2, 'T2 studio booking software'), SHARED_PAGE, 3),
+    page({ campaign: { id: PMAX_ID } }, SHARED_PAGE, 200),
+    page({ campaign: { id: PMAX_ID } }, 'https://www.playday.com/hoboken', 50),
+  ],
+}
+
+describe('a narrowed report, against a stand-in for Google', () => {
+  const ENV = { GOOGLE_ADS_CLIENT_ID: 'id', GOOGLE_ADS_CLIENT_SECRET: 'secret', GOOGLE_ADS_REFRESH_TOKEN: 'refresh', GOOGLE_ADS_LOGIN_CUSTOMER_ID: '8381544517' }
+  let saved: [string, string | undefined][] = []
+  const alexgrant = findAdsAccount('alexgrant')
+  assert.ok(alexgrant)
+
+  beforeEach(() => {
+    saved = Object.keys(ENV).map(name => [name, process.env[name]])
+    Object.assign(process.env, ENV)
+    mock.method(console, 'error', () => {})
+  })
+  afterEach(() => {
+    mock.restoreAll()
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  })
+
+  async function report(tables: Record<string, GoogleAdsRow[]>, scope?: { campaignId: string | null; adGroupId: string | null }) {
+    const google = fakeAds(tables)
+    mock.method(globalThis, 'fetch', google.handler)
+    const loaded = await readReportRows(alexgrant!, '7d', scope, viaFetch)
+    return { google, loaded, report: buildAccountReport(ACCOUNT, '7d', loaded.fetchedAt, loaded.rows, null, 'alexandergrant.app', loaded.scope) }
+  }
+
+  test('the whole account: one request per list, no selection', async () => {
+    const { google, report: whole } = await report(TABLES)
+    assert.equal(whole.scope, null)
+    assert.equal(google.queries.length, 7)
+    assert.ok(google.queries.every(query => !/ AND (campaign|ad_group)\.id = /.test(query)))
+    assert.equal(whole.searchTerms.length, 300)
+    assert.equal(whole.searchTerms.some(t => t.term.startsWith('quiet')), false)
+    assert.equal(whole.landingPages.find(p => p.url === SHARED_PAGE)?.metrics.clicks, 213)
+    assert.equal(whole.totals.clicks, 18 + 550)
+  })
+
+  test('an ad group: its own totals and rows, and the 200 search terms are counted after narrowing', async () => {
+    const { google, report: narrowed } = await report(TABLES, { campaignId: null, adGroupId: T2 })
+    assert.deepEqual(narrowed.scope, { campaignId: SEARCH_ID, campaignName: 'AG Software, US', channel: 'Search', adGroupId: T2, adGroupName: 'T2 studio booking software' })
+    assert.deepEqual(narrowed.campaigns.map(c => c.id), [SEARCH_ID])
+    assert.deepEqual(narrowed.adGroups.map(g => g.id), [T2])
+    assert.deepEqual([narrowed.totals.clicks, narrowed.totals.cost, narrowed.totals.impressions], [5, 40.05, 95])
+    assert.deepEqual(narrowed.keywords.map(k => k.id), ['22'])
+    assert.deepEqual(narrowed.ads.map(a => a.id), ['902'])
+    // The account's own list was full, so the ad group is asked for by itself and all 30 of its terms arrive.
+    assert.equal(google.from('search_term_view').length, 2)
+    assert.match(google.from('search_term_view')[1], new RegExp(` AND ad_group\\.id = ${T2} ORDER BY`))
+    assert.equal(narrowed.searchTerms.length, 30)
+    assert.ok(narrowed.searchTerms.every(t => t.adGroupId === T2))
+    // Performance Max terms belong to no ad group, and are not even asked for.
+    assert.equal(google.from('campaign_search_term_view').length, 0)
+    // The shared page counts this ad group's clicks only, and lists this ad group's ad only.
+    assert.deepEqual(google.from('landing_page_view').length, 1)
+    assert.match(google.from('landing_page_view')[0], new RegExp(` AND ad_group\\.id = ${T2}$`))
+    assert.deepEqual(narrowed.landingPages.map(p => [p.url, p.metrics.clicks, p.ads.map(a => a.finalUrl)]), [[SHARED_PAGE, 3, [`${SHARED_PAGE}?utm_content=t2`]]])
+    // Campaigns, ad groups, keywords and ads are the whole account's cached reads, with no selection in the query.
+    for (const resource of ['campaign', 'ad_group', 'keyword_view', 'ad_group_ad']) {
+      assert.equal(google.from(resource).length, 1, resource)
+      assert.doesNotMatch(google.from(resource)[0], / AND (campaign|ad_group)\.id = /, resource)
+    }
+  })
+
+  test('a Search campaign: its ad groups, no Performance Max terms, and landing pages narrowed without a new request', async () => {
+    const { google, report: narrowed } = await report(TABLES, { campaignId: SEARCH_ID, adGroupId: null })
+    assert.equal(narrowed.scope?.adGroupId, null)
+    assert.deepEqual(narrowed.campaigns.map(c => c.id), [SEARCH_ID])
+    assert.deepEqual(narrowed.adGroups.map(g => g.name), ['T5 AI consulting', 'T2 studio booking software', 'T11 paused but seen', 'T4 made-to-measure software'])
+    assert.deepEqual([narrowed.totals.clicks, narrowed.totals.cost], [18, 143.52])
+    assert.deepEqual(narrowed.keywords.map(k => k.id), ['11', '22'])
+    assert.match(google.from('search_term_view')[1], new RegExp(` AND campaign\\.id = ${SEARCH_ID} ORDER BY`))
+    assert.equal(narrowed.searchTerms.length, 200)
+    assert.equal(google.from('campaign_search_term_view').length, 0)
+    assert.equal(narrowed.searchTerms.some(t => t.term.startsWith('pmax')), false)
+    assert.equal(google.from('landing_page_view').length, 1)
+    assert.doesNotMatch(google.from('landing_page_view')[0], / AND (campaign|ad_group)\.id = /)
+    assert.deepEqual(narrowed.landingPages.map(p => [p.url, p.metrics.clicks]), [[SHARED_PAGE, 13]])
+  })
+
+  test('a Performance Max campaign: its terms stay at campaign level, counted after narrowing', async () => {
+    const { google, report: narrowed } = await report(TABLES, { campaignId: PMAX_ID, adGroupId: null })
+    assert.equal(narrowed.scope?.channel, 'Performance Max')
+    assert.deepEqual([narrowed.adGroups, narrowed.keywords, narrowed.ads], [[], [], []])
+    assert.equal(narrowed.totals.clicks, 550)
+    assert.equal(google.from('search_term_view').length, 0)
+    assert.match(google.from('campaign_search_term_view')[1], new RegExp(` AND campaign\\.id = ${PMAX_ID} ORDER BY .* LIMIT 100$`))
+    assert.equal(narrowed.searchTerms.length, 100)
+    assert.deepEqual(narrowed.landingPages.map(p => [p.url, p.metrics.clicks]), [[SHARED_PAGE, 200], ['https://www.playday.com/hoboken', 50]])
+  })
+
+  test('a list that came in under its limit is narrowed in memory, with no second request', async () => {
+    const small = { ...TABLES, search_term_view: TABLES.search_term_view.slice(200) }
+    const { google, report: narrowed } = await report(small, { campaignId: null, adGroupId: T2 })
+    assert.equal(google.from('search_term_view').length, 1)
+    assert.doesNotMatch(google.from('search_term_view')[0], / AND ad_group\.id = /)
+    assert.equal(narrowed.searchTerms.length, 30)
+    assert.ok(narrowed.searchTerms.every(t => t.adGroupId === T2))
+    // 30 busy terms were in the same read and are left out.
+    assert.equal(small.search_term_view.length, 60)
+  })
+
+  test('a selected ad group is listed even when it is paused and unseen', async () => {
+    const { report: narrowed } = await report(TABLES, { campaignId: null, adGroupId: '201435247663' })
+    assert.deepEqual(narrowed.adGroups.map(g => [g.name, g.status]), [['T10 AI automation', 'PAUSED']])
+    assert.equal(narrowed.totals.impressions, 0)
+  })
+
+  test('unknown and removed ids give the whole account, and never appear in a query', async () => {
+    for (const scope of [{ campaignId: '999', adGroupId: null }, { campaignId: null, adGroupId: '999' }, { campaignId: '22347346293', adGroupId: null }]) {
+      const { google, report: whole } = await report(TABLES, scope)
+      assert.equal(whole.scope, null)
+      assert.equal(whole.totals.clicks, 18 + 550)
+      assert.ok(google.queries.every(query => !/ AND (campaign|ad_group)\.id = /.test(query) && !query.includes('999')))
+    }
+  })
+
+  test('ids that are not digits never reach a query', async () => {
+    const smuggled = [
+      { campaignId: `${SEARCH_ID} OR campaign.id > 0`, adGroupId: null },
+      { campaignId: null, adGroupId: `${T5}; DROP` },
+      { campaignId: "1' OR '1'='1", adGroupId: 'ad_group.id' },
+    ]
+    for (const scope of smuggled) {
+      const { google, report: whole } = await report(TABLES, scope)
+      assert.equal(whole.scope, null)
+      assert.equal(google.queries.length, 7)
+      assert.ok(google.queries.every(query => !/ AND (campaign|ad_group)\.id = /.test(query) && !query.includes('DROP') && !query.includes("'1'") && !query.includes('> 0')))
+    }
+  })
+
+  test('the change history is narrowed in the query when the account has filled its 100, in memory when it has not', async () => {
+    const change = (adGroupId: string, name: string, minute: number): GoogleAdsRow => ({
+      ...inGroup(adGroupId, name),
+      changeEvent: { changeDateTime: `2026-12-12 10:${String(minute % 60).padStart(2, '0')}:00`, userEmail: 'alex@example.com', changeResourceType: 'AD_GROUP', resourceChangeOperation: 'UPDATE', oldResource: { adGroup: { status: 'ENABLED' } }, newResource: { adGroup: { status: 'PAUSED' } } },
+    })
+    const busy = Array.from({ length: 120 }, (_, i) => change(T5, 'T5 AI consulting', i))
+    const quiet = Array.from({ length: 7 }, (_, i) => change(T2, 'T2 studio booking software', i))
+
+    const full = fakeAds({ ...TABLES, change_event: [...busy, ...quiet] })
+    mock.method(globalThis, 'fetch', full.handler)
+    const narrowed = await readChanges(alexgrant!, { campaignId: null, adGroupId: T2 }, viaFetch)
+    assert.equal(narrowed.length, 7)
+    assert.ok(narrowed.every(c => c.where === 'AG Software, US, T2 studio booking software'))
+    assert.match(full.from('change_event')[1], new RegExp(` AND ad_group\\.id = ${T2} ORDER BY .* LIMIT 100$`))
+    mock.restoreAll()
+
+    const short = fakeAds({ ...TABLES, change_event: [...busy.slice(0, 20), ...quiet] })
+    mock.method(globalThis, 'fetch', short.handler)
+    assert.equal((await readChanges(alexgrant!, { campaignId: null, adGroupId: T2 }, viaFetch)).length, 7)
+    assert.equal((await readChanges(alexgrant!, { campaignId: SEARCH_ID, adGroupId: null }, viaFetch)).length, 27)
+    assert.equal((await readChanges(alexgrant!, { campaignId: PMAX_ID, adGroupId: null }, viaFetch)).length, 0)
+    assert.ok(short.from('change_event').every(query => !/ AND (campaign|ad_group)\.id = /.test(query)))
+    // No selection, or one that is not in the account: every change, and nothing read to resolve it when none was asked.
+    const before = short.queries.length
+    assert.equal((await readChanges(alexgrant!, undefined, viaFetch)).length, 27)
+    assert.equal(short.queries.length, before + 1)
+    assert.equal((await readChanges(alexgrant!, { campaignId: null, adGroupId: '999' }, viaFetch)).length, 27)
+  })
+
+  test('the overview keeps a card for an account that could not be read', async () => {
+    const google = fakeAds(TABLES, ['8018971884'])
+    mock.method(globalThis, 'fetch', google.handler)
+    const cards = await readOverview('7d', viaFetch)
+    assert.deepEqual(cards.map(card => card.ok), [true, false])
+    const [ours, playday] = cards
+    assert.ok(ours.ok && ours.summary.account.key === 'alexgrant' && ours.summary.totals.clicks === 568)
+    assert.deepEqual(playday, { ok: false, account: { key: 'playday', customerId: '8018971884', name: 'Playday', currency: 'USD' }, error: 'The saved Google Ads sign-in is not allowed to read this account' })
+    assert.equal(JSON.stringify(cards).includes('secret detail'), false)
+  })
+
+  test('the overview fails as a whole only when Google Ads is not set up, and one account missing its manager keeps its card', async () => {
+    delete process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID
+    const google = fakeAds(TABLES)
+    mock.method(globalThis, 'fetch', google.handler)
+    const cards = await readOverview('7d', viaFetch)
+    assert.deepEqual(cards.map(card => (card.ok ? card.summary.account.key : card.error)), ['Google Ads is not connected', 'playday'])
+    delete process.env.GOOGLE_ADS_REFRESH_TOKEN
+    assert.deepEqual(await getAdsOverview('7d'), { ok: false, error: 'Google Ads is not connected' })
   })
 })

@@ -3,6 +3,7 @@ import { findLandingPage } from '@/components/landing/registry'
 import { prisma } from '@/lib/db/prisma'
 import { localParts, shiftDate, zonedTimeToUtc } from '@/lib/time'
 import { GoogleAdsError, googleAdsConnected, searchGoogleAds, type GoogleAdsChangedResource, type GoogleAdsFailure, type GoogleAdsTarget, type GoogleAdsMetricsFields, type GoogleAdsRow } from '@/lib/services/google-ads'
+import { adsScopeIdSchema } from '@/lib/validators/ads'
 import type {
   AdsAccountRef,
   AdsAccountReport,
@@ -14,8 +15,11 @@ import type {
   AdsKeywordRow,
   AdsLandingPageRow,
   AdsMetrics,
+  AdsOverviewCard,
   AdsRange,
   AdsResult,
+  AdsScope,
+  AdsScopeInfo,
   AdsSearchTermRow,
   AdsStatus,
 } from '@/types/ads'
@@ -87,9 +91,25 @@ export function gaqlDateFilter(range: AdsRange): string {
 
 const METRICS = 'metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value'
 
-/** Every query a report can run. The campaigns one also feeds the overview, so the two share a cache entry. */
-export function adsQueries(range: AdsRange) {
+/**
+ * The WHERE condition for a selection. Its ids were matched against the account's own rows, and are
+ * checked for digits once more here, the last step before they are written into a query. Google
+ * refuses a filter on campaign.id or ad_group.id unless the field is also selected.
+ */
+function scopeCondition(scope: AdsScopeInfo, level: 'selection' | 'campaign' = 'selection'): string {
+  const [field, value] = scope.adGroupId !== null && level === 'selection' ? ['ad_group.id', scope.adGroupId] : ['campaign.id', scope.campaignId]
+  if (!adsScopeIdSchema.safeParse(value).success) throw new GoogleAdsError('failed')
+  return ` AND ${field} = ${value}`
+}
+
+/**
+ * Every query a report can run. The campaigns one also feeds the overview, so the two share a cache
+ * entry. With a selection, the search term and landing page queries are narrowed to it, so their
+ * limits and sums apply after the narrowing; the other four are the same with or without one.
+ */
+export function adsQueries(range: AdsRange, scope: AdsScopeInfo | null = null) {
   const during = gaqlDateFilter(range)
+  const narrowed = scope ? scopeCondition(scope) : ''
   const live = `campaign.status != 'REMOVED' AND ad_group.status != 'REMOVED'`
   return {
     campaigns:
@@ -99,21 +119,24 @@ export function adsQueries(range: AdsRange) {
     adGroups: `SELECT ad_group.id, ad_group.name, ad_group.status, ad_group.type, ad_group.url_custom_parameters, campaign.id, campaign.name, campaign.status, ${METRICS} FROM ad_group WHERE ${during} AND ${live}`,
     keywords:
       `SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ` +
-      `ad_group_criterion.quality_info.quality_score, ad_group.id, ad_group.name, ad_group.status, campaign.name, campaign.status, ${METRICS} ` +
+      `ad_group_criterion.quality_info.quality_score, ad_group.id, ad_group.name, ad_group.status, campaign.id, campaign.name, campaign.status, ${METRICS} ` +
       `FROM keyword_view WHERE ${during} AND ${live} AND ad_group_criterion.status != 'REMOVED' AND ad_group_criterion.negative = FALSE`,
     searchTerms:
-      `SELECT search_term_view.search_term, search_term_view.status, segments.keyword.info.text, ad_group.id, ad_group.name, campaign.name, ${METRICS} ` +
-      `FROM search_term_view WHERE ${during} ORDER BY metrics.clicks DESC, metrics.impressions DESC LIMIT ${SEARCH_TERM_LIMIT}`,
+      `SELECT search_term_view.search_term, search_term_view.status, segments.keyword.info.text, ad_group.id, ad_group.name, campaign.id, campaign.name, ${METRICS} ` +
+      `FROM search_term_view WHERE ${during}${narrowed} ORDER BY metrics.clicks DESC, metrics.impressions DESC LIMIT ${SEARCH_TERM_LIMIT}`,
+    // Performance Max has no ad groups, so its terms are only ever narrowed to the campaign.
     pmaxSearchTerms:
-      `SELECT campaign_search_term_view.search_term, campaign.name, ${METRICS} FROM campaign_search_term_view ` +
-      `WHERE ${during} AND campaign.advertising_channel_type = 'PERFORMANCE_MAX' ORDER BY metrics.clicks DESC, metrics.impressions DESC LIMIT ${PMAX_SEARCH_TERM_LIMIT}`,
+      `SELECT campaign_search_term_view.search_term, campaign.id, campaign.name, ${METRICS} FROM campaign_search_term_view ` +
+      `WHERE ${during} AND campaign.advertising_channel_type = 'PERFORMANCE_MAX'${scope ? scopeCondition(scope, 'campaign') : ''} ` +
+      `ORDER BY metrics.clicks DESC, metrics.impressions DESC LIMIT ${PMAX_SEARCH_TERM_LIMIT}`,
     ads:
       `SELECT ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.status, ad_group_ad.ad_strength, ad_group_ad.policy_summary.approval_status, ad_group_ad.policy_summary.review_status, ` +
       `ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, ` +
       `ad_group_ad.ad.demand_gen_multi_asset_ad.headlines, ad_group_ad.ad.demand_gen_multi_asset_ad.descriptions, ` +
       `ad_group_ad.ad.demand_gen_video_responsive_ad.headlines, ad_group_ad.ad.demand_gen_video_responsive_ad.descriptions, ` +
-      `ad_group.id, ad_group.name, ad_group.status, campaign.name, campaign.status, ${METRICS} FROM ad_group_ad WHERE ${during} AND ${live} AND ad_group_ad.status != 'REMOVED'`,
-    landingPages: `SELECT landing_page_view.unexpanded_final_url, ${METRICS} FROM landing_page_view WHERE ${during}`,
+      `ad_group.id, ad_group.name, ad_group.status, campaign.id, campaign.name, campaign.status, ${METRICS} FROM ad_group_ad WHERE ${during} AND ${live} AND ad_group_ad.status != 'REMOVED'`,
+    // Split by campaign, which loses nothing. Selecting ad_group.id would drop Performance Max pages, so only an ad group's own query does.
+    landingPages: `SELECT landing_page_view.unexpanded_final_url, campaign.id, ${scope?.adGroupId ? 'ad_group.id, ' : ''}${METRICS} FROM landing_page_view WHERE ${during}${narrowed}`,
   }
 }
 
@@ -347,6 +370,38 @@ function id(value: string | number | undefined): string {
   return value === undefined ? '' : String(value)
 }
 
+/**
+ * The selection an address asks for, resolved against the account's own campaign and ad group rows.
+ * An ad group id is enough and wins over a campaign id. Null (the whole account) when nothing was
+ * asked, an id is not digits, or it names nothing that is in the account and not removed.
+ */
+export function resolveAdsScope(scope: AdsScope | null | undefined, campaignRows: GoogleAdsRow[], adGroupRows: GoogleAdsRow[]): AdsScopeInfo | null {
+  const valid = (value: string | null | undefined) => (adsScopeIdSchema.safeParse(value).success ? value : null)
+  const adGroupId = valid(scope?.adGroupId)
+  const group = adGroupId ? adGroupRows.find(row => id(row.adGroup?.id) === adGroupId && row.adGroup?.status !== 'REMOVED') : undefined
+  if (adGroupId && !group) return null
+  const campaignId = group ? id(group.campaign?.id) : valid(scope?.campaignId)
+  const campaign = campaignId ? campaignRows.find(row => id(row.campaign?.id) === campaignId)?.campaign : undefined
+  if (!campaign || campaign.status === 'REMOVED') return null
+  return {
+    campaignId: id(campaign.id),
+    campaignName: campaign.name ?? '',
+    channel: channelLabel(campaign.advertisingChannelType),
+    adGroupId: group ? id(group.adGroup?.id) : null,
+    adGroupName: group ? (group.adGroup?.name ?? '') : null,
+  }
+}
+
+/** Whether a selection was asked for at all, before anything is read to resolve it. */
+export function asksForScope(scope: AdsScope | null | undefined): boolean {
+  return adsScopeIdSchema.safeParse(scope?.adGroupId).success || adsScopeIdSchema.safeParse(scope?.campaignId).success
+}
+
+/** Whether a row belongs to the selection. A row with no ad group (a Performance Max search term) is in no ad group. */
+function inScope(row: GoogleAdsRow, scope: AdsScopeInfo): boolean {
+  return scope.adGroupId !== null ? id(row.adGroup?.id) === scope.adGroupId : id(row.campaign?.id) === scope.campaignId
+}
+
 function bySpend<T extends { metrics: AdsMetrics }>(a: T, b: T): number {
   return b.metrics.cost - a.metrics.cost || b.metrics.clicks - a.metrics.clicks || b.metrics.impressions - a.metrics.impressions
 }
@@ -480,7 +535,7 @@ export function mapLandingPages(rows: GoogleAdsRow[], ads: AdsAdRow[] = [], appH
     .map(([url, metrics]) => ({
       url,
       editUrl: editUrlFor(url, appHost),
-      ads: ads.filter(ad => ad.finalUrl !== null && stripTracking(ad.finalUrl) === url).map(ad => ({ id: ad.id, adGroupId: ad.adGroupId, adGroupName: ad.adGroupName, urlEditable: ad.urlEditable })),
+      ads: ads.filter(ad => ad.finalUrl !== null && stripTracking(ad.finalUrl) === url).map(ad => ({ id: ad.id, adGroupId: ad.adGroupId, adGroupName: ad.adGroupName, urlEditable: ad.urlEditable, finalUrl: ad.finalUrl })),
       metrics: sumMetrics(metrics),
     }))
     .sort(bySpend)
@@ -529,43 +584,59 @@ export function buildAccountReport(
   bookingAttributions: unknown[] | null,
   /** The account's appHost, for the editor links. */
   appHost: string | null = null,
+  /**
+   * The selection to narrow to, as resolveAdsScope gave it. `rows` are still the whole account's,
+   * except where a list was read for the selection alone; every list is narrowed here either way.
+   */
+  scope: AdsScopeInfo | null = null,
 ): AdsAccountReport {
+  const within = (row: GoogleAdsRow) => scope === null || inScope(row, scope)
   const ads = rows.ads
-    .filter(row => worthShowing(row, row.adGroupAd?.status))
+    .filter(row => within(row) && worthShowing(row, row.adGroupAd?.status))
     .map(mapAd)
     .sort(bySpend)
+  // From every ad group, selected or not: a tag two ad groups share names neither.
   const bookedCalls = bookingAttributions ? countBookedCalls(bookingAttributions, adGroupTags(rows.adGroups)) : null
+  const campaigns = scope ? rows.campaigns.filter(row => id(row.campaign?.id) === scope.campaignId) : rows.campaigns
+  const adGroups = rows.adGroups.filter(within)
   return {
     account,
     range,
     fetchedAt,
-    totals: sumMetrics(rows.campaigns.map(row => toMetrics(row.metrics))),
-    campaigns: rows.campaigns
-      .filter(row => row.campaign?.status === 'ENABLED' || count(row.metrics?.impressions) > 0)
+    scope,
+    totals: sumMetrics((scope?.adGroupId ? adGroups : campaigns).map(row => toMetrics(row.metrics))),
+    // The selected campaign or ad group is listed whatever its state.
+    campaigns: campaigns
+      .filter(row => scope !== null || row.campaign?.status === 'ENABLED' || count(row.metrics?.impressions) > 0)
       .map(mapCampaign)
       .sort(bySpend),
-    adGroups: rows.adGroups
-      .filter(row => worthShowing(row, row.adGroup?.status))
+    adGroups: adGroups
+      .filter(row => Boolean(scope?.adGroupId) || worthShowing(row, row.adGroup?.status))
       .map(row => mapAdGroup(row, bookedCalls))
       .sort(bySpend),
     keywords: rows.keywords
-      .filter(row => worthShowing(row, row.adGroupCriterion?.status))
+      .filter(row => within(row) && worthShowing(row, row.adGroupCriterion?.status))
       .map(mapKeyword)
       .sort(bySpend),
-    searchTerms: [...rows.searchTerms.slice(0, SEARCH_TERM_LIMIT), ...rows.pmaxSearchTerms.slice(0, PMAX_SEARCH_TERM_LIMIT)].map(mapSearchTerm).sort(byClicks),
+    searchTerms: [...rows.searchTerms.filter(within).slice(0, SEARCH_TERM_LIMIT), ...rows.pmaxSearchTerms.filter(within).slice(0, PMAX_SEARCH_TERM_LIMIT)].map(mapSearchTerm).sort(byClicks),
     ads,
-    landingPages: mapLandingPages(rows.landingPages, ads, appHost),
+    landingPages: mapLandingPages(rows.landingPages.filter(within), ads, appHost),
   }
 }
 
 const CHANGES_DAYS = 14
 const CHANGES_LIMIT = 100
 
-/** Google refuses a change_event query without a date window and a LIMIT. */
-export const ADS_CHANGES_QUERY =
-  `SELECT change_event.change_date_time, change_event.user_email, change_event.client_type, change_event.change_resource_type, ` +
-  `change_event.resource_change_operation, change_event.changed_fields, change_event.old_resource, change_event.new_resource, campaign.name, ad_group.name ` +
-  `FROM change_event WHERE change_event.change_date_time DURING LAST_${CHANGES_DAYS}_DAYS ORDER BY change_event.change_date_time DESC LIMIT ${CHANGES_LIMIT}`
+/** Google refuses a change_event query without a date window and a LIMIT. With a selection, the limit applies after the narrowing. */
+export function adsChangesQuery(scope: AdsScopeInfo | null = null): string {
+  return (
+    `SELECT change_event.change_date_time, change_event.user_email, change_event.client_type, change_event.change_resource_type, ` +
+    `change_event.resource_change_operation, change_event.changed_fields, change_event.old_resource, change_event.new_resource, campaign.id, campaign.name, ad_group.id, ad_group.name ` +
+    `FROM change_event WHERE change_event.change_date_time DURING LAST_${CHANGES_DAYS}_DAYS${scope ? scopeCondition(scope) : ''} ORDER BY change_event.change_date_time DESC LIMIT ${CHANGES_LIMIT}`
+  )
+}
+
+export const ADS_CHANGES_QUERY = adsChangesQuery()
 
 /** Google's "2026-12-12 10:20:23.387723", on the account's clock, as an ISO instant. Null when it cannot be read. */
 export function changeTimeToIso(changeDateTime: string | undefined, timeZone: string): string | null {
@@ -691,14 +762,21 @@ export function adsErrorMessage(err: unknown): string {
   return ERROR_SENTENCES[err instanceof GoogleAdsError ? err.kind : 'failed']
 }
 
-interface CachedRead {
+/** One Google read: the rows and when they were fetched. */
+export interface AdsRead {
   rows: GoogleAdsRow[]
   fetchedAt: string
 }
 
-// The arguments are the cache key: customer id, sign-in route, query (which holds the range) and the half hour.
+/**
+ * How the loaders below get their rows: one query for one account. The services pass the cached
+ * reader; the tests pass one that goes straight to a stand-in for Google.
+ */
+export type AdsReader = (account: AdsAccount, query: string) => Promise<AdsRead>
+
+// The arguments are the cache key: customer id, sign-in route, query (which holds the range and any selection) and the half hour.
 const cachedSearch = unstable_cache(
-  async (customerId: string, loginCustomerId: string | null, query: string, _halfHour: number): Promise<CachedRead> => ({
+  async (customerId: string, loginCustomerId: string | null, query: string, _halfHour: number): Promise<AdsRead> => ({
     rows: await searchGoogleAds({ customerId, loginCustomerId, query }),
     fetchedAt: new Date().toISOString(),
   }),
@@ -711,13 +789,23 @@ const cachedSearch = unstable_cache(
  * minutes: unstable_cache on its own would hand a dynamic page a stale entry of any age once and
  * refresh behind it, which would show yesterday's figures under "today" on the first visit of the day.
  */
-async function read(account: AdsAccount, query: string): Promise<CachedRead> {
+const read: AdsReader = async (account, query) => {
   const { customerId, loginCustomerId } = adsTarget(account)
   return cachedSearch(customerId, loginCustomerId, query, Math.floor(Date.now() / (CACHE_SECONDS * 1000)))
 }
 
-function oldest(reads: CachedRead[]): string {
+function oldest(reads: AdsRead[]): string {
   return reads.map(r => r.fetchedAt).sort()[0]
+}
+
+/**
+ * A list that Google cuts off at `limit`. When the whole account's rows come in under the limit they
+ * are all there is, so narrowing them in memory gives the same answer and costs no request (that
+ * entry is usually cached already). At the limit, the selection gets its own query.
+ */
+async function readLimited(account: AdsAccount, readRows: AdsReader, whole: string, narrowed: string | null, limit: number): Promise<AdsRead> {
+  const all = await readRows(account, whole)
+  return narrowed === null || all.rows.length < limit ? all : readRows(account, narrowed)
 }
 
 /**
@@ -738,86 +826,149 @@ async function bookingAttributions(range: AdsRange, timeZone: string): Promise<u
   }
 }
 
-export async function getAdsOverview(range: AdsRange): Promise<AdsResult<AdsAccountSummary[]>> {
+/** One card per account, in the list's order. An account that cannot be read keeps its card, with the sentence a page may show. */
+export async function readOverview(range: AdsRange, readRows: AdsReader): Promise<AdsOverviewCard[]> {
   const query = adsQueries(range).campaigns
-  const settled = await Promise.allSettled(
-    ACCOUNTS.map(async account => {
-      const { rows, fetchedAt } = await read(account, query)
-      return buildAccountSummary(refOf(account), range, fetchedAt, rows)
+  return Promise.all(
+    ACCOUNTS.map(async (account): Promise<AdsOverviewCard> => {
+      try {
+        const { rows, fetchedAt } = await readRows(account, query)
+        return { ok: true, summary: buildAccountSummary(refOf(account), range, fetchedAt, rows) }
+      } catch (err) {
+        if (!(err instanceof GoogleAdsError)) console.error('[ads-report] overview failed:', err instanceof Error ? err.message : 'unknown error')
+        return { ok: false, account: refOf(account), error: adsErrorMessage(err) }
+      }
     }),
   )
-  const summaries = settled.flatMap(result => (result.status === 'fulfilled' ? [result.value] : []))
-  if (summaries.length > 0) return { ok: true, data: summaries }
-  const firstFailure = settled.find(result => result.status === 'rejected')
-  return { ok: false, error: adsErrorMessage(firstFailure?.reason) }
 }
 
-export async function getAdsAccountReport(key: string, range: AdsRange): Promise<AdsResult<AdsAccountReport>> {
+/** Fails as a whole only when Google Ads is not set up at all. Otherwise every account has a card, read or not. */
+export async function getAdsOverview(range: AdsRange): Promise<AdsResult<AdsOverviewCard[]>> {
+  if (!googleAdsConnected()) return { ok: false, error: ERROR_SENTENCES.not_connected }
+  return { ok: true, data: await readOverview(range, read) }
+}
+
+/**
+ * The rows for a report and the selection they were read for. Throws what the reader throws.
+ *
+ * A selection costs no request for campaigns, ad groups, keywords and ads: those are the whole
+ * account's cached rows, narrowed afterwards in buildAccountReport. Search terms are asked for again
+ * only when the account's list was cut off at its limit, and landing pages only for an ad group.
+ */
+export async function readReportRows(account: AdsAccount, range: AdsRange, scope: AdsScope | null | undefined, readRows: AdsReader): Promise<{ rows: AdsReportRows; scope: AdsScopeInfo | null; fetchedAt: string }> {
+  const queries = adsQueries(range)
+  // First and alone: it decides whether the Performance Max query is needed, and a missing
+  // connection fails here once instead of six times.
+  const campaigns = await readRows(account, queries.campaigns)
+  const none: AdsRead = { rows: [], fetchedAt: campaigns.fetchedAt }
+  // A selection needs the ad groups before the rest, to learn which campaign an ad group id belongs to.
+  const early = asksForScope(scope) ? await readRows(account, queries.adGroups) : null
+  const info = early ? resolveAdsScope(scope, campaigns.rows, early.rows) : null
+  const narrowed = info ? adsQueries(range, info) : null
+  const inCampaign = info ? campaigns.rows.filter(row => id(row.campaign?.id) === info.campaignId) : campaigns.rows
+  const pmaxOnly = info !== null && inCampaign.every(row => row.campaign?.advertisingChannelType === 'PERFORMANCE_MAX')
+
+  const [adGroups, keywords, ads, searchTerms, landingPages, pmaxSearchTerms] = await Promise.all([
+    early ?? readRows(account, queries.adGroups),
+    readRows(account, queries.keywords),
+    readRows(account, queries.ads),
+    pmaxOnly ? none : readLimited(account, readRows, queries.searchTerms, narrowed?.searchTerms ?? null, SEARCH_TERM_LIMIT),
+    readRows(account, info?.adGroupId && narrowed ? narrowed.landingPages : queries.landingPages),
+    // Performance Max terms are an extra; the report stands without them. An ad group has none.
+    !info?.adGroupId && hasActivePmax(inCampaign) ? readLimited(account, readRows, queries.pmaxSearchTerms, narrowed?.pmaxSearchTerms ?? null, PMAX_SEARCH_TERM_LIMIT).catch(() => none) : none,
+  ])
+  return {
+    rows: {
+      campaigns: campaigns.rows,
+      adGroups: adGroups.rows,
+      keywords: keywords.rows,
+      searchTerms: searchTerms.rows,
+      pmaxSearchTerms: pmaxSearchTerms.rows,
+      ads: ads.rows,
+      landingPages: landingPages.rows,
+    },
+    scope: info,
+    fetchedAt: oldest([campaigns, adGroups, keywords, searchTerms, ads, landingPages, pmaxSearchTerms]),
+  }
+}
+
+/**
+ * One account's report, for the whole account or narrowed to a campaign or ad group. A selection
+ * that is not in the account gives the whole account, with `scope` null.
+ */
+export async function getAdsAccountReport(key: string, range: AdsRange, scope?: AdsScope): Promise<AdsResult<AdsAccountReport>> {
   const account = findAdsAccount(key)
   if (!account) return { ok: false, error: 'Unknown account' }
-  const queries = adsQueries(range)
   try {
-    // First and alone: it decides whether the Performance Max query is needed, and a missing
-    // connection fails here once instead of six times.
-    const campaigns = await read(account, queries.campaigns)
-    const none: CachedRead = { rows: [], fetchedAt: campaigns.fetchedAt }
-    const [adGroups, keywords, searchTerms, ads, landingPages, pmaxSearchTerms, attributions] = await Promise.all([
-      read(account, queries.adGroups),
-      read(account, queries.keywords),
-      read(account, queries.searchTerms),
-      read(account, queries.ads),
-      read(account, queries.landingPages),
-      // Performance Max terms are an extra; the report stands without them.
-      hasActivePmax(campaigns.rows) ? read(account, queries.pmaxSearchTerms).catch(() => none) : none,
-      account.appHost ? bookingAttributions(range, account.timeZone) : null,
-    ])
-    const reads = [campaigns, adGroups, keywords, searchTerms, ads, landingPages, pmaxSearchTerms]
-    const report = buildAccountReport(
-      refOf(account),
-      range,
-      oldest(reads),
-      {
-        campaigns: campaigns.rows,
-        adGroups: adGroups.rows,
-        keywords: keywords.rows,
-        searchTerms: searchTerms.rows,
-        pmaxSearchTerms: pmaxSearchTerms.rows,
-        ads: ads.rows,
-        landingPages: landingPages.rows,
-      },
-      attributions,
-      account.appHost,
-    )
-    return { ok: true, data: report }
+    // Throws before the database is asked anything when Google Ads is not connected.
+    adsTarget(account)
+    const [loaded, attributions] = await Promise.all([readReportRows(account, range, scope, read), account.appHost ? bookingAttributions(range, account.timeZone) : null])
+    return { ok: true, data: buildAccountReport(refOf(account), range, loaded.fetchedAt, loaded.rows, attributions, account.appHost, loaded.scope) }
   } catch (err) {
     if (!(err instanceof GoogleAdsError)) console.error('[ads-report] report failed:', err instanceof Error ? err.message : 'unknown error')
     return { ok: false, error: adsErrorMessage(err) }
   }
 }
 
-/** What changed in the account over the last 14 days, newest first, at most 100. Google can take a few minutes to list a change. */
-export async function getAdsChanges(key: string): Promise<AdsResult<AdsChangeRow[]>> {
+// The change history has no range of its own, so a selection is resolved against the default range's
+// campaign and ad group rows: the entries most likely cached, and at most two requests for every selection together.
+const SCOPE_LOOKUP_RANGE: AdsRange = '7d'
+
+/** The change history, narrowed to a selection where Google's change records name the campaign or ad group. */
+export async function readChanges(account: AdsAccount, scope: AdsScope | null | undefined, readRows: AdsReader): Promise<AdsChangeRow[]> {
+  const lookups = adsQueries(SCOPE_LOOKUP_RANGE)
+  const info = asksForScope(scope) ? resolveAdsScope(scope, (await readRows(account, lookups.campaigns)).rows, (await readRows(account, lookups.adGroups)).rows) : null
+  const { rows } = await readLimited(account, readRows, ADS_CHANGES_QUERY, info ? adsChangesQuery(info) : null, CHANGES_LIMIT)
+  return mapChanges(info ? rows.filter(row => inScope(row, info)) : rows, account.timeZone)
+}
+
+/**
+ * What changed over the last 14 days, newest first, at most 100, for the account or for one campaign
+ * or ad group. Google can take a few minutes to list a change.
+ */
+export async function getAdsChanges(key: string, scope?: AdsScope): Promise<AdsResult<AdsChangeRow[]>> {
   const account = findAdsAccount(key)
   if (!account) return { ok: false, error: 'Unknown account' }
   try {
-    const { rows } = await read(account, ADS_CHANGES_QUERY)
-    return { ok: true, data: mapChanges(rows, account.timeZone) }
+    return { ok: true, data: await readChanges(account, scope, read) }
   } catch (err) {
     if (!(err instanceof GoogleAdsError)) console.error('[ads-report] changes failed:', err instanceof Error ? err.message : 'unknown error')
     return { ok: false, error: adsErrorMessage(err) }
   }
 }
 
+export interface AdGroupLookupResult {
+  names: Map<string, string>
+  tags: Map<string, string>
+  /** The selection that was asked for, resolved; null for none or one that is not in the account. */
+  scope: AdsScopeInfo | null
+  /** The ad groups in the selection: the one ad group, or every ad group of the campaign. Empty without a selection. */
+  adGroupIds: string[]
+}
+
+/** Ad group names, "adgroup" tags and the selection's ad groups, from an account's ad group and campaign rows. */
+export function buildAdGroupLookup(adGroupRows: GoogleAdsRow[], campaignRows: GoogleAdsRow[], scope: AdsScope | null | undefined): AdGroupLookupResult {
+  const info = resolveAdsScope(scope, campaignRows, adGroupRows)
+  return {
+    names: new Map(adGroupRows.map(row => [id(row.adGroup?.id), row.adGroup?.name ?? ''])),
+    tags: adGroupTags(adGroupRows),
+    scope: info,
+    adGroupIds: info ? adGroupRows.filter(row => inScope(row, info)).map(row => id(row.adGroup?.id)) : [],
+  }
+}
+
 /**
- * Ad group names and "adgroup" tags for an account, from the same cached read the report uses.
- * For matching Analytics rows to ad groups. Null when Google Ads cannot be read.
+ * Ad group names and "adgroup" tags for an account, from the same cached reads the report uses.
+ * For matching Analytics rows to ad groups, and to a selection when one is asked for. Null when
+ * Google Ads cannot be read.
  */
-export async function getAdGroupLookup(key: string, range: AdsRange): Promise<{ names: Map<string, string>; tags: Map<string, string> } | null> {
+export async function getAdGroupLookup(key: string, range: AdsRange, scope?: AdsScope): Promise<AdGroupLookupResult | null> {
   const account = findAdsAccount(key)
   if (!account) return null
   try {
-    const { rows } = await read(account, adsQueries(range).adGroups)
-    return { names: new Map(rows.map(row => [id(row.adGroup?.id), row.adGroup?.name ?? ''])), tags: adGroupTags(rows) }
+    const queries = adsQueries(range)
+    const [adGroups, campaigns] = await Promise.all([read(account, queries.adGroups), asksForScope(scope) ? read(account, queries.campaigns) : null])
+    return buildAdGroupLookup(adGroups.rows, campaigns?.rows ?? [], scope)
   } catch {
     return null
   }

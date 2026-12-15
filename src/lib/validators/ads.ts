@@ -14,6 +14,9 @@ export const adsAccountKeySchema = z
   .regex(/^[a-z0-9][a-z0-9-]{0,39}$/)
 
 const digits = z.string().regex(/^\d{1,20}$/)
+
+/** A campaign or ad group id from the address. Anything else reads as no selection. */
+export const adsScopeIdSchema = digits
 const matchType = z.enum(['EXACT', 'PHRASE', 'BROAD'])
 
 export const KEYWORD_MAX_CHARS = 80

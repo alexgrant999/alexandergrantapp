@@ -324,6 +324,7 @@ describe('preview and apply, against a stand-in for Google', () => {
     assert.ok(google.queries.at(-1)?.includes(`resource_name = 'customers/${CID}/adGroupCriteria/${AD_GROUP}~777'`))
     if (result.ok) {
       assert.deepEqual(result.data.warnings, [])
+      assert.equal(result.data.verified, true)
       assert.ok(!Number.isNaN(Date.parse(result.data.appliedAt)))
     }
   })
@@ -333,7 +334,30 @@ describe('preview and apply, against a stand-in for Google', () => {
     t.mock.method(globalThis, 'fetch', google.handler)
     const result = await applyAdsEdit('alexgrant', addKeyword)
     assert.equal(result.ok, true)
-    if (result.ok) assert.match(result.data.warnings.at(-1) ?? '', /^Google accepted the change, but reading it back/)
+    if (result.ok) {
+      assert.equal(result.data.verified, false)
+      assert.match(result.data.warnings.at(-1) ?? '', /^Google accepted the change, but reading it back/)
+    }
+  })
+
+  test('a receipt is verified only by a read that shows the change, never by a read that failed', async t => {
+    const google = fakeGoogle()
+    t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(JSON.parse(String(init?.body ?? '{}')).query ?? '').includes('resource_name =')) throw new TypeError('fetch failed')
+      return google.handler(input, init)
+    })
+    const unread = await applyAdsEdit('alexgrant', addKeyword)
+    assert.ok(unread.ok && unread.data.verified === false)
+    assert.equal(google.mutates.filter(m => !m.body.validateOnly).length, 1)
+
+    const wrongPage = fakeGoogle({ finalUrl: 'https://alexandergrant.app/somewhere-else' })
+    t.mock.method(globalThis, 'fetch', wrongPage.handler)
+    const mismatch = await applyAdsEdit('alexgrant', { kind: 'setAdFinalUrl', adGroupId: AD_GROUP, adId: AD_ID, finalUrl: 'https://alexandergrant.app/dance-studio-software' })
+    assert.ok(mismatch.ok && mismatch.data.verified === false && mismatch.data.warnings.some(w => w.startsWith('Google accepted the change')))
+
+    t.mock.method(globalThis, 'fetch', fakeGoogle().handler)
+    const paused = await applyAdsEdit('alexgrant', { kind: 'setKeywordStatus', adGroupId: AD_GROUP, keywordId: KEYWORD_ID, status: 'PAUSED' })
+    assert.ok(paused.ok && paused.data.verified === true)
   })
 
   test('when Google refuses the validation nothing is applied and its wording stays out of the answer', async t => {

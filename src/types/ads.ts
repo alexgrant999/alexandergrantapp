@@ -116,8 +116,8 @@ export interface AdsLandingPageRow {
   url: string
   /** Path of this app's page editor for the page ("/edit/<slug>"), null when the page is not one of ours. */
   editUrl: string | null
-  /** Ads that send people to this page. */
-  ads: { id: string; adGroupId: string; adGroupName: string; urlEditable: boolean }[]
+  /** Ads that send people to this page. finalUrl is the ad's own full address, tracking parameters included, null when Google gives none. */
+  ads: { id: string; adGroupId: string; adGroupName: string; urlEditable: boolean; finalUrl: string | null }[]
   metrics: AdsMetrics
 }
 
@@ -137,6 +137,13 @@ export interface AdsAccountReport {
   account: AdsAccountRef
   range: AdsRange
   fetchedAt: string
+  /**
+   * The campaign or ad group this report is narrowed to, null for the whole account. When set, the
+   * totals and every list below cover the selection only: one campaign, its ad groups (or the one ad
+   * group), and the keywords, search terms, ads and landing pages under it. The search term limits
+   * apply after the narrowing, and landing page figures count only the selection's clicks.
+   */
+  scope: AdsScopeInfo | null
   totals: AdsMetrics
   /** Rows that are enabled or had impressions in the range, most spend first. */
   campaigns: AdsCampaignRow[]
@@ -184,6 +191,8 @@ export interface AdsEditPreview {
 export interface AdsEditReceipt extends AdsEditPreview {
   /** ISO time Google accepted the change. */
   appliedAt: string
+  /** True when the change was read back from Google afterwards. False means Google accepted it but the read did not show it yet. */
+  verified: boolean
 }
 
 export interface AdsChangeRow {
@@ -232,5 +241,39 @@ export interface AdsVisitors {
   }
   /** Plain sentences about gaps, for example "Search terms appear a day after the Analytics link was made". */
   notes: string[]
+  /**
+   * What the rows cover. 'adGroup' or 'campaign' when they were narrowed to the selection that was
+   * asked for, 'account' when they are every paid visit (no selection, or one Analytics cannot
+   * separate, in which case a note says so).
+   */
+  covers: 'account' | 'campaign' | 'adGroup'
   fetchedAt: string
 }
+
+// ---------------------------------------------------------------------------
+// Added 2026-12-14, second round: drilling into one campaign or ad group, and an overview that
+// keeps an account's card when its read fails.
+// ---------------------------------------------------------------------------
+
+/**
+ * The selection as the address asks for it: ?campaign=<id>&group=<id>, digits only. An ad group id
+ * alone is enough, the service finds its campaign. Both null means the whole account.
+ */
+export interface AdsScope {
+  campaignId: string | null
+  adGroupId: string | null
+}
+
+/** The selection as the service resolved it against the account. Ids that are not in the account resolve to no selection. */
+export interface AdsScopeInfo {
+  campaignId: string
+  campaignName: string
+  /** Plain words, as AdsCampaignRow.channel: "Search", "Performance Max". */
+  channel: string
+  /** Null when the selection is a whole campaign. */
+  adGroupId: string | null
+  adGroupName: string | null
+}
+
+/** One card on the overview. A failed read keeps its card, with the service's own sentence. */
+export type AdsOverviewCard = { ok: true; summary: AdsAccountSummary } | { ok: false; account: AdsAccountRef; error: string }

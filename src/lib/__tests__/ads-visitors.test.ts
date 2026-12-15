@@ -33,12 +33,13 @@ const REPORTS: Ga4Report[] = [
   { rows: [row(['ai consulting for small business', 't5-ai-consulting', '/ai-consulting-for-small-business'], [1])] },
   {
     rows: [
-      row(['/ai-consulting-for-small-business', '/ai-consulting-for-small-business'], [12]),
-      row(['/ai-consulting-for-small-business', '/'], [2]),
-      row(['/custom-booking-software-for-studios', '/'], [1]),
-      row(['/ai-consulting-for-small-business', '/site-report'], [1]),
-      row(['/', '/'], [4]),
-      row(['/', '(not set)'], [1]),
+      row(['/ai-consulting-for-small-business', '/ai-consulting-for-small-business', 't5-ai-consulting'], [12]),
+      row(['/ai-consulting-for-small-business', '/', 't5-ai-consulting'], [2]),
+      row(['/custom-booking-software-for-studios', '/', 't2-studio-booking/204299130844'], [1]),
+      row(['/ai-consulting-for-small-business', '/site-report', 't5-ai-consulting'], [1]),
+      row(['/', '/', '(not set)'], [4]),
+      row(['/', '(not set)', '(not set)'], [1]),
+      row(['/', '/book', '(not set)'], [1]),
     ],
   },
   {
@@ -95,7 +96,7 @@ describe('the Analytics requests', () => {
     assert.ok(JSON.stringify(reached.dimensionFilter).includes('{"fieldName":"pagePath","stringFilter":{"matchType":"EXACT","value":"/book"}}'))
     assert.ok(JSON.stringify(booked.dimensionFilter).includes(`"value":"${BOOKING_EVENT}"`))
     assert.equal(BOOKING_EVENT, 'book_call')
-    assert.deepEqual(names(next), ['landingPage', 'pagePath'])
+    assert.deepEqual(names(next), ['landingPage', 'pagePath', 'sessionManualAdContent'])
     assert.deepEqual(names(searches), ['sessionGoogleAdsQuery', ...names(rows)])
     assert.equal(names(rows).includes('sessionGoogleAdsQuery'), false)
   })
@@ -146,9 +147,23 @@ describe('reading Analytics rows', () => {
   test('next pages leave out the landing page itself and add up across landing pages', () => {
     assert.deepEqual(mapNextPages(REPORTS[3]), [
       { path: '/', sessions: 3 },
+      { path: '/book', sessions: 1 },
       { path: '/site-report', sessions: 1 },
     ])
     assert.deepEqual(mapNextPages(undefined), [])
+  })
+
+  test('rows and next pages narrow to the ad groups a tag names, by tag or by id', () => {
+    const t5 = new Set(['207873344372'])
+    const t2 = new Set(['204299130844'])
+    assert.deepEqual(mapVisitorRows(REPORTS, LOOKUP, t5).map(r => [r.adGroupName, r.sessions]), [['T5 AI consulting', 3], ['T5 AI consulting', 2]])
+    assert.deepEqual(mapVisitorRows(REPORTS, LOOKUP, t2).map(r => [r.keyword, r.sessions]), [['class booking software', 3]])
+    assert.deepEqual(mapNextPages(REPORTS[3], LOOKUP, t5), [{ path: '/', sessions: 2 }, { path: '/site-report', sessions: 1 }])
+    assert.deepEqual(mapNextPages(REPORTS[3], LOOKUP, t2), [{ path: '/', sessions: 1 }])
+    assert.deepEqual(mapVisitorRows(REPORTS, LOOKUP, new Set(['999'])), [])
+    // Without the tag lookup only the id form can be placed.
+    assert.deepEqual(mapVisitorRows(REPORTS, null, t5), [])
+    assert.equal(mapVisitorRows(REPORTS, null, t2).length, 1)
   })
 })
 
@@ -185,13 +200,14 @@ describe('Clarity', () => {
 })
 
 describe('the visitors answer', () => {
-  test('notes say what is missing and how to filter Clarity by hand', () => {
+  test('notes say what is missing, and leave the Clarity filter steps to the screen', () => {
     const noSearches = buildVisitors(REPORTS.slice(0, 4), '2026-12-14T12:00:00.000Z', LOOKUP, { projectId: 'zsm6kawkcx', insights: null })
     assert.equal(noSearches.rows.length, 4)
     assert.equal(noSearches.clarity.recordingsUrl, 'https://clarity.microsoft.com/projects/view/zsm6kawkcx/impressions')
     assert.equal(noSearches.clarity.insights, null)
     assert.ok(noSearches.notes.some(note => note.startsWith('The typed search is blank')))
-    assert.ok(noSearches.notes.some(note => note.includes('Source: google and Medium: cpc')))
+    // The screen prints the Clarity filter steps beside its link, so the notes do not repeat them.
+    assert.equal(noSearches.notes.some(note => note.includes('Source: google')), false)
     assert.ok(noSearches.rows.every(r => r.recordingsUrl === null))
 
     const withSearches = buildVisitors(REPORTS, '2026-12-14T12:00:00.000Z', LOOKUP, { projectId: null, insights: [{ label: 'Sessions recorded', value: '14' }] })
@@ -203,7 +219,52 @@ describe('the visitors answer', () => {
     const empty = buildVisitors([], '2026-12-14T12:00:00.000Z', null, { projectId: null, insights: null })
     assert.deepEqual(empty.rows, [])
     assert.equal(empty.notes[0], 'Google Analytics has no visits from Google ads in this range')
+    assert.deepEqual([noSearches.covers, withSearches.covers, empty.covers], ['account', 'account', 'account'])
     for (const note of [...noSearches.notes, ...withSearches.notes, ...empty.notes]) assert.doesNotMatch(note, /[\u2013\u2014]/)
+  })
+
+  const AT = '2026-12-14T12:00:00.000Z'
+  const NO_CLARITY = { projectId: null, insights: null }
+  const scope = (adGroupId: string | null, adGroupName: string | null) => ({ campaignId: '24594727086', campaignName: 'AG Software, US', channel: 'Search', adGroupId, adGroupName })
+
+  test('an ad group: its rows only, and the visits with no tag are counted out loud', () => {
+    const visitors = buildVisitors(REPORTS, AT, LOOKUP, { projectId: null, insights: [{ label: 'Sessions recorded', value: '14' }] }, { scope: scope('207873344372', 'T5 AI consulting'), adGroupIds: ['207873344372'] })
+    assert.equal(visitors.covers, 'adGroup')
+    assert.deepEqual(visitors.rows.map(r => [r.adGroupName, r.sessions]), [['T5 AI consulting', 3], ['T5 AI consulting', 2]])
+    assert.deepEqual(visitors.nextPages, [{ path: '/', sessions: 2 }, { path: '/site-report', sessions: 1 }])
+    assert.ok(visitors.notes.includes('4 paid visits in this range carried no ad group tag, so they could not be placed and are left out'))
+    assert.ok(visitors.notes.includes('The Clarity figures cover all paid visits over the last 3 days, whatever is selected and whatever range is chosen above'))
+  })
+
+  test('a campaign: the rows of every ad group in it', () => {
+    const visitors = buildVisitors(REPORTS, AT, LOOKUP, NO_CLARITY, { scope: scope(null, null), adGroupIds: ['207873344372', '204299130844', '200433494297'] })
+    assert.equal(visitors.covers, 'campaign')
+    assert.deepEqual(visitors.rows.map(r => r.sessions), [3, 3, 2])
+  })
+
+  test('a selection with tagged visits elsewhere but none of its own is empty and says so', () => {
+    const visitors = buildVisitors(REPORTS, AT, LOOKUP, NO_CLARITY, { scope: scope('200433494297', 'T4 made-to-measure software'), adGroupIds: ['200433494297'] })
+    assert.deepEqual([visitors.covers, visitors.rows, visitors.nextPages], ['adGroup', [], []])
+    assert.equal(visitors.notes[0], 'Google Analytics has no visits tagged with this ad group in this range')
+  })
+
+  test('a selection Analytics cannot separate comes back account-wide, with a note', () => {
+    // Performance Max: a campaign with no ad groups for a tag to name.
+    const pmax = buildVisitors(REPORTS, AT, LOOKUP, NO_CLARITY, { scope: { ...scope(null, null), channel: 'Performance Max' }, adGroupIds: [] })
+    assert.deepEqual([pmax.covers, pmax.rows.length, pmax.nextPages.length], ['account', 4, 3])
+    assert.match(pmax.notes[0], /^Google Analytics cannot tell this campaign's visits from the rest/)
+
+    // No visit in the range carries a tag at all.
+    const untagged: Ga4Report[] = [{ rows: [row(['(not set)', '(not set)', '/'], [4, 0, 0, 1])] }]
+    const none = buildVisitors(untagged, AT, LOOKUP, NO_CLARITY, { scope: scope('207873344372', 'T5 AI consulting'), adGroupIds: ['207873344372'] })
+    assert.deepEqual([none.covers, none.rows.length], ['account', 1])
+    assert.match(none.notes[0], /^Google Analytics cannot tell this ad group's visits from the rest/)
+
+    // Google Ads could not be read, so the selection could not even be looked up.
+    const unreadable = buildVisitors(REPORTS, AT, null, NO_CLARITY, 'unreadable')
+    assert.deepEqual([unreadable.covers, unreadable.rows.length], ['account', 4])
+    assert.equal(unreadable.notes[0], 'Google Ads could not be read to find the selection, so these are all paid visits')
+    for (const note of [...pmax.notes, ...none.notes, ...unreadable.notes]) assert.doesNotMatch(note, /[\u2013\u2014]/)
   })
 })
 
@@ -242,7 +303,7 @@ describe('credentials and accounts', () => {
     })
     await withEnv({}, async () => {
       assert.deepEqual(await getAdsVisitors('nobody', '7d'), { ok: false, error: 'Unknown account' })
-      assert.deepEqual(await getAdsVisitors('playday', '7d'), { ok: false, error: 'Visitor data is not connected for this account' })
+      assert.deepEqual(await getAdsVisitors('playday', '7d'), { ok: false, error: 'Google Analytics is not connected for this account, so there is nothing to show about its visitors' })
       assert.deepEqual(await getAdsVisitors('alexgrant', '7d'), { ok: false, error: 'Google Analytics is not connected' })
     })
     assert.equal(fetchMock.mock.callCount(), 0)

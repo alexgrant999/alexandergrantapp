@@ -1,6 +1,27 @@
-import type { AdsVisitors } from '@/types/ads'
+'use client'
+import Link from 'next/link'
+import type { AdsVisitorRow, AdsVisitors } from '@/types/ads'
 import { bareUrl, onePlace, when, whole } from './format'
-import { EmptyPanel, FIRST, LABEL, LINK, MUTED, PANEL, ROW, TD, TD_NUM, TEXT, TH, TH_NUM, TablePanel } from './ui'
+import { adsHref, type AdsNav } from './params'
+import { SortHead, sortRows, useSort, type SortValue } from './sort'
+import { EmptyPanel, LABEL, LINK, MUTED, PANEL, ROW, STICKY, TD, TD_NUM, TEXT, TONE, TablePanel } from './ui'
+
+// The name column stays put at every width, narrower on a phone so the figures still have room beside it.
+const NAME = `${STICKY} bg-[#16161f] shadow-[1px_0_0_#1e1e2e]`
+
+type SortKey = 'keyword' | 'search' | 'page' | 'visits' | 'engaged' | 'time' | 'pages' | 'reached' | 'booked'
+
+const VALUES: Record<SortKey, (row: AdsVisitorRow) => SortValue> = {
+  keyword: row => row.keyword,
+  search: row => row.searchTerm,
+  page: row => bareUrl(row.landingPage),
+  visits: row => row.sessions,
+  engaged: row => row.engagedSessions,
+  time: row => row.avgEngagementSeconds,
+  pages: row => row.pagesPerSession,
+  reached: row => row.reachedBooking,
+  booked: row => row.booked,
+}
 
 function duration(seconds: number): string {
   const total = Math.round(seconds)
@@ -8,48 +29,50 @@ function duration(seconds: number): string {
   return `${Math.floor(total / 60)} min ${total % 60} sec`
 }
 
-function External({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center whitespace-nowrap text-sm ${LINK}`}>
-      {children}
-      <span className="sr-only"> (opens Clarity in a new tab)</span>
-    </a>
-  )
-}
-
 const isWeb = (url: string | null): url is string => url !== null && /^https:\/\//.test(url)
 
-export function VisitorsView({ visitors }: { visitors: AdsVisitors }) {
+export function VisitorsView({ visitors, nav }: { visitors: AdsVisitors; nav: AdsNav }) {
   const { rows, nextPages, clarity, notes } = visitors
+  const { sort, toggle } = useSort<SortKey>({ key: 'visits', dir: 'desc' })
+  const narrowed = Boolean(nav.scope?.campaignId || nav.scope?.adGroupId)
 
   return (
     <div className="flex flex-col gap-6">
-      <p className={`text-sm ${MUTED}`}>What people did on the site after clicking an ad. Read from Google Analytics {when(visitors.fetchedAt)}, New York time.</p>
+      <div className="flex flex-col gap-3">
+        <p className={`text-sm ${MUTED}`}>What people did on the site after clicking an ad. Read from Google Analytics {when(visitors.fetchedAt)}, New York time.</p>
+        {narrowed && visitors.covers === 'account' && (
+          <p className={`w-fit max-w-prose rounded-xl border border-[#d9b87a] px-4 py-3 text-sm ${TONE.waiting}`}>
+            These figures are for the whole account. Analytics cannot separate out the campaign or ad group you picked.
+          </p>
+        )}
+      </div>
 
       {rows.length === 0 ? (
         <EmptyPanel title="No paid visits to show">
           Analytics has no visits from ads in this range. That is normal when few people clicked, and visits can take a day to appear.
+          {nav.range !== '30d' && nav.range !== 'all' && (
+            <Link href={adsHref({ ...nav, range: '30d', tab: 'visitors' })} className={`mt-2 flex min-h-11 w-fit items-center ${LINK}`}>See the last 30 days</Link>
+          )}
         </EmptyPanel>
       ) : (
         <TablePanel label="What paid visitors did, by keyword and landing page">
           <thead>
             <tr className="border-b border-[#1e1e2e]">
-              <th scope="col" className={`${TH} ${FIRST} bg-[#16161f]`}>Keyword</th>
-              <th scope="col" className={TH}>What they searched</th>
-              <th scope="col" className={TH}>Landing page</th>
-              <th scope="col" className={TH_NUM}>Visits</th>
-              <th scope="col" className={TH_NUM}>Stayed and looked</th>
-              <th scope="col" className={TH_NUM}>Average time</th>
-              <th scope="col" className={TH_NUM}>Pages per visit</th>
-              <th scope="col" className={TH_NUM}>Reached booking page</th>
-              <th scope="col" className={TH_NUM}>Booked a call</th>
-              <th scope="col" className={TH}>Recordings</th>
+              <SortHead label="Keyword" sortKey="keyword" sort={sort} onSort={toggle} className={NAME} />
+              <SortHead label="What they searched" sortKey="search" sort={sort} onSort={toggle} />
+              <SortHead label="Landing page" sortKey="page" sort={sort} onSort={toggle} />
+              <SortHead label="Visits" sortKey="visits" sort={sort} onSort={toggle} numeric />
+              <SortHead label="Engaged visits" sortKey="engaged" sort={sort} onSort={toggle} numeric />
+              <SortHead label="Average time" sortKey="time" sort={sort} onSort={toggle} numeric />
+              <SortHead label="Pages per visit" sortKey="pages" sort={sort} onSort={toggle} numeric />
+              <SortHead label="Reached booking page" sortKey="reached" sort={sort} onSort={toggle} numeric />
+              <SortHead label="Booked a call" sortKey="booked" sort={sort} onSort={toggle} numeric />
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, i) => (
+            {sortRows(rows, sort, VALUES).map((row, i) => (
               <tr key={`${i}:${row.keyword}:${row.searchTerm}:${row.landingPage}`} className={ROW}>
-                <th scope="row" className={`${TD} ${FIRST} min-w-[12rem] max-w-[18rem] break-words bg-[#16161f] text-left font-normal`}>
+                <th scope="row" className={`${TD} ${NAME} min-w-[9.5rem] max-w-[11rem] break-words text-left font-normal md:min-w-[12rem] md:max-w-[18rem]`}>
                   <span className={`block ${row.keyword === null ? MUTED : `font-medium ${TEXT}`}`}>{row.keyword ?? 'Not tagged'}</span>
                   {row.adGroupName && <span className={`block ${MUTED}`}>{row.adGroupName}</span>}
                 </th>
@@ -61,33 +84,35 @@ export function VisitorsView({ visitors }: { visitors: AdsVisitors }) {
                 <td className={`${TD_NUM} ${TEXT}`}>{row.pagesPerSession === null ? '-' : onePlace(row.pagesPerSession)}</td>
                 <td className={`${TD_NUM} ${TEXT}`}>{whole(row.reachedBooking)}</td>
                 <td className={`${TD_NUM} ${TEXT}`}>{whole(row.booked)}</td>
-                <td className="px-3 py-0 align-top">
-                  {isWeb(row.recordingsUrl) && (
-                    <External href={row.recordingsUrl}>
-                      Watch recordings<span className="sr-only"> for {row.keyword ?? bareUrl(row.landingPage)}</span>
-                    </External>
-                  )}
-                </td>
               </tr>
             ))}
           </tbody>
         </TablePanel>
       )}
 
+      {rows.length > 0 && (
+        <p className={`-mt-3 max-w-prose text-sm ${MUTED}`}>
+          An engaged visit is one Analytics counts as more than a glance: it lasted over 10 seconds, opened a second page, or did something Analytics is set up to count, such as a booking.
+        </p>
+      )}
+
       <div className="grid grid-cols-1 gap-6 @4xl:grid-cols-2">
         <section className={`${PANEL} min-w-0 px-6 py-5`}>
-          <h3 className={`text-sm font-semibold ${TEXT}`}>Where they went next</h3>
+          <h3 className={`text-sm font-semibold ${TEXT}`}>Other pages visited</h3>
           {nextPages.length === 0 ? (
-            <p className={`mt-2 text-sm ${MUTED}`}>Nobody went past the page they landed on in this range.</p>
+            <p className={`mt-2 text-sm ${MUTED}`}>Nobody opened another page after the one they landed on in this range.</p>
           ) : (
-            <ol className="mt-2">
-              {nextPages.map(page => (
-                <li key={page.path} className="flex items-baseline justify-between gap-4 border-b border-[#1e1e2e] py-2.5 last:border-0 last:pb-0">
-                  <span className={`break-all text-sm ${TEXT}`}>{page.path}</span>
-                  <span className={`whitespace-nowrap text-sm tabular-nums ${MUTED}`}>{whole(page.sessions)} {page.sessions === 1 ? 'visit' : 'visits'}</span>
-                </li>
-              ))}
-            </ol>
+            <>
+              <p className={`mt-1 text-sm ${MUTED}`}>Pages opened during visits that began with an ad, most visits first. The order people opened them in is not recorded.</p>
+              <ul className="mt-2">
+                {nextPages.map(page => (
+                  <li key={page.path} className="flex items-baseline justify-between gap-4 border-b border-[#1e1e2e] py-2.5 last:border-0 last:pb-0">
+                    <span className={`break-all text-sm ${TEXT}`}>{page.path}</span>
+                    <span className={`whitespace-nowrap text-sm tabular-nums ${MUTED}`}>{whole(page.sessions)} {page.sessions === 1 ? 'visit' : 'visits'}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </section>
 
@@ -104,9 +129,13 @@ export function VisitorsView({ visitors }: { visitors: AdsVisitors }) {
             </dl>
           )}
           {isWeb(clarity.recordingsUrl) ? (
-            <div className="mt-1">
-              <External href={clarity.recordingsUrl}>Watch all recordings of paid visits</External>
-            </div>
+            <>
+              <a href={clarity.recordingsUrl} target="_blank" rel="noopener noreferrer" className={`mt-1 inline-flex min-h-11 items-center text-sm ${LINK}`}>
+                Open Clarity recordings
+                <span className="sr-only"> (opens Clarity in a new tab)</span>
+              </a>
+              <p className={`text-sm ${MUTED}`}>Clarity opens on every recording. To see only visits from ads, filter there by source google and medium cpc.</p>
+            </>
           ) : (
             <p className={`mt-2 text-sm ${MUTED}`}>No Clarity project is connected for this account, so there are no recordings to watch.</p>
           )}
