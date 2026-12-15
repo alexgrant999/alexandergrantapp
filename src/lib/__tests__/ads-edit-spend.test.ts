@@ -6,7 +6,7 @@ import { budgetEditable, findAdsAccount, mapCampaign } from '@/lib/services/ads-
 import type { AdsEdit, AdsEditConfirmation } from '@/types/ads'
 
 // The three edits that change what an account may spend: a campaign's status, an ad group's status
-// and a campaign's daily budget. Playday is a client's account, so it has a word and a ceiling.
+// and a campaign's daily budget. Playday is a client's account, so it has a word.
 
 const PLAYDAY = '8018971884'
 const ALEX = '5605819790'
@@ -17,7 +17,7 @@ const campaign = (id: string, status: string, budgetId: string, units: number, e
   campaignBudget: { resourceName: `customers/${customerId}/campaignBudgets/${budgetId}`, amountMicros: String(Math.round(units * 1_000_000)), period: 'DAILY', explicitlyShared: false, referenceCount: '1', ...extra.budget },
 })
 
-/** Playday as it stands: two campaigns on, adding up to exactly its ceiling of 42.41 a day, and the rest off. */
+/** Playday as it stands: two campaigns on, adding up to 42.41 a day, and the rest off. */
 function playdayCampaigns(): GoogleAdsRow[] {
   return [
     campaign('101', 'ENABLED', '1', 30),
@@ -140,9 +140,8 @@ describe('campaign, ad group and budget changes, against a stand-in for Google',
 
   const alexCampaigns = () => [campaign('201', 'ENABLED', '21', 25, {}, ALEX), campaign('202', 'PAUSED', '22', 25, {}, ALEX)]
 
-  test('the account record holds the word and the ceiling for a client, and neither for Alex', () => {
-    assert.deepEqual([findAdsAccount('playday')?.confirmWord, findAdsAccount('playday')?.dailySpendCeiling], ['Playday', 42.41])
-    assert.deepEqual([findAdsAccount('alexgrant')?.confirmWord, findAdsAccount('alexgrant')?.dailySpendCeiling], [null, null])
+  test('the account record holds the word for a client, and none for Alex', () => {
+    assert.deepEqual([findAdsAccount('playday')?.confirmWord, findAdsAccount('alexgrant')?.confirmWord], ['Playday', null])
   })
 
   test('pausing a campaign: preview, validate, one mutate of status only, read back', async () => {
@@ -163,7 +162,7 @@ describe('campaign, ad group and budget changes, against a stand-in for Google',
     assert.match(google.queries.at(-1) ?? '', /FROM campaign WHERE campaign\.id = 201$/)
   })
 
-  test('switching a campaign on in Alex\'s account needs no word and has no ceiling', async () => {
+  test('switching a campaign on in Alex\'s account needs no word', async () => {
     const google = use(alexCampaigns())
     const { preview, result } = await confirmAndApply('alexgrant', { kind: 'setCampaignStatus', campaignId: '202', status: 'ENABLED' })
     assert.equal(preview.confirmWord, null)
@@ -229,22 +228,14 @@ describe('campaign, ad group and budget changes, against a stand-in for Google',
     assert.ok(result.ok && result.data.verified === false && result.data.warnings.some(w => w.startsWith('Google accepted the change')))
   })
 
-  test('floor and ceiling per change: not below 1, not above ten times the budget as it stands', async () => {
+  test('a budget can be set to any amount, and only an unchanged one is refused', async () => {
     const google = use(alexCampaigns())
     const budget = (dailyBudget: number): AdsEdit => ({ kind: 'setCampaignBudget', campaignId: '201', dailyBudget })
-    const refusals: [number, string][] = [
-      [0.99, 'A daily budget cannot go below $1.00 here. Pause the campaign instead'],
-      [0.01, 'A daily budget cannot go below $1.00 here. Pause the campaign instead'],
-      [250.01, 'That is more than ten times the budget as it stands ($25.00 a day). Raise it in smaller steps'],
-      [5000, 'That is more than ten times the budget as it stands ($25.00 a day). Raise it in smaller steps'],
-      [25, 'That is the budget as it already stands, so nothing would change'],
-    ]
-    for (const [amount, error] of refusals) {
-      assert.deepEqual(await previewAdsEdit('alexgrant', budget(amount)), { ok: false, error }, String(amount))
-      assert.deepEqual(await applyAdsEdit('alexgrant', budget(amount), { before: '$25.00 a day', word: null }), { ok: false, error }, String(amount))
-    }
+    const same = { ok: false, error: 'That is the budget as it already stands, so nothing would change' }
+    assert.deepEqual(await previewAdsEdit('alexgrant', budget(25)), same)
+    assert.deepEqual(await applyAdsEdit('alexgrant', budget(25), { before: '$25.00 a day', word: null }), same)
     assert.equal(google.mutates.length, 0)
-    for (const amount of [1, 250]) assert.equal((await previewAdsEdit('alexgrant', budget(amount))).ok, true, String(amount))
+    for (const amount of [0.5, 1, 250.01, 5000]) assert.equal((await previewAdsEdit('alexgrant', budget(amount))).ok, true, String(amount))
   })
 
   test('a shared budget and a budget that is not daily cannot be changed', async () => {
@@ -270,7 +261,6 @@ describe('campaign, ad group and budget changes, against a stand-in for Google',
       [{ kind: 'setCampaignBudget', campaignId: '999', dailyBudget: 5 }, 'That campaign is not in this account'],
       [{ kind: 'setCampaignStatus', campaignId: '101', status: 'ENABLED' }, 'That campaign is already switched on'],
       [{ kind: 'setCampaignStatus', campaignId: '103', status: 'PAUSED' }, 'That campaign is already paused'],
-      [{ kind: 'setCampaignStatus', campaignId: '108', status: 'ENABLED' }, "That campaign's budget is not a daily one, so it cannot be checked against what Playday may spend. It is not switched on from here"],
       [{ kind: 'setAdGroupStatus', adGroupId: '301', status: 'ENABLED' }, 'That ad group has been removed, so it cannot be changed here'],
       [{ kind: 'setAdGroupStatus', adGroupId: '302', status: 'ENABLED' }, 'That ad group has been removed, so it cannot be changed here'],
       [{ kind: 'setAdGroupStatus', adGroupId: '999', status: 'PAUSED' }, 'That ad group is not in this account'],
@@ -287,30 +277,24 @@ describe('campaign, ad group and budget changes, against a stand-in for Google',
     assert.deepEqual(await previewAdsEdit('alexgrant', { kind: 'setCampaignStatus', campaignId: '201', status: 'ENABLED' }), { ok: false, error: 'That campaign has ended, so it cannot be switched on here. Give it a new end date in Google Ads first' })
   })
 
-  test('Playday: the ceiling counts every switched-on campaign, and stops a switch-on that would pass it', async () => {
+  test('Playday: a budget raise has no limit on the amount, says what the account could then spend, and asks for the word', async () => {
     const google = use(playdayCampaigns())
-    const refused = { ok: false, error: 'Not changed. Playday could then spend up to $47.41 a day, and this dashboard may not take it above $42.41 a day' }
-    const edit: AdsEdit = { kind: 'setCampaignStatus', campaignId: '103', status: 'ENABLED' }
-    assert.deepEqual(await previewAdsEdit('playday', edit), refused)
-    assert.deepEqual(await applyAdsEdit('playday', edit, { before: 'Paused, $5.00 a day', word: 'Playday' }), refused)
-    assert.equal(google.mutates.length, 0)
+    const { preview, result } = await confirmAndApply('playday', { kind: 'setCampaignBudget', campaignId: '102', dailyBudget: 200 }, 'Playday')
+    assert.equal(preview.spendChange, 'This account could then spend up to $230.00 a day, $187.59 more than now.')
+    assert.equal(preview.confirmWord, 'Playday')
+    assert.ok(result.ok && result.data.verified)
+    assert.deepEqual(google.real()[0].body.operations, [{ update: { resourceName: `customers/${PLAYDAY}/campaignBudgets/2`, amountMicros: '200000000' }, updateMask: 'amount_micros' }])
   })
 
-  test('Playday: the ceiling stops a budget raise that would pass it, to the cent', async () => {
-    const campaigns = playdayCampaigns()
-    campaigns[0].campaignBudget!.amountMicros = '20000000'
-    const google = use(campaigns)
-    const raise = (dailyBudget: number): AdsEdit => ({ kind: 'setCampaignBudget', campaignId: '102', dailyBudget })
-    assert.deepEqual(await previewAdsEdit('playday', raise(22.42)), { ok: false, error: 'Not changed. Playday could then spend up to $42.42 a day, and this dashboard may not take it above $42.41 a day' })
-    assert.deepEqual(await applyAdsEdit('playday', raise(22.42), { before: '$12.41 a day', word: 'Playday' }), { ok: false, error: 'Not changed. Playday could then spend up to $42.42 a day, and this dashboard may not take it above $42.41 a day' })
-    assert.equal(google.mutates.length, 0)
-    const atCeiling = await previewAdsEdit('playday', raise(22.41))
-    assert.ok(atCeiling.ok)
-    assert.equal(atCeiling.data.spendChange, 'This account could then spend up to $42.41 a day, $10.00 more than now.')
-    assert.equal(atCeiling.data.confirmWord, 'Playday')
+  test('Playday: a campaign whose budget is not daily can be switched on, with a note that the daily figure leaves it out', async () => {
+    use(playdayCampaigns())
+    const { preview, result } = await confirmAndApply('playday', { kind: 'setCampaignStatus', campaignId: '108', status: 'ENABLED' }, 'Playday')
+    assert.deepEqual(preview.warnings, ['Its budget is not a daily one, so it is not counted in the daily figure'])
+    assert.equal(preview.confirmWord, 'Playday')
+    assert.ok(result.ok && result.data.verified)
   })
 
-  test('Playday: room under the ceiling lets a campaign on, with the word', async () => {
+  test('Playday: switching a campaign on asks for the word', async () => {
     const campaigns = playdayCampaigns()
     campaigns[1].campaign!.status = 'PAUSED'
     const google = use(campaigns)
@@ -351,7 +335,7 @@ describe('campaign, ad group and budget changes, against a stand-in for Google',
     }
   })
 
-  test('Playday: pausing and lowering need no word and are not held by the ceiling, even when the account is already over it', async () => {
+  test('Playday: pausing and lowering need no word', async () => {
     const campaigns = playdayCampaigns()
     campaigns[2].campaign!.status = 'ENABLED'
     const google = use(campaigns, [adGroup('301', 'ENABLED')])

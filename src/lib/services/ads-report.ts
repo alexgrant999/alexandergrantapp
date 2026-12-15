@@ -52,11 +52,6 @@ export interface AdsAccount extends AdsAccountRef {
   verdictRules: AdsVerdictRules
   /** The word to type before a change that lets the account spend more. Null when none is asked for (Alex's own account). */
   confirmWord: string | null
-  /**
-   * The most the daily budgets of the switched-on campaigns may add up to through this dashboard,
-   * in the account currency. Null for no ceiling. Playday's is what its owner has authorised.
-   */
-  dailySpendCeiling: number | null
 }
 
 const ACCOUNTS: AdsAccount[] = [
@@ -75,7 +70,6 @@ const ACCOUNTS: AdsAccount[] = [
     purchaseActionId: null,
     verdictRules: { minDaysShown: 7, minOutcomes: 3, spendWithNothing: 500, clicksWithNothing: null, maxCostPerCall: 350, minValuePerDollar: null },
     confirmWord: null,
-    dailySpendCeiling: null,
   },
   {
     key: 'playday',
@@ -93,7 +87,6 @@ const ACCOUNTS: AdsAccount[] = [
     purchaseActionId: '7725772202',
     verdictRules: { minDaysShown: 7, minOutcomes: 3, spendWithNothing: 100, clicksWithNothing: 50, maxCostPerCall: null, minValuePerDollar: 2 },
     confirmWord: 'Playday',
-    dailySpendCeiling: 42.41,
   },
 ]
 

@@ -52,7 +52,7 @@ export const adsFinalUrlSchema = z
     return url.protocol === 'https:' && url.username === '' && url.password === '' && url.port === '' && url.hash === '' && !value.includes('#') && url.hostname.includes('.')
   })
 
-/** A daily budget in whole currency units, to the cent. The service sets the real floor and ceiling against the live budget. */
+/** A daily budget in whole currency units, to the cent. */
 export const adsDailyBudgetSchema = z
   .number()
   .positive()

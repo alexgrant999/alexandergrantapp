@@ -89,7 +89,7 @@ function readAmount(typed: string): number | null {
   return /^\d+(\.\d{1,2})?$/.test(tidy) ? Number(tidy) : null
 }
 
-/** Why the typed budget cannot be checked, or null when it can. The floor, the ceiling and any account limit are the service's to refuse. */
+/** Why the typed budget cannot be checked, or null when it can. */
 function budgetProblem(typed: string, current: number): string | null {
   const amount = readAmount(typed)
   if (amount === null || amount <= 0) return 'Type the new daily budget as an amount, for example 25 or 25.50.'
