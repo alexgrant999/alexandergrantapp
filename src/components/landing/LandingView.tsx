@@ -175,15 +175,17 @@ function drawProof(proof: Proof, index: number, render: LandingRenderers) {
  * Everything inside the page's <main>: the folio and hero, the body run (`before` sections, the proofs,
  * `after` sections), the booking section and the related links. Every content string, picture slot,
  * block and row goes through `render`, so the public page and the editor draw the same markup.
+ * `video` is the presenter beside the hero text; the editor leaves it out.
  * `callMinutes` comes in as a prop because its home, lib/services/booking, cannot be bundled for the browser.
  */
-export function LandingView({ content, render, callMinutes }: { content: LandingContent; render: LandingRenderers; callMinutes: number }) {
+export function LandingView({ content, render, callMinutes, video }: { content: LandingContent; render: LandingRenderers; callMinutes: number; video?: ReactNode }) {
   return (
     <>
       <div className="lp-wrap">
         <p className="lp-folio"><span>{render.field('crumb', content.crumb, 'plain')}</span><span>Alexander Grant, New York</span></p>
         <div className="lp-hero">
           <h1 className="lp-h1">{render.field('h1', content.h1, 'plain')}</h1>
+          {video}
           <p className="lp-lead">{render.field('lead', content.lead, 'rich')}</p>
           <div className="lp-actions">
             <a className="lp-quiet" href="#book">Book a {callMinutes} minute call</a>
