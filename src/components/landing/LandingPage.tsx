@@ -8,6 +8,8 @@ import { WhatsAppLink } from '@/components/booking/ContactLinks'
 import { EnquiryForm } from '@/components/EnquiryForm'
 import { stripInline } from './inline'
 import { LandingFrame, LandingView, publicRenderers } from './LandingView'
+import { LandingVideo } from './LandingVideo'
+import { landingVideoSlug } from './videos'
 import type { LandingContent } from './types'
 
 const SITE_URL = 'https://alexandergrant.app'
@@ -39,6 +41,12 @@ function jsonLd(data: object) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />
 }
 
+async function HeroVideo({ path, searchParams }: { path: string; searchParams: Promise<Query> }) {
+  const { utm_term: searched } = await searchParams
+  const slug = landingVideoSlug(path, typeof searched === 'string' ? searched : '')
+  return slug ? <LandingVideo slug={slug} /> : null
+}
+
 function BookingSection({ path, searchParams }: { path: string; searchParams: Promise<Query> }) {
   return (
     <section className="lp-book" id="book">
@@ -48,22 +56,24 @@ function BookingSection({ path, searchParams }: { path: string; searchParams: Pr
           <p>It’s free, and there’s no pitch. Tell me what’s wearing you down and I’ll tell you honestly whether I can help.</p>
           <p>Rather write? <WhatsAppLink>Message me on WhatsApp</WhatsAppLink>, or ask by email below.</p>
           <p>Times not showing? <Link href={`/book?source=${encodeURIComponent(path)}`} prefetch={false}>Use the booking page</Link></p>
-          <div className="lp-ask" id="ask">
-            <h3 className="lp-ask-head">Or ask me by email</h3>
-            <EnquiryForm source="landing" />
-          </div>
         </div>
-        <Suspense
-          fallback={
-            <div className="bk-flow">
-              <BookingFlowStyles />
-              <h3 className="bk-h2">Pick a day and time</h3>
-              <p className="bk-copy" role="status">Finding open times…</p>
-            </div>
-          }
-        >
-          <BookingFlow searchParams={searchParams} basePath={path} headingLevel={3} anchor="#book" standalone lazy enquiryHref="#ask" />
-        </Suspense>
+        <div className="lp-book-flow">
+          <Suspense
+            fallback={
+              <div className="bk-flow">
+                <BookingFlowStyles />
+                <h3 className="bk-h2">Pick a day and time</h3>
+                <p className="bk-copy" role="status">Finding open times…</p>
+              </div>
+            }
+          >
+            <BookingFlow searchParams={searchParams} basePath={path} headingLevel={3} anchor="#book" standalone lazy enquiryHref="#ask" />
+          </Suspense>
+        </div>
+        <div className="lp-ask" id="ask">
+          <h3 className="lp-ask-head">Or ask me by email</h3>
+          <EnquiryForm source="landing" />
+        </div>
       </div>
     </section>
   )
@@ -102,7 +112,12 @@ export function LandingPage({ content, searchParams }: { content: LandingContent
         </>
       }
     >
-      <LandingView content={content} callMinutes={CALL_MINUTES} render={{ ...publicRenderers, booking: () => <BookingSection path={content.path} searchParams={searchParams} /> }} />
+      <LandingView
+        content={content}
+        callMinutes={CALL_MINUTES}
+        video={landingVideoSlug(content.path) && <Suspense fallback={<div className="lp-video"><div className="lp-video-frame" /><p className="lp-video-caption" /></div>}><HeroVideo path={content.path} searchParams={searchParams} /></Suspense>}
+        render={{ ...publicRenderers, booking: () => <BookingSection path={content.path} searchParams={searchParams} /> }}
+      />
     </LandingFrame>
   )
 }
