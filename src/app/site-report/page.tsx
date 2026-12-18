@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { CALL_MINUTES } from '@/lib/services/booking'
+import { WhatsAppLink } from '@/components/booking/ContactLinks'
 import { SiteReport } from '@/components/site-report/SiteReport'
 import { SiteReportStyles } from '@/components/site-report/SiteReportStyles'
 
@@ -39,6 +40,7 @@ export default function SiteReportPage() {
           <nav className="rp-nav" aria-label="Main navigation">
             <Link className="rp-nav-link" href="/">See my work</Link>
           </nav>
+          <WhatsAppLink className="rp-call rp-call-wa">WhatsApp<span className="max-[400px]:hidden">&nbsp;me</span></WhatsAppLink>
           <Link className="rp-call" href="/book?source=site-report">Book a call</Link>
         </div>
       </header>

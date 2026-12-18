@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import { CALL_MINUTES } from '@/lib/services/booking'
 import { getSharedReport } from '@/lib/services/leads'
+import { WhatsAppLink } from '@/components/booking/ContactLinks'
 import { SharedReport } from '@/components/site-report/SharedReport'
 import { SiteReportStyles } from '@/components/site-report/SiteReportStyles'
 
@@ -37,6 +38,7 @@ export default async function SharedReportPage({ params }: Props) {
           <nav className="rp-nav" aria-label="Main navigation">
             <Link className="rp-nav-link" href="/site-report">Free website report</Link>
           </nav>
+          <WhatsAppLink className="rp-call rp-call-wa">WhatsApp<span className="max-[400px]:hidden">&nbsp;me</span></WhatsAppLink>
           <Link className="rp-call" href={bookHref}>Book a call</Link>
         </div>
       </header>

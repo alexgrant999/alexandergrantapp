@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
 import type { SiteReport } from '@/lib/validators/site-report'
+import { WhatsAppLink } from '@/components/booking/ContactLinks'
 import { ReportView } from './ReportView'
 
 /** A saved report on its own page, with the two ways on from it: the call, or a report of the reader's own. */
@@ -18,7 +19,10 @@ export function SharedReport({ report, reportRef, callMinutes }: { report: SiteR
             <p className="rp-next-copy">
               Book a free {callMinutes} minute call. I’ll have this report open, and I’ll tell you what I’d fix first, and whether you need me for it.
             </p>
-            <Link className="rp-button" href={`/book?source=site-report&report=${encodeURIComponent(reportRef)}`}>Talk this fix through with me</Link>
+            <div className="rp-actions">
+              <Link className="rp-button" href={`/book?source=site-report&report=${encodeURIComponent(reportRef)}`}>Talk this fix through with me</Link>
+              <WhatsAppLink className="rp-quiet">Message me on WhatsApp</WhatsAppLink>
+            </div>
             <p className="rp-tools">
               <Link className="rp-textbutton" href="/site-report">Get a report on another website</Link>
             </p>
