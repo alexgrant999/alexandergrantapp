@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import type { Metadata, Viewport } from 'next'
 import { EnquiryForm } from '@/components/EnquiryForm'
+import { WhatsAppLink } from '@/components/booking/ContactLinks'
 import { WhatsAppForm } from '@/components/WhatsAppForm'
 import { AskBox } from '@/components/home/AskBox'
 import { ScreenVideo } from '@/components/home/ScreenVideo'
@@ -103,7 +104,8 @@ export default function HomePage() {
         .top nav a, .top-call { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; text-decoration: none; }
         .top nav a { color: var(--dim); transition: color .3s; }
         .top nav a:hover { color: var(--cream); }
-        .top-call { font-weight: 700; color: var(--lamp); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+        .top-call { white-space: nowrap; font-weight: 700; color: var(--lamp); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+        .top-call-wa { color: var(--cream); }
 
         /* The hero: Alex, lit warm against the dark, on the right of the words. */
         .hero { position: relative; isolation: isolate; overflow: hidden; min-height: 100svh; display: flex; }
@@ -236,6 +238,8 @@ export default function HomePage() {
         .me p + p { margin-top: 14px; }
         .contact-copy { font-size: 1.25rem; line-height: 1.55; max-width: 40ch; }
         .contact-ways { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 28px; }
+        .contact-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+        .contact-buttons .button-quiet { min-height: 56px; }
         .button { display: inline-flex; align-items: center; min-height: 56px; padding: 0 28px; border-radius: 2px; background: var(--lamp); color: var(--night); font-weight: 700; font-size: 1.125rem; text-decoration: none; box-shadow: 0 0 40px -6px oklch(75% .15 62 / .55); transition: background .3s, box-shadow .3s; }
         .button:hover { background: var(--lamp-core); box-shadow: 0 0 56px -4px oklch(75% .15 62 / .7); }
         .email { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
@@ -298,7 +302,7 @@ export default function HomePage() {
 
         /* Phone */
         @media (max-width: 760px) {
-          .top-inner { height: 68px; }
+          .top-inner { height: 68px; gap: 16px; }
           .mark { font-size: 1.5rem; }
           .top nav { display: none; }
           h1 { font-size: clamp(2.6rem, 11.4vw, 3.4rem); line-height: 1; }
@@ -329,6 +333,7 @@ export default function HomePage() {
             <a href="#work">Client work</a>
             <a href="#services">How I work</a>
           </nav>
+          <WhatsAppLink className="top-call top-call-wa">WhatsApp<span className="max-[400px]:hidden">&nbsp;me</span></WhatsAppLink>
           <a className="top-call" href="/book">Book a call</a>
         </div>
       </header>
@@ -348,6 +353,7 @@ export default function HomePage() {
               <p className="lead">Your website, ads, analytics, payments, newsletters and customer list usually live in half a dozen tools, each with its own login and its own bill. I bring them into one system built around how you work. AI agents keep at it after you close, so nothing sits waiting for you.</p>
               <div className="hero-actions">
                 <a className="button" href="/book?source=home-hero">Book a free 15 minute call</a>
+                <WhatsAppLink className="button-quiet">Message me on WhatsApp</WhatsAppLink>
                 <Link className="button-quiet" href="/site-report">Get my free website report</Link>
               </div>
               <AskBox />
@@ -448,7 +454,10 @@ export default function HomePage() {
               <div>
                 <p className="contact-copy">Book a free 15 minute call, or just tell me what’s wearing you down. I’ll tell you honestly whether I can help.</p>
                 <div className="contact-ways">
-                  <a className="button" href="/book">Book a 15 minute call</a>
+                  <div className="contact-buttons">
+                    <a className="button" href="/book">Book a 15 minute call</a>
+                    <WhatsAppLink className="button-quiet">Message me on WhatsApp</WhatsAppLink>
+                  </div>
                   <a className="email" href="mailto:alexandergrantapp@gmail.com">alexandergrantapp@gmail.com</a>
                 </div>
                 <div className="wa">

@@ -18,6 +18,7 @@ export function LandingFrame({ children, structuredData }: { children: ReactNode
       <header>
         <div className="lp-wrap lp-head-in">
           <Link className="lp-mark" href="/">Alexander Grant</Link>
+          <WhatsAppLink className="lp-call lp-call-wa">WhatsApp<span className="max-[400px]:hidden">&nbsp;me</span></WhatsAppLink>
           <a className="lp-call" href="#book">Book a call</a>
         </div>
       </header>
@@ -189,7 +190,7 @@ export function LandingView({ content, render, callMinutes, video }: { content: 
           <p className="lp-lead">{render.field('lead', content.lead, 'rich')}</p>
           <div className="lp-actions">
             <a className="lp-quiet" href="#book">Book a {callMinutes} minute call</a>
-            <WhatsAppLink className="lp-textlink">Message me on WhatsApp</WhatsAppLink>
+            <WhatsAppLink className="lp-quiet">Message me on WhatsApp</WhatsAppLink>
             <a className="lp-textlink" href="#ask">Ask me by email</a>
           </div>
         </div>

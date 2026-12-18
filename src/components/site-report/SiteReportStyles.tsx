@@ -37,7 +37,8 @@ const STYLES = `
   .rp a.rp-mark { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; font: 600 1.75rem/1 var(--display); text-decoration: none; }
   .rp a.rp-nav-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; color: var(--dim); text-decoration: none; transition: color .3s; }
   .rp a.rp-nav-link:hover { color: var(--cream); }
-  .rp a.rp-call { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; font-weight: 700; color: var(--lamp); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  .rp a.rp-call { white-space: nowrap; display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; font-weight: 700; color: var(--lamp); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  .rp a.rp-call-wa { color: var(--cream); }
 
   .rp-main { flex: 1; }
   .rp-page { padding-bottom: clamp(72px, 9vw, 128px); }
@@ -149,7 +150,10 @@ const STYLES = `
   .rp-next-in { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 40px clamp(40px, 7vw, 130px); align-items: start; }
   .rp-next-h { max-width: 9ch; font-size: clamp(3.25rem, 7vw, 7rem); line-height: .92; }
   .rp-next-copy { max-width: 40ch; font-size: 1.25rem; line-height: 1.55; }
-  .rp a.rp-button { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; margin-top: 28px; padding: 0 28px; border-radius: 2px; background: var(--lamp); color: var(--night); font-weight: 700; font-size: 1.125rem; text-decoration: none; box-shadow: 0 0 40px -6px oklch(75% .15 62 / .55); transition: background .3s, box-shadow .3s; }
+  .rp a.rp-button { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 28px; border-radius: 2px; background: var(--lamp); color: var(--night); font-weight: 700; font-size: 1.125rem; text-decoration: none; box-shadow: 0 0 40px -6px oklch(75% .15 62 / .55); transition: background .3s, box-shadow .3s; }
+  .rp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 28px; }
+  .rp a.rp-quiet { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 28px; border: 1px solid oklch(93% .02 82 / .7); border-radius: 2px; color: var(--cream); font-weight: 700; font-size: 1.125rem; text-decoration: none; transition: border-color .3s, background .3s; }
+  .rp a.rp-quiet:hover { border-color: var(--cream); background: oklch(93% .02 82 / .06); }
   .rp a.rp-button:hover { background: var(--lamp-core); box-shadow: 0 0 56px -4px oklch(75% .15 62 / .7); }
   .rp-lead { margin-top: 44px; border-top: 1px solid var(--line); }
   .rp-lead-h { padding-top: 20px; font: 700 1.125rem/1.4 var(--sans); letter-spacing: 0; }
@@ -191,7 +195,7 @@ const STYLES = `
     .rp-finding { grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); grid-template-areas: "tag title" "tag detail"; }
   }
   @media (max-width: 760px) {
-    .rp-head-in { height: 68px; }
+    .rp-head-in { height: 68px; gap: 16px; }
     .rp a.rp-mark { font-size: 1.5rem; }
     .rp-nav { display: none; }
     .rp-h1 { font-size: clamp(2.6rem, 11.4vw, 3.4rem); line-height: 1; }
@@ -200,7 +204,7 @@ const STYLES = `
     .rp-finding { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tag" "title" "detail"; gap: 6px; }
     .rp-tag { flex-direction: row; flex-wrap: wrap; gap: 0 14px; padding-top: 0; }
     .rp-next-h { font-size: clamp(3rem, 14vw, 4.5rem); }
-    .rp a.rp-button { width: 100%; }
+    .rp a:is(.rp-button, .rp-quiet) { width: 100%; }
     .rp-foot-in { flex-direction: column; align-items: flex-start; gap: 4px; }
   }
   /* Too narrow for the address and the button on one line: the button drops below, still inside the lit pane. */

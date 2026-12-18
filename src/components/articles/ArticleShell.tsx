@@ -65,7 +65,8 @@ const STYLES = `
 
   .art-head-in { display: flex; align-items: center; gap: clamp(20px, 2.6vw, 40px); height: 88px; }
   .art a.art-mark { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; font: 600 1.75rem/1 var(--display); text-decoration: none; }
-  .art a.art-call { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; font-weight: 700; color: var(--lamp); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  .art a.art-call { white-space: nowrap; display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; font-weight: 700; color: var(--lamp); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  .art a.art-call-wa { color: var(--cream); }
 
   .art-main { flex: 1; }
   .art-folio { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 24px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--dim); font-size: 1.0625rem; line-height: 1.45; }
@@ -103,7 +104,9 @@ const STYLES = `
   .art-cta-in { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 28px clamp(40px, 7vw, 130px); align-items: end; }
   .art-cta h2 { max-width: 10ch; font-size: clamp(2.5rem, 5.4vw, 5.25rem); line-height: .94; }
   .art-cta p { max-width: 40ch; font-size: 1.25rem; line-height: 1.55; }
-  .art-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 30px; margin-top: 28px; }
+  .art-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 28px; }
+  .art a.art-quiet { display: inline-flex; align-items: center; min-height: 56px; padding: 0 28px; border: 1px solid oklch(93% .02 82 / .7); border-radius: 2px; color: var(--cream); font-weight: 700; font-size: 1.125rem; text-decoration: none; transition: border-color .3s, background .3s; }
+  .art a.art-quiet:hover { border-color: var(--cream); background: oklch(93% .02 82 / .06); }
   .art a.art-button { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 28px; border-radius: 2px; background: var(--lamp); color: var(--night); font-weight: 700; font-size: 1.125rem; text-decoration: none; box-shadow: 0 0 40px -6px oklch(75% .15 62 / .55); transition: background .3s, box-shadow .3s; }
   .art a.art-button:hover { background: var(--lamp-core); box-shadow: 0 0 56px -4px oklch(75% .15 62 / .7); }
 
@@ -141,7 +144,7 @@ const STYLES = `
     .art-list .art-meta time { font-size: 1.25rem; }
   }
   @media (max-width: 760px) {
-    .art-head-in { height: 68px; }
+    .art-head-in { height: 68px; gap: 16px; }
     .art a.art-mark { font-size: 1.5rem; }
     .art-h1 { font-size: clamp(2.6rem, 11vw, 3.4rem); }
     .art-lead { margin-top: 18px; }
@@ -158,6 +161,7 @@ function Frame({ folio, note, children }: { folio: string; note: string; childre
       <header>
         <div className="art-wrap art-head-in">
           <Link className="art-mark" href="/">Alexander Grant</Link>
+          <WhatsAppLink className="art-call art-call-wa">WhatsApp<span className="max-[400px]:hidden">&nbsp;me</span></WhatsAppLink>
           <Link className="art-call" href="/book">Book a call</Link>
         </div>
       </header>
@@ -227,7 +231,7 @@ export function ArticleShell({ article, related, children }: { article: Article;
             <p>Book a free {CALL_MINUTES} minute call. Tell me how the business runs today and I’ll tell you honestly whether I can help.</p>
             <div className="art-actions">
               <Link className="art-button" href="/book">Book a {CALL_MINUTES} minute call</Link>
-              <WhatsAppLink className="art-textlink">Message me on WhatsApp</WhatsAppLink>
+              <WhatsAppLink className="art-quiet">Message me on WhatsApp</WhatsAppLink>
             </div>
           </div>
         </div>

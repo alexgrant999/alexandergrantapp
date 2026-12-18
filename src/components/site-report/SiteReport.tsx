@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { sendGAEvent } from '@next/third-parties/google'
 import { reportSlug, type SiteReport as Report } from '@/lib/validators/site-report'
+import { WhatsAppLink } from '@/components/booking/ContactLinks'
 import { errorFrom } from './errors'
 import { LeadForm } from './LeadForm'
 import { ReportView } from './ReportView'
@@ -246,7 +247,10 @@ export function SiteReport({ intro, aside, callMinutes }: { intro: ReactNode; as
                   ? `Book a free ${callMinutes} minute call. I’ll have this report open, and I’ll tell you what I’d fix first, and whether you need me for it.`
                   : `Book a free ${callMinutes} minute call. Bring this report and I’ll tell you what I’d fix first, and whether you need me for it.`}
               </p>
-              <Link className="rp-button" href={bookHref}>{phase.ref ? 'Talk this fix through with me' : `Book a ${callMinutes} minute call`}</Link>
+              <div className="rp-actions">
+                <Link className="rp-button" href={bookHref}>{phase.ref ? 'Talk this fix through with me' : `Book a ${callMinutes} minute call`}</Link>
+                <WhatsAppLink className="rp-quiet">Message me on WhatsApp</WhatsAppLink>
+              </div>
               <LeadForm
                 report={phase.report}
                 token={phase.token}
