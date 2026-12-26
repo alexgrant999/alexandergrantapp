@@ -57,17 +57,22 @@ export const LANDING_STYLES = `
   .lp-video-caption { min-height: 2.9em; margin: 12px 0 0; font-size: 1.125rem; line-height: 1.45; text-wrap: balance; }
   .lp-video-tag { position: absolute; top: 10px; left: 10px; padding: 4px 10px; background: oklch(16.5% .014 55 / .82); color: var(--cream); font-size: .875rem; line-height: 1.4; pointer-events: none; }
   .lp-video-play { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: flex-end; width: 100%; padding: 10px; border: 0; background: none; cursor: pointer; }
-  .lp-video-play span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 2px; background: var(--lamp); color: var(--night); font: 700 1.0625rem/1 var(--sans); }
+  .lp-video-play span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid oklch(93% .02 82 / .7); border-radius: 2px; background: oklch(16.5% .014 55 / .82); color: var(--cream); font: 700 1.0625rem/1 var(--sans); transition: border-color .3s, background .3s; }
+  .lp-video-play:hover span { border-color: var(--cream); background: var(--night); }
   .lp-h1 { max-width: 12.5em; font-size: clamp(2.75rem, 5.1vw, 5.1rem); line-height: .98; }
   .lp-lead { margin: 22px 0 0; max-width: 40ch; font-size: clamp(1.25rem, 1.6vw, 1.5rem); line-height: 1.5; text-wrap: pretty; }
-  .lp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 30px; }
-  .lp a.lp-quiet { display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border: 1px solid oklch(93% .02 82 / .7); border-radius: 2px; color: var(--cream); font-weight: 700; font-size: 1.0625rem; text-decoration: none; transition: border-color .3s, background .3s; }
-  .lp a.lp-quiet:hover { border-color: var(--cream); background: oklch(93% .02 82 / .06); }
+  .lp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 30px; }
+  .lp-actions .lp-textlink { font-weight: 400; }
+  .lp a.lp-lit { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 28px; border-radius: 2px; background: var(--lamp); color: var(--night); font-weight: 700; font-size: 1.125rem; text-decoration: none; box-shadow: 0 0 40px -6px oklch(75% .15 62 / .55); transition: background .3s, box-shadow .3s; }
+  .lp a.lp-lit:hover { background: var(--lamp-core); box-shadow: 0 0 56px -4px oklch(75% .15 62 / .7); }
+
+  /* The first job box, lifted off the hero so it reads as its own step. */
+  .lp-first { padding: clamp(56px, 7vw, 104px) 0; background: var(--night-2); }
 
   /* Plain sections read as one ruled list: question on the left, answer on the right. */
   .lp-sec-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px clamp(40px, 7vw, 120px); padding: clamp(36px, 4.4vw, 60px) 0; border-top: 1px solid var(--line); }
   .lp-main > .lp-wrap + .lp-sec .lp-sec-in { border-top-color: oklch(86% .115 80 / .45); }
-  .lp-proof-sec + .lp-sec .lp-sec-in { border-top: 0; padding-top: clamp(64px, 8vw, 112px); }
+  :is(.lp-first, .lp-proof-sec) + .lp-sec .lp-sec-in { border-top: 0; padding-top: clamp(64px, 8vw, 112px); }
   .lp-sec:has(+ .lp-proof-sec) .lp-sec-in, .lp-sec:has(+ .lp-book) .lp-sec-in { padding-bottom: clamp(64px, 8vw, 112px); }
   .lp-h2 { max-width: 14ch; font-size: clamp(1.875rem, 2.8vw, 2.75rem); line-height: 1.04; }
   .lp-body > p { margin: 0; max-width: 60ch; text-wrap: pretty; }
@@ -114,16 +119,17 @@ export const LANDING_STYLES = `
   .lp-faq-q { margin: 0; max-width: 20ch; font: 500 clamp(1.5rem, 2vw, 1.875rem)/1.14 var(--display); letter-spacing: -.005em; text-wrap: balance; }
   .lp-faq-a { margin: 0; max-width: 60ch; text-wrap: pretty; }
 
-  /* The close: a short promise and the email form on the left, the booking flow on the right. In one column the calendar comes before the form. */
+  /* The close: a short promise, the other ways to write and the email form on the left, the booking flow on the right. In one column the calendar comes straight after the promise. */
   .lp-book { scroll-margin-top: 0; padding: clamp(72px, 9vw, 136px) 0 clamp(80px, 10vw, 140px); background: radial-gradient(ellipse 50% 60% at 18% 100%, oklch(75% .15 62 / .09), transparent 100%), var(--night-2); }
-  .lp-book-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto 1fr; grid-template-areas: "intro flow" "ask flow"; gap: 28px clamp(40px, 7vw, 120px); align-items: start; }
+  .lp-book-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto auto 1fr; grid-template-areas: "intro flow" "alt flow" "ask flow"; gap: 0 clamp(40px, 7vw, 120px); align-items: start; }
   .lp-book-intro { grid-area: intro; }
   .lp-book-flow { grid-area: flow; min-width: 0; }
   .lp-book .lp-h2 { max-width: 9ch; font-size: clamp(2.5rem, 5vw, 4.75rem); line-height: .96; }
   .lp-book-intro p { margin: 22px 0 0; max-width: 38ch; font-size: 1.25rem; line-height: 1.55; text-wrap: pretty; }
-  .lp-book-intro p + p { margin-top: 14px; color: var(--dim); font-size: 1.125rem; }
-  .lp-book-intro p a { padding-block: 12px; color: var(--cream); font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
-  .lp-ask { grid-area: ask; scroll-margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--line); max-width: 38ch; }
+  .lp-book-alt { grid-area: alt; }
+  .lp-book-alt p { margin: 14px 0 0; max-width: 38ch; color: var(--dim); line-height: 1.55; text-wrap: pretty; }
+  .lp-book-alt p a { padding-block: 12px; color: var(--cream); font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+  .lp-ask { grid-area: ask; scroll-margin-top: 24px; margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); max-width: 38ch; }
   .lp-ask-head { margin: 0 0 14px; font: 700 1.125rem/1.4 var(--sans); }
 
   .lp-related-sec .lp-sec-in { padding-top: clamp(40px, 5vw, 64px); padding-bottom: clamp(48px, 6vw, 80px); border-top: 0; }
@@ -154,12 +160,12 @@ export const LANDING_STYLES = `
   }
 
   @media (max-width: 1080px) {
-    .lp-hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "h1" "lead" "actions"; }
-    .lp-hero:has(.lp-video) { grid-template-areas: "h1" "video" "actions" "lead"; }
-    .lp-hero:has(.lp-video) .lp-actions { margin-top: 14px; }
+    .lp-hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "h1" "lead" "actions" "video"; }
     .lp-hero .lp-lead { margin-top: 22px; }
     .lp-proof, .lp-book-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-    .lp-book-in { grid-template-areas: "intro" "flow" "ask"; gap: 40px; }
+    .lp-book-in { grid-template-areas: "intro" "flow" "alt" "ask"; }
+    .lp-book-flow { margin-top: 32px; }
+    .lp-book-alt { margin-top: 26px; }
     .lp-proof-img { grid-row: auto; margin-bottom: 28px; }
     .lp-proof > :not(.lp-proof-img) { grid-column: 1; }
     .lp-proof-bare .lp-sign { grid-row: auto; margin-top: clamp(24px, 3vw, 40px); }
@@ -175,11 +181,21 @@ export const LANDING_STYLES = `
     .lp a.lp-mark { font-size: 1.5rem; }
     .lp-h1 { font-size: clamp(2.6rem, 11.4vw, 3.4rem); line-height: 1; }
     .lp-hero .lp-lead { margin-top: 18px; }
-    .lp-actions { margin-top: 26px; }
-    .lp-video { margin-top: 20px; }
+    .lp-hero { padding: 32px 0 44px; }
+    .lp-actions { margin-top: 24px; }
+    .lp a.lp-lit { flex: 1 1 100%; }
+    .lp-video { margin-top: 24px; }
+    .lp-book { padding-top: 40px; }
+    .lp-book-more { display: none; }
+    .lp-book-intro p { margin-top: 12px; }
+    .lp-book-flow { margin-top: 20px; }
     .lp-sign-fig { font-size: clamp(5rem, 26vw, 7rem); }
-    .lp-book .lp-h2 { font-size: clamp(2.5rem, 12vw, 3.5rem); }
+    .lp-book .lp-h2 { max-width: none; font-size: clamp(2.5rem, 12vw, 3.5rem); }
     .lp-foot-in { flex-direction: column; align-items: flex-start; gap: 0; }
+  }
+  /* On the narrowest phones the sound button would cover the AI label, so it drops to the bottom corner. */
+  @media (max-width: 380px) {
+    .lp-video-play { align-items: flex-end; }
   }
 `
 

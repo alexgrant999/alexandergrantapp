@@ -6,6 +6,7 @@ import { BookingFlow } from '@/components/booking/BookingFlow'
 import { BookingFlowStyles } from '@/components/booking/BookingStyles'
 import { WhatsAppLink } from '@/components/booking/ContactLinks'
 import { EnquiryForm } from '@/components/EnquiryForm'
+import { FirstJobBox } from './FirstJobBox'
 import { stripInline } from './inline'
 import { LandingFrame, LandingView, publicRenderers } from './LandingView'
 import { LandingVideo } from './LandingVideo'
@@ -53,9 +54,7 @@ function BookingSection({ path, searchParams }: { path: string; searchParams: Pr
       <div className="lp-wrap lp-book-in">
         <div className="lp-book-intro">
           <h2 className="lp-h2">Book a {CALL_MINUTES} minute call</h2>
-          <p>It’s free, and there’s no pitch. Tell me what’s wearing you down and I’ll tell you honestly whether I can help.</p>
-          <p>Rather write? <WhatsAppLink>Message me on WhatsApp</WhatsAppLink>, or ask by email below.</p>
-          <p>Times not showing? <Link href={`/book?source=${encodeURIComponent(path)}`} prefetch={false}>Use the booking page</Link></p>
+          <p>It’s free, and there’s no pitch.<span className="lp-book-more"> Tell me what’s wearing you down and I’ll tell you honestly whether I can help.</span></p>
         </div>
         <div className="lp-book-flow">
           <Suspense
@@ -69,6 +68,10 @@ function BookingSection({ path, searchParams }: { path: string; searchParams: Pr
           >
             <BookingFlow searchParams={searchParams} basePath={path} headingLevel={3} anchor="#book" standalone lazy enquiryHref="#ask" />
           </Suspense>
+        </div>
+        <div className="lp-book-alt">
+          <p>Rather write? <WhatsAppLink>Message me on WhatsApp</WhatsAppLink>, or ask by email below.</p>
+          <p>Times not showing? <Link href={`/book?source=${encodeURIComponent(path)}`} prefetch={false}>Use the booking page</Link></p>
         </div>
         <div className="lp-ask" id="ask">
           <h3 className="lp-ask-head">Or ask me by email</h3>
@@ -86,7 +89,8 @@ function BookingSection({ path, searchParams }: { path: string; searchParams: Pr
  * The page never waits on the calendar. The flow is `lazy`: a first visit renders a gate with no
  * slot lookup, and the times load when the visitor reaches the section. Once the query carries a
  * time zone or a step the flow does look slots up, inside Suspense, so the rest of the page is
- * already on screen. The left column's ways to reach Alex are plain markup and always there.
+ * already on screen. The other ways to reach Alex are plain markup and always there: in the left
+ * column on a wide screen, under the calendar on a narrow one.
  */
 export function LandingPage({ content, searchParams }: { content: LandingContent; searchParams: Promise<Query> }) {
   const breadcrumb = {
@@ -116,6 +120,7 @@ export function LandingPage({ content, searchParams }: { content: LandingContent
         content={content}
         callMinutes={CALL_MINUTES}
         video={landingVideoSlug(content.path) && <Suspense fallback={<div className="lp-video"><div className="lp-video-frame" /><p className="lp-video-caption" /></div>}><HeroVideo path={content.path} searchParams={searchParams} /></Suspense>}
+        firstJob={content.path === '/ai-consulting-for-small-business' ? <FirstJobBox /> : undefined}
         render={{ ...publicRenderers, booking: () => <BookingSection path={content.path} searchParams={searchParams} /> }}
       />
     </LandingFrame>
