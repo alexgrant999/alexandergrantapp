@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
-import { sendGAEvent } from '@next/third-parties/google'
+import { trackLead } from '@/lib/track'
 import type { SiteReport } from '@/lib/validators/site-report'
 import { errorFrom } from './errors'
 
@@ -63,7 +63,7 @@ export function LeadForm({
         body: JSON.stringify({ email: address, name: name.trim() || undefined, report, token, ref: reportRef || undefined, company: trapRef.current?.value ?? '' }),
       })
       if (res.ok) {
-        sendGAEvent('event', 'generate_lead', { method: 'site_report' })
+        trackLead('site_report')
         setSentNow(address)
         onSent?.(address)
         return

@@ -39,7 +39,7 @@ export async function POST(request: Request) {
 
   let reply: Awaited<ReturnType<typeof startAsk>>
   try {
-    reply = await startAsk(parsed.data.messages)
+    reply = await startAsk(parsed.data.messages, parsed.data.topic)
   } catch (err) {
     console.error('[ask] reply failed to start', err)
     return fail(ERRORS.unavailable, 503)

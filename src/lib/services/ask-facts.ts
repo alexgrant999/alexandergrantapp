@@ -1,6 +1,7 @@
 /**
  * Everything the Ask assistant may say about Alex and his work, as plain data. Copied from
- * what the homepage (src/app/page.tsx) and src/components/landing/proofs.ts already publish.
+ * what the homepage (src/app/page.tsx), src/components/landing/proofs.ts and the AI help page
+ * (src/components/landing/content/ai-consulting-for-small-business.ts) already publish.
  * Client figures are client-approved: change one here only when it changes there.
  *
  * The `fits` lines are not facts to repeat. They tell the assistant which case to point a
@@ -46,6 +47,11 @@ export const SERVICES: { name: string; detail: string }[] = [
   {
     name: 'Email and text follow-up',
     detail: 'Welcome emails, review requests, cart reminders and text messages that go out on their own, including after the business closes for the day.',
+  },
+  {
+    name: 'AI set up and run for you',
+    detail:
+      'For owners who want AI to take routine work off them and do not have time to learn it. Alex sets it up around how the business already runs, runs it and fixes it. Jobs AI is doing for Alex or for a client today: answering enquiries, including after closing; chasing the follow-ups that slip when the owner is busy; watching the ad accounts and flagging what needs a person; writing the first draft of the monthly report; making a check-in call, and sending a text if nobody picks up. Anything that needs a person still goes to a person. He starts with one job, the one that costs the owner the most time, and once it is working moves to the next. If a ready-made tool would do the job, or AI will not help, he says so. He does not do strategy decks or staff training.',
   },
 ]
 
