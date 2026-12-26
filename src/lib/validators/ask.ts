@@ -65,6 +65,12 @@ function shorten(text: string, max: number): string {
   return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}...`
 }
 
+/** A short question back, rather than a plan that happens to end on one. */
+export function isFirstJobQuestion(reply: string): boolean {
+  const text = reply.trim()
+  return text.endsWith('?') && text.length <= 240
+}
+
 const FIRST_JOB_REPLY_LABEL = 'What the AI wrote back:'
 /** Less of the reply than this is not worth sending. */
 const FIRST_JOB_MIN_REPLY = 80

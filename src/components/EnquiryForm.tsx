@@ -58,7 +58,7 @@ export function EnquiryForm({ source, className }: { source: string; className?:
         body: JSON.stringify({ email: address, question: asked, name: name.trim() || undefined, source, company: trapRef.current?.value ?? '' }),
       })
       if (res.ok) {
-        trackLead('enquiry')
+        if (!trapRef.current?.value) trackLead('enquiry')
         setSentTo(address)
         return
       }

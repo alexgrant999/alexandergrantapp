@@ -63,7 +63,7 @@ export function LeadForm({
         body: JSON.stringify({ email: address, name: name.trim() || undefined, report, token, ref: reportRef || undefined, company: trapRef.current?.value ?? '' }),
       })
       if (res.ok) {
-        trackLead('site_report')
+        if (!trapRef.current?.value) trackLead('site_report')
         setSentNow(address)
         onSent?.(address)
         return

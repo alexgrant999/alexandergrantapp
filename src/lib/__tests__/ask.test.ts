@@ -11,6 +11,7 @@ import {
   ASK_TOO_LONG,
   ASK_TOO_MANY_TURNS,
   firstJobEnquiry,
+  isFirstJobQuestion,
   parseAskRequest,
   type AskMessage,
 } from '@/lib/validators/ask'
@@ -208,5 +209,21 @@ describe('firstJobEnquiry', () => {
 
   test('no reply means only what the visitor wrote', () => {
     assert.equal(firstJobEnquiry(['Missed calls.'], '', 1000), 'Missed calls.')
+  })
+})
+
+describe('isFirstJobQuestion', () => {
+  test('a short question back is a question', () => {
+    assert.equal(isFirstJobQuestion('What kind of emails take up your week?'), true)
+  })
+
+  test('a plan that ends on a question is still a plan', () => {
+    assert.equal(isFirstJobQuestion(`${'Start with the missed calls. '.repeat(12)}Does that sound right?`), false)
+  })
+})
+
+describe('figures Alex took off the site', () => {
+  test('the assistant is never given them', () => {
+    assert.doesNotMatch(ASK_SYSTEM_PROMPT, /30,844|7,000/)
   })
 })

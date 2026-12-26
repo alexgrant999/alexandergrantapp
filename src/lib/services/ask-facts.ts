@@ -90,7 +90,6 @@ export const CASES: CaseFact[] = [
     ],
     figures: [
       ['Studios live on it', '8'],
-      ['People using it since the August launch', '30,844'],
       ['Children added by their families', '2,277'],
       ['Families booked, Tribeca opening weekend', '35'],
     ],
@@ -115,7 +114,7 @@ export const CASES: CaseFact[] = [
     site: 'balispiritfestival.com',
     kind: 'software',
     what: 'A festival schedule app for the Bali Spirit Festival.',
-    story: ['A festival schedule that works offline on the field, replacing scheduling software that cost the festival more than $7,000 a year.'],
+    story: ['A festival schedule that works offline on the field, replacing scheduling software the festival was paying for every year.'],
     figures: [
       ['People using it during festival week', '4,941'],
       ['Sessions scheduled', '450+'],

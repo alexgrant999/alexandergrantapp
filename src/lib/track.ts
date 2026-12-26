@@ -12,7 +12,7 @@ export function trackEvent(name: SiteEvent, params: Record<string, string> = {})
   sendGAEvent('event', name, params)
 }
 
-/** A visitor left their email. Goes to GA4 as generate_lead and to Google Ads as the lead conversion. */
+/** A visitor left their email. Callers skip it when the honeypot is filled, since the server accepts those and saves nothing. Goes to GA4 as generate_lead and to Google Ads as the lead conversion. */
 export function trackLead(method: LeadMethod): void {
   sendGAEvent('event', 'generate_lead', { method })
   if (ADS_ID && LEAD_LABEL) sendGAEvent('event', 'conversion', { send_to: `${ADS_ID}/${LEAD_LABEL}` })

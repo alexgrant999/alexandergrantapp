@@ -317,7 +317,7 @@ function WaitForm({
         body: JSON.stringify({ clientRef, email: address, company: trapRef.current?.value ?? '' }),
       })
       if (res.ok) {
-        trackLead('site_report_wait')
+        if (!trapRef.current?.value) trackLead('site_report_wait')
         onSent(clientRef, address)
         return
       }

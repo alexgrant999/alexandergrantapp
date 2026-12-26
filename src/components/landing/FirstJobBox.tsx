@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { trackEvent, trackLead } from '@/lib/track'
-import { ASK_MAX_CHARS, firstJobEnquiry, type AskMessage } from '@/lib/validators/ask'
+import { ASK_MAX_CHARS, firstJobEnquiry, isFirstJobQuestion, type AskMessage } from '@/lib/validators/ask'
 import { ENQUIRY_MAX_CHARS } from '@/lib/validators/enquiry'
 
 const MAX_TURNS = 2
@@ -55,10 +55,10 @@ export function FirstJobBox() {
   const asked = messages.filter(m => m.role === 'user').map(m => m.content)
   const last = messages.at(-1)
   const reply = !busy && last?.role === 'assistant' ? last.content.trim() : ''
-  const plan = messages.filter(m => m.role === 'assistant' && !m.content.trim().endsWith('?')).map(m => m.content.trim()).join('\n\n')
+  const plan = messages.filter(m => m.role === 'assistant' && !isFirstJobQuestion(m.content)).map(m => m.content.trim()).join('\n\n')
   const full = asked.length >= MAX_TURNS && !busy
   // A thin message gets a question back rather than a plan, so the field to answer it comes before the email step.
-  const asksBack = reply.endsWith('?') && !full
+  const asksBack = isFirstJobQuestion(reply) && !full
   // Read out once, in full. A live region would read the arriving text in fragments.
   const announcement = busy ? 'Writing back.' : !error && reply ? `Reply: ${reply}` : ''
 
@@ -105,7 +105,7 @@ export function FirstJobBox() {
         setMessages([...history, { role: 'assistant', content: written }])
       }
       if (!written.trim()) throw new Error(ASK_FALLBACK)
-      if (!written.trim().endsWith('?') && !tracked.current.reply) {
+      if (!isFirstJobQuestion(written) && !tracked.current.reply) {
         tracked.current.reply = true
         trackEvent('first_job_reply')
       }
@@ -153,7 +153,7 @@ export function FirstJobBox() {
         body: JSON.stringify({ email: address, question: firstJobEnquiry(asked, plan, ENQUIRY_MAX_CHARS), source: 'first-job', company: trapRef.current?.value ?? '' }),
       })
       if (res.ok) {
-        trackLead('first_job')
+        if (!trapRef.current?.value) trackLead('first_job')
         setSentTo(address)
         return
       }
@@ -204,7 +204,7 @@ export function FirstJobBox() {
         <p className="mt-4 max-w-[38ch] text-[1.125rem] leading-[1.55] text-pretty">An AI I set up writes back with the first job to hand over, and how. Questions are saved so I can read them.</p>
       </div>
 
-      <div className="min-w-0 max-w-[640px]">
+      <div className="min-w-0 max-w-[640px]" data-clarity-mask="true">
         {messages.map((m, n) => m.role === 'user'
           ? <p key={n} className={`${SMALL} text-(--dim) wrap-anywhere whitespace-pre-wrap`}><span className="sr-only">You wrote: </span>{m.content}</p>
           : <p key={n} className="mt-2 mb-5 border-b border-(--line) pb-5 text-[1.125rem] leading-[1.62] wrap-anywhere whitespace-pre-wrap"><span className="sr-only">Reply: </span>{m.content || <span className="text-(--dim)">Writing back</span>}</p>)}
