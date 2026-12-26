@@ -54,6 +54,13 @@ const PARTS = `
   .bk-select { width:100%; min-height:48px; padding:10px 32px 12px 0; background:transparent; color:var(--cream); border:0; border-bottom:1px solid var(--dim); border-radius:0; font:400 1.125rem/1.5 var(--sans); -webkit-appearance:none; appearance:none; color-scheme:dark; cursor:pointer; }
   .bk-select option, .bk-select optgroup { background:var(--night-2); color:var(--cream); }
 
+  /* The first open times, above the month. The day sits over the time in each button, so every one reads on its own. */
+  .bk-soon { margin-top:24px; }
+  .bk-soon .bk-cal-title { font-size:1.5rem; }
+  .bk-soon-list { list-style:none; margin:14px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:8px; }
+  .bk-soon .bk-slot { flex-direction:column; gap:6px; min-height:68px; }
+  .bk-soon-day { font:400 1.0625rem/1.2 var(--sans); color:var(--dim); }
+
   /* Day and time together: a month with the open days marked, and the chosen day's times beside it.
      Open days and times are quiet outlined buttons; the chosen day is the lit one. */
   .bk-cal { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,15rem); margin-top:24px; border-top:1px solid ${LAMP_RULE}; border-bottom:1px solid var(--line); }
@@ -86,6 +93,11 @@ const PARTS = `
     .bk-cal-month { padding-right:0; }
     .bk-cal-times { padding-left:0; border-left:0; border-top:1px solid var(--line); }
     .bk-cal-slots { grid-template-columns:repeat(auto-fill,minmax(108px,1fr)); }
+    /* A phone gets a time to tap as near the top of the flow as it will go. Two across, so each row is one day. */
+    .bk-flow .bk-flow-nav + .bk-h2 { margin-top:14px; }
+    .bk-h2 + div .bk-zone { margin-top:0; }
+    .bk-soon { margin-top:4px; }
+    .bk-soon-list { grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:10px; }
   }
 
   .bk-pending { display:none; }
