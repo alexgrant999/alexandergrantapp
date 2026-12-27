@@ -100,9 +100,16 @@ export function resolveSteps(slots: Slot[], timeZone: string, dayParam?: string,
   return { days, day, selected: day ? selected : undefined }
 }
 
-/** The first two open times on each of the first three open days, for the shortcuts above the month. */
-export function soonestSlots(days: DayGroup[]): { day: string; startsAt: string }[] {
-  return days.slice(0, 3).flatMap(({ date, slots }) => slots.slice(0, 2).map(({ startsAt }) => ({ day: date, startsAt })))
+/**
+ * The first two open times on each of the first three open days, for the shortcuts above the month.
+ * Only times from 8:00 am to before 9:00 pm on the visitor's clock, so a Sydney afternoon is not
+ * offered as midnight in New York. When there are none at all, the first open times whatever the hour.
+ */
+export function soonestSlots(days: DayGroup[], timeZone: string): { day: string; startsAt: string }[] {
+  const daytime = days
+    .map(({ date, slots }) => ({ date, slots: slots.filter(s => { const { minutes } = parts(s.startsAt, timeZone); return minutes >= 8 * 60 && minutes < 21 * 60 }) }))
+    .filter(({ slots }) => slots.length > 0)
+  return (daytime.length > 0 ? daytime : days).slice(0, 3).flatMap(({ date, slots }) => slots.slice(0, 2).map(({ startsAt }) => ({ day: date, startsAt })))
 }
 
 /** The Sunday to Saturday rows of a month ("2026-12"), without the weeks that ended before today. */

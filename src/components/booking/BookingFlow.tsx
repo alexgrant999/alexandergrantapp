@@ -168,7 +168,7 @@ export async function BookingFlow({
         <StepHeading key={stepKey} level={headingLevel}>Pick a day and time</StepHeading>
         <TimezonePicker current={zone} />
         <PickerTracking>
-          <SoonestTimes level={headingLevel} times={soonestSlots(days).map(s => ({ href: href(s), day: formatDayShort(s.startsAt, zone), time: formatTime(s.startsAt, zone) }))} />
+          <SoonestTimes level={headingLevel} times={soonestSlots(days, zone).map(s => ({ href: href(s), day: formatDayShort(s.startsAt, zone), time: formatTime(s.startsAt, zone) }))} />
           <CalendarPicker
             keepScroll
             level={headingLevel}
