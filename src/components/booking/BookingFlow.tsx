@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { CALL_MINUTES, OWNER_TIMEZONE, getAvailableSlots, getBookingReport, type Availability } from '@/lib/services/booking'
+import { CALL_MINUTES, VISITOR_FALLBACK_TIMEZONE, getAvailableSlots, getBookingReport, type Availability } from '@/lib/services/booking'
 import { smsRemindersEnabled } from '@/lib/services/booking-reminders'
 import { ATTRIBUTION_KEYS, readReportRef } from '@/lib/validators/booking'
 import { EnquiryForm } from '@/components/EnquiryForm'
@@ -61,7 +61,7 @@ export async function BookingFlow({
   const query = await searchParams
   const tzParam = firstParam(query.tz)
   const tz = tzParam && isIanaZone(tzParam) ? tzParam : null
-  const zone = tz ?? OWNER_TIMEZONE
+  const zone = tz ?? VISITOR_FALLBACK_TIMEZONE
 
   const attribution: Record<string, string> = {}
   for (const key of ATTRIBUTION_KEYS) {
@@ -127,7 +127,7 @@ export async function BookingFlow({
     const search = new URLSearchParams(attribution)
     search.set('source', source)
     if (report) search.set('report', report)
-    return frame(<BookingGate fallbackZone={OWNER_TIMEZONE} bookHref={`/book?${search.toString()}`} level={headingLevel} />, false)
+    return frame(<BookingGate fallbackZone={VISITOR_FALLBACK_TIMEZONE} bookHref={`/book?${search.toString()}`} level={headingLevel} />, false)
   }
 
   if (!availability.ok) {
@@ -168,7 +168,7 @@ export async function BookingFlow({
         <StepHeading key={stepKey} level={headingLevel}>Pick a day and time</StepHeading>
         <TimezonePicker current={zone} />
         <PickerTracking>
-          <SoonestTimes level={headingLevel} times={soonestSlots(days).map(s => ({ href: href(s), day: formatDayShort(s.startsAt, zone), time: formatTime(s.startsAt, zone) }))} />
+          <SoonestTimes level={headingLevel} times={soonestSlots(days, zone).map(s => ({ href: href(s), day: formatDayShort(s.startsAt, zone), time: formatTime(s.startsAt, zone) }))} />
           <CalendarPicker
             keepScroll
             level={headingLevel}

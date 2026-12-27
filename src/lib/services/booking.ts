@@ -21,7 +21,10 @@ import { readStoredReport } from '@/lib/services/leads'
  * constants as props from a server component.
  */
 
-export const OWNER_TIMEZONE = 'America/New_York'
+/** The clock Alex works on: his hours, time off, daily cap and notices. */
+export const OWNER_TIMEZONE = 'Australia/Sydney'
+/** Shown when a visitor's own zone is unknown. Most visitors are in the US. */
+export const VISITOR_FALLBACK_TIMEZONE = 'America/New_York'
 export const CALL_MINUTES = 15
 export const SLOT_STEP_MINUTES = 30
 export const BUFFER_MINUTES = 15
@@ -398,7 +401,7 @@ export async function bookCall(input: BookCallInput, meta: { ip: string | null; 
         email: input.email,
         business: input.business,
         need: input.need,
-        timezone: input.timezone || OWNER_TIMEZONE,
+        timezone: input.timezone || VISITOR_FALLBACK_TIMEZONE,
         meetingUrl: meetingUrlFromEnv(),
         source: input.source ?? null,
         attribution: attributionOf(input) ?? undefined,
