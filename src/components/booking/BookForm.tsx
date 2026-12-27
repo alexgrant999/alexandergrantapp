@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { bookCallAction, type BookFormState } from '@/app/book/actions'
 import { EnquiryForm } from '@/components/EnquiryForm'
+import { trackEvent } from '@/lib/track'
 import { WhatsAppLink } from './ContactLinks'
 import { readBookingDraft, saveBookingDraft } from './draft'
 
@@ -77,6 +78,18 @@ export function BookForm({
     const first = FIELDS.find(f => state.fieldErrors?.[f])
     if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
   }, [state])
+
+  // The reason is one of our own words, never an answer.
+  useEffect(() => {
+    if (!state.error) return
+    trackEvent('booking_error', { reason: state.code ?? (state.fieldErrors?.startsAt ? 'time' : state.fieldErrors ? 'fields' : 'failed') })
+  }, [state])
+
+  // A second in, so the Google tag is ready when this step is the first page to load.
+  useEffect(() => {
+    const timer = window.setTimeout(() => trackEvent('details_seen'), 1000)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     saveBookingDraft({ values, smsConsent, startedAt: firstStartedAt })

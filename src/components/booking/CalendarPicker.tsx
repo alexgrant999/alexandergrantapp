@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { PendingHint } from './PendingHint'
-import { addDays } from './format'
+import { monthWeeks } from './format'
 
 export type CalendarDay = { date: string; href: string; label: string; count: number }
 export type CalendarSlot = { href: string; label: string }
@@ -10,7 +10,8 @@ const WEEKDAYS = [['Sun', 'Sunday'], ['Mon', 'Monday'], ['Tue', 'Tuesday'], ['We
 /**
  * A month on the left with the open days marked, and the chosen day's times on the right.
  * Every open day and every time is a plain link, so it works without JavaScript. The month
- * shown is the chosen day's; the arrows step to the nearest open day in another month.
+ * shown is the chosen day's, without the weeks already over; the arrows step to the nearest
+ * open day in another month.
  */
 export function CalendarPicker({
   days,
@@ -31,10 +32,7 @@ export function CalendarPicker({
 }) {
   const month = selected.slice(0, 7)
   const [year, monthNumber] = month.split('-').map(Number)
-  const first = `${month}-01`
-  const lead = new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay()
-  const length = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
-  const weeks = Array.from({ length: Math.ceil((lead + length) / 7) }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(first, w * 7 + d - lead)))
+  const weeks = monthWeeks(month, today)
   const open = new Map(days.map(d => [d.date, d]))
   const prev = days.filter(d => d.date.slice(0, 7) < month).at(-1)
   const next = days.find(d => d.date.slice(0, 7) > month)
@@ -72,7 +70,7 @@ export function CalendarPicker({
                   return (
                     <td key={date}>
                       {day ? (
-                        <Link className={classes} href={day.href} prefetch={false} scroll={!keepScroll} aria-current={date === selected ? 'date' : undefined} aria-label={`${day.label}, ${day.count} ${day.count === 1 ? 'time' : 'times'}`}>
+                        <Link className={classes} href={day.href} prefetch={false} scroll={!keepScroll} data-pick="day" aria-current={date === selected ? 'date' : undefined} aria-label={`${day.label}, ${day.count} ${day.count === 1 ? 'time' : 'times'}`}>
                           {number}
                           <PendingHint />
                         </Link>
@@ -93,7 +91,7 @@ export function CalendarPicker({
         <ul className="bk-cal-slots">
           {slots.map(slot => (
             <li key={slot.href}>
-              <Link className="bk-slot" href={slot.href} prefetch={false} scroll={!keepScroll}>
+              <Link className="bk-slot" href={slot.href} prefetch={false} scroll={!keepScroll} data-pick="calendar">
                 {slot.label}
                 <PendingHint />
               </Link>

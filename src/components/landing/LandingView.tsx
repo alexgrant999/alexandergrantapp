@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { WhatsAppLink } from '@/components/booking/ContactLinks'
+import { BookLink } from './BookLink'
 import { isSafeHref, parseInline } from './inline'
 import { LandingStyles } from './landing-styles'
 import type { InlineNode, LandingContent, LandingRenderers, Proof, Section } from './types'
@@ -19,7 +20,7 @@ export function LandingFrame({ children, structuredData }: { children: ReactNode
         <div className="lp-wrap lp-head-in">
           <Link className="lp-mark" href="/">Alexander Grant</Link>
           <WhatsAppLink className="lp-call lp-call-wa">WhatsApp<span className="max-[400px]:hidden">&nbsp;me</span></WhatsAppLink>
-          <a className="lp-call" href="#book">Book a call</a>
+          <BookLink place="header" className="lp-call">Book a call</BookLink>
         </div>
       </header>
       <main id="content" className="lp-main">{children}</main>
@@ -176,25 +177,32 @@ function drawProof(proof: Proof, index: number, render: LandingRenderers) {
  * Everything inside the page's <main>: the folio and hero, the body run (`before` sections, the proofs,
  * `after` sections), the booking section and the related links. Every content string, picture slot,
  * block and row goes through `render`, so the public page and the editor draw the same markup.
- * `video` is the presenter beside the hero text; the editor leaves it out.
+ * `video` is the presenter beside the hero text, under it on a phone. `firstJob` is a section of its own straight after
+ * the hero. The editor leaves both out.
  * `callMinutes` comes in as a prop because its home, lib/services/booking, cannot be bundled for the browser.
  */
-export function LandingView({ content, render, callMinutes, video }: { content: LandingContent; render: LandingRenderers; callMinutes: number; video?: ReactNode }) {
+export function LandingView({ content, render, callMinutes, video, firstJob }: { content: LandingContent; render: LandingRenderers; callMinutes: number; video?: ReactNode; firstJob?: ReactNode }) {
   return (
     <>
       <div className="lp-wrap">
         <p className="lp-folio"><span>{render.field('crumb', content.crumb, 'plain')}</span><span>Alexander Grant, New York</span></p>
         <div className="lp-hero">
           <h1 className="lp-h1">{render.field('h1', content.h1, 'plain')}</h1>
-          {video}
           <p className="lp-lead">{render.field('lead', content.lead, 'rich')}</p>
           <div className="lp-actions">
-            <a className="lp-quiet" href="#book">Book a {callMinutes} minute call</a>
-            <WhatsAppLink className="lp-quiet">Message me on WhatsApp</WhatsAppLink>
+            <BookLink place="hero" className="lp-lit">Book a free {callMinutes} minute call</BookLink>
+            <WhatsAppLink className="lp-textlink">WhatsApp me</WhatsAppLink>
             <a className="lp-textlink" href="#ask">Ask me by email</a>
           </div>
+          {video}
         </div>
       </div>
+
+      {firstJob && (
+        <section className="lp-first" id="first-job">
+          <div className="lp-wrap">{firstJob}</div>
+        </section>
+      )}
 
       {content.before.map((section, index) => (
         <Fragment key={index}>{render.block({ kind: 'section', list: 'before', index }, drawSection(section, 'before', index, render))}</Fragment>

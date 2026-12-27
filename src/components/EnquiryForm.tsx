@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { sendGAEvent } from '@next/third-parties/google'
+import { trackLead } from '@/lib/track'
 
 const FALLBACK = 'That did not go through. Try again, or email me at alexandergrantapp@gmail.com.'
 const MAX_CHARS = 1000
@@ -58,7 +58,7 @@ export function EnquiryForm({ source, className }: { source: string; className?:
         body: JSON.stringify({ email: address, question: asked, name: name.trim() || undefined, source, company: trapRef.current?.value ?? '' }),
       })
       if (res.ok) {
-        sendGAEvent('event', 'generate_lead', { method: 'enquiry' })
+        if (!trapRef.current?.value) trackLead('enquiry')
         setSentTo(address)
         return
       }

@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { sendGAEvent } from '@next/third-parties/google'
+import { trackLead } from '@/lib/track'
 import { reportSlug, type SiteReport as Report } from '@/lib/validators/site-report'
 import { WhatsAppLink } from '@/components/booking/ContactLinks'
 import { errorFrom } from './errors'
@@ -316,7 +317,7 @@ function WaitForm({
         body: JSON.stringify({ clientRef, email: address, company: trapRef.current?.value ?? '' }),
       })
       if (res.ok) {
-        sendGAEvent('event', 'generate_lead', { method: 'site_report_wait' })
+        if (!trapRef.current?.value) trackLead('site_report_wait')
         onSent(clientRef, address)
         return
       }

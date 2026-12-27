@@ -1,23 +1,35 @@
 import type { LandingContent } from '../types'
-import { TEDDY } from '../proofs'
+import { ADVENTURELINE, PLAYDAY, TEDDY } from '../proofs'
 
 export const AI_CONSULTING_FOR_SMALL_BUSINESS: LandingContent = {
   path: '/ai-consulting-for-small-business',
-  crumb: 'AI help for small business',
-  title: 'AI Consultant for Small Business, Done for You | Alex Grant',
-  description: 'I set up and run AI agents that answer enquiries, follow up leads and draft the reports for small businesses, studios and services. Done for you. Book a 15 minute call.',
-  h1: 'AI put to work in your small business, done for you',
-  lead: 'You keep hearing AI could take the routine work off you, and you don’t have time to learn it. I set it up, run it and fix it, so the enquiry at 11pm gets an answer and nothing sits waiting for you.',
+  crumb: 'AI consultant',
+  title: 'AI Consulting for Small Business, Done for You | Alex Grant',
+  description: 'I’m Alex Grant, an AI consultant in New York. Pick one job that eats your week. I set up the AI agent or automation to do it, run it and fix it. Book a free 15 minute call.',
+  h1: 'AI consulting for small business, done for you',
+  lead: 'I’m Alex Grant, an AI consultant in New York. Pick one job that eats your week, like answering the customer who writes at 11pm. I set AI up to do it, run it and fix it.',
   before: [
     {
       heading: 'What it can take off your plate',
       body: ['Each of these is a job AI is doing for me or for a client today.'],
       bullets: [
-        'Answer enquiries, including after you close.',
+        'Answer inquiries, including after you close.',
         'Chase the follow-ups that slip when you’re busy.',
         'Watch the ad accounts and flag what needs a person.',
         'Write the first draft of the monthly report.',
         'Make a check-in call, and send a text if nobody picks up.',
+      ],
+    },
+  ],
+  proofHeading: 'My own AI service, then booking software and ads for two clients',
+  proofs: [TEDDY, PLAYDAY, ADVENTURELINE],
+  after: [
+    {
+      heading: 'How it works',
+      steps: [
+        ['A free 15 minute call.', 'You tell me where the day goes.'],
+        ['I pick one job to hand over first.', 'The one that costs you the most time, set up around how you already work.'],
+        ['I run it, then widen it.', 'Once the first automation is working, the next one. I stay on to watch it and fix it.'],
       ],
     },
     {
@@ -27,30 +39,20 @@ export const AI_CONSULTING_FOR_SMALL_BUSINESS: LandingContent = {
         'Most owners don’t need another login. They need someone to work out which jobs are worth handing over, set it up around how the business already runs, and keep an eye on it. Anything that needs a person still goes to a person.',
       ],
     },
-  ],
-  proofHeading: 'AI I built that is working today',
-  proofs: [TEDDY],
-  after: [
-    {
-      heading: 'Try it before you call',
-      body: [
-        'The box at the top of my homepage is an AI I set up. Tell it what you sell and what isn’t working, and it writes back from what I’ve built and run for clients.',
-        'The free site report is another. Type in your address and it reads your site and writes a detailed, honest report in about a minute.',
-      ],
-    },
     {
       heading: 'Is it a fit?',
       body: [
         'I work with small businesses, studios and services, usually with the owner. If you want a strategy deck or staff training, I’m not that.',
-        'It suits a business where routine work eats the day: enquiries, bookings, follow-up, reports. If I don’t think AI will help, I’ll say so on the call.',
+        'It suits a business where routine work eats the day: inquiries, bookings, follow-up, reports. If I don’t think AI will help, I’ll say so on the call.',
       ],
+      more: { href: '/site-report', label: 'Not ready to talk? Get a free report on your website' },
     },
     {
-      heading: 'How it works',
-      steps: [
-        ['A 15 minute call.', 'You tell me where the day goes. If a ready-made tool would do the job, I’ll say so.'],
-        ['I pick one job to hand over first.', 'The one that costs you the most time, set up around how you already work.'],
-        ['I run it, then widen it.', 'Once the first job is working, the next one. I stay on to watch it and fix it.'],
+      heading: 'Before you book',
+      faq: [
+        ['What does AI consulting cost?', 'It depends on the job you hand over. The price moves most with how much the AI has to do and what it has to connect to. The first call is free, and I’ll talk you through the cost on it.'],
+        ['Do I have to learn a new tool?', 'No. I set it up around how you already work, then I run it and fix it.'],
+        ['What happens when the AI agent can’t answer?', 'A person gets it. The agent does the routine part, and anything that needs a person still goes to one. I keep an eye on it, and I fix it when it breaks.'],
       ],
     },
   ],

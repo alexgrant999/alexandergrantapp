@@ -100,6 +100,20 @@ export function resolveSteps(slots: Slot[], timeZone: string, dayParam?: string,
   return { days, day, selected: day ? selected : undefined }
 }
 
+/** The first two open times on each of the first three open days, for the shortcuts above the month. */
+export function soonestSlots(days: DayGroup[]): { day: string; startsAt: string }[] {
+  return days.slice(0, 3).flatMap(({ date, slots }) => slots.slice(0, 2).map(({ startsAt }) => ({ day: date, startsAt })))
+}
+
+/** The Sunday to Saturday rows of a month ("2026-12"), without the weeks that ended before today. */
+export function monthWeeks(month: string, today: string): string[][] {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const lead = new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay()
+  const length = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+  return Array.from({ length: Math.ceil((lead + length) / 7) }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(`${month}-01`, w * 7 + d - lead)))
+    .filter(week => week[6] >= today)
+}
+
 export type SlotGroup = { label: string; slots: Slot[] }
 
 export function groupByPartOfDay(slots: Slot[], timeZone: string): SlotGroup[] {

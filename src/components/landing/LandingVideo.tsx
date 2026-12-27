@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { trackEvent } from '@/lib/track'
 
 /** The presenter at the top of a landing page. Starts silent with captions, and starts again from the top when the visitor asks for sound. */
 export function LandingVideo({ slug }: { slug: string }) {
@@ -28,6 +29,7 @@ export function LandingVideo({ slug }: { slug: string }) {
   function playWithSound() {
     const video = ref.current
     if (!video) return
+    trackEvent('video_sound')
     video.muted = false
     video.currentTime = 0
     setSound(true)

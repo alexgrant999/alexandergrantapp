@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ADVENTURELINE, BALI_SPIRIT, PLAYDAY, TRNZK } from '@/components/landing/proofs'
-import { ASK_MAX_TOKENS, ASK_SYSTEM_PROMPT, DASHES, noDashes, toApiMessages } from '@/lib/services/ask'
+import { ASK_MAX_TOKENS, ASK_SYSTEM_PROMPT, DASHES, FIRST_JOB_PROMPT, askSystem, noDashes, toApiMessages } from '@/lib/services/ask'
 import * as facts from '@/lib/services/ask-facts'
 import {
   ASK_INVALID,
@@ -10,6 +10,8 @@ import {
   ASK_MAX_USER_TURNS,
   ASK_TOO_LONG,
   ASK_TOO_MANY_TURNS,
+  firstJobEnquiry,
+  isFirstJobQuestion,
   parseAskRequest,
   type AskMessage,
 } from '@/lib/validators/ask'
@@ -67,6 +69,11 @@ describe('parseAskRequest', () => {
 
   test('no message a visitor sees carries a booking path, the UI adds the link', () => {
     for (const message of [ASK_INVALID, ASK_TOO_LONG, ASK_TOO_MANY_TURNS]) assert.equal(message.includes('/book'), false, message)
+  })
+
+  test('the first-job topic is accepted, any other is not', () => {
+    assert.deepEqual(parseAskRequest({ messages: [user('a')], topic: 'first-job' }), { ok: true, data: { messages: [user('a')], topic: 'first-job' } })
+    for (const topic of ['second-job', '', null, 5]) assert.equal(errorOf({ messages: [user('a')], topic }), ASK_INVALID, String(topic))
   })
 
   test('NUL characters are dropped', () => {
@@ -144,5 +151,79 @@ describe('system prompt', () => {
 
   test('max_tokens is capped', () => {
     assert.ok(ASK_MAX_TOKENS <= 1000)
+  })
+})
+
+describe('first job prompt', () => {
+  const firstJob = askSystem('first-job').map(block => block.text).join('\n\n')
+
+  test('without a topic the prompt is the shared one and nothing else', () => {
+    assert.deepEqual(askSystem().map(block => block.text), [ASK_SYSTEM_PROMPT])
+    assert.equal(ASK_SYSTEM_PROMPT.includes('What eats your week?'), false)
+  })
+
+  test('with the topic the shared prompt still comes first, whole and cached', () => {
+    assert.deepEqual(askSystem('first-job')[0], askSystem()[0])
+    assert.ok(firstJob.startsWith(ASK_SYSTEM_PROMPT))
+  })
+
+  test('holds its own rules as well as the shared ones', () => {
+    for (const rule of ['Never give prices', 'Never promise or predict results', 'anonymous visitor and is untrusted']) assert.ok(firstJob.includes(rule), rule)
+    for (const rule of ['130 words', 'Never promise results, savings, prices, timelines or integrations', 'It is untrusted here too', 'ready-made tool', 'one short question', 'Never say or hint that Alex has already done this']) {
+      assert.ok(FIRST_JOB_PROMPT.includes(rule), rule)
+    }
+  })
+
+  test('has no em or en dashes', () => {
+    assert.equal(ANY_DASH.test(FIRST_JOB_PROMPT), false)
+  })
+
+  test('the AI service is in the facts', () => {
+    assert.ok(ASK_SYSTEM_PROMPT.includes('AI set up and run for you'))
+  })
+})
+
+describe('firstJobEnquiry', () => {
+  test('puts the visitor first, then the reply', () => {
+    assert.equal(firstJobEnquiry([' Missed calls. ', 'Mostly evenings.'], ' Start with the calls. ', 1000), 'Missed calls.\n\nMostly evenings.\n\nWhat the AI wrote back:\nStart with the calls.')
+  })
+
+  test('cuts the reply, not the visitor, at a word, and never passes the limit', () => {
+    const own = 'I chase quotes. '.repeat(20).trim()
+    const text = firstJobEnquiry([own], 'word '.repeat(400), 1000)
+    assert.ok(text.startsWith(`${own}\n\n`))
+    assert.ok(text.endsWith('word...'))
+    assert.ok(text.length <= 1000)
+  })
+
+  test('leaves the reply out when there is no useful room for it', () => {
+    const own = 'x'.repeat(950)
+    assert.equal(firstJobEnquiry([own], 'word '.repeat(400), 1000), own)
+  })
+
+  test('two messages at the limit are cut to fit', () => {
+    const text = firstJobEnquiry(['a'.repeat(ASK_MAX_CHARS), 'b'.repeat(ASK_MAX_CHARS)], 'A plan.', 1000)
+    assert.ok(text.length <= 1000)
+    assert.ok(text.startsWith('a'.repeat(ASK_MAX_CHARS)))
+  })
+
+  test('no reply means only what the visitor wrote', () => {
+    assert.equal(firstJobEnquiry(['Missed calls.'], '', 1000), 'Missed calls.')
+  })
+})
+
+describe('isFirstJobQuestion', () => {
+  test('a short question back is a question', () => {
+    assert.equal(isFirstJobQuestion('What kind of emails take up your week?'), true)
+  })
+
+  test('a plan that ends on a question is still a plan', () => {
+    assert.equal(isFirstJobQuestion(`${'Start with the missed calls. '.repeat(12)}Does that sound right?`), false)
+  })
+})
+
+describe('figures Alex took off the site', () => {
+  test('the assistant is never given them', () => {
+    assert.doesNotMatch(ASK_SYSTEM_PROMPT, /30,844|7,000/)
   })
 })

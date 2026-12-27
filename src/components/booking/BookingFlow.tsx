@@ -10,10 +10,12 @@ import { BookingSummary } from './BookingSummary'
 import { BookForm } from './BookForm'
 import { WhatsAppLink } from './ContactLinks'
 import { CalendarPicker } from './CalendarPicker'
+import { PickerTracking } from './PickerTracking'
+import { SoonestTimes } from './SoonestTimes'
 import { StepHeading } from './StepHeading'
 import { TimezonePicker } from './TimezonePicker'
 import { VisitorTimezone } from './VisitorTimezone'
-import { firstParam, formatDayLong, formatTime, formatWeekday, isIanaZone, resolveSteps, zoneDate } from './format'
+import { firstParam, formatDayLong, formatDayShort, formatTime, formatWeekday, isIanaZone, resolveSteps, soonestSlots, zoneDate } from './format'
 
 type Query = Record<string, string | string[] | undefined>
 
@@ -165,15 +167,18 @@ export async function BookingFlow({
       <>
         <StepHeading key={stepKey} level={headingLevel}>Pick a day and time</StepHeading>
         <TimezonePicker current={zone} />
-        <CalendarPicker
-          keepScroll
-          level={headingLevel}
-          days={days.map(d => ({ date: d.date, href: href({ day: d.date }), label: formatDayLong(d.slots[0].startsAt, zone), count: d.slots.length }))}
-          selected={shown.date}
-          today={zoneDate(new Date(), zone)}
-          dayLabel={formatDayLong(shown.slots[0].startsAt, zone)}
-          slots={shown.slots.map(s => ({ href: href({ day: shown.date, startsAt: s.startsAt }), label: formatTime(s.startsAt, zone) }))}
-        />
+        <PickerTracking>
+          <SoonestTimes level={headingLevel} times={soonestSlots(days).map(s => ({ href: href(s), day: formatDayShort(s.startsAt, zone), time: formatTime(s.startsAt, zone) }))} />
+          <CalendarPicker
+            keepScroll
+            level={headingLevel}
+            days={days.map(d => ({ date: d.date, href: href({ day: d.date }), label: formatDayLong(d.slots[0].startsAt, zone), count: d.slots.length }))}
+            selected={shown.date}
+            today={zoneDate(new Date(), zone)}
+            dayLabel={formatDayLong(shown.slots[0].startsAt, zone)}
+            slots={shown.slots.map(s => ({ href: href({ day: shown.date, startsAt: s.startsAt }), label: formatTime(s.startsAt, zone) }))}
+          />
+        </PickerTracking>
       </>,
     )
   }
