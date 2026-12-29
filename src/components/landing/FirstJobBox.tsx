@@ -1,10 +1,12 @@
 'use client'
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { trackEvent, trackLead } from '@/lib/track'
 import { ASK_MAX_CHARS, firstJobEnquiry, isFirstJobQuestion, type AskMessage } from '@/lib/validators/ask'
 import { ENQUIRY_MAX_CHARS } from '@/lib/validators/enquiry'
 
 const MAX_TURNS = 2
+/** Sent by a JobLink further down the page. The detail is the visitor's first message. */
+const JOB_EVENT = 'first-job:start'
 const ASK_FALLBACK = 'That did not go through.'
 const SEND_FALLBACK = 'That did not go through. Try again, or email me at alexandergrantapp@gmail.com.'
 
@@ -25,6 +27,23 @@ const LINK = 'inline-block py-3 font-bold underline decoration-1 underline-offse
 async function errorFrom(res: Response, fallback: string): Promise<string> {
   const body: unknown = await res.json().catch(() => null)
   return body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' && body.error.trim() ? body.error : fallback
+}
+
+/** One job in the page's list. Pressing it goes up to the box and starts a plan for that job. Without scripts it is still a link to the box. */
+export function JobLink({ job }: { job: string }) {
+  return (
+    <a
+      className="lp-job"
+      href="#first-job"
+      onClick={() => {
+        trackEvent('job_tap', { job: job.slice(0, 80) })
+        window.dispatchEvent(new CustomEvent(JOB_EVENT, { detail: `The job I want to hand over: ${job}` }))
+      }}
+    >
+      <span>{job}</span>
+      <span className="lp-job-go">Get a plan</span>
+    </a>
+  )
 }
 
 /**
@@ -71,15 +90,34 @@ export function FirstJobBox() {
     if (sentTo) sentRef.current?.focus()
   }, [sentTo])
 
-  async function ask() {
+  // A job picked from the list starts over, whatever is in the box, so its plan is never a second turn on another job.
+  const startJob = useEffectEvent((text: string) => {
+    if (sending) return
+    abort.current?.abort()
+    setSentTo('')
+    setSendError('')
+    void ask(text, [])
+  })
+
+  useEffect(() => {
+    const onJob = (e: Event) => startJob((e as CustomEvent<string>).detail)
+    window.addEventListener(JOB_EVENT, onJob)
+    return () => window.removeEventListener(JOB_EVENT, onJob)
+  }, [])
+
+  function askDraft() {
     const text = draft.trim()
     if (!text || busy || sending || asked.length >= MAX_TURNS) return
+    void ask(text, messages)
+  }
+
+  async function ask(text: string, before: AskMessage[]) {
     if (!tracked.current.ask) {
       tracked.current.ask = true
       trackEvent('first_job_ask')
     }
 
-    const history: AskMessage[] = [...messages, { role: 'user', content: text }]
+    const history: AskMessage[] = [...before, { role: 'user', content: text }]
     setMessages([...history, { role: 'assistant', content: '' }])
     setDraft('')
     setError('')
@@ -113,24 +151,25 @@ export function FirstJobBox() {
       if (controller.signal.aborted) return
       // A reply that broke off part way stays on the page. One that never started hands the visitor their words back.
       if (!written.trim()) {
-        setMessages(messages)
+        setMessages(before)
         setDraft(text)
       }
       setError(e instanceof Error && e.message && e.name !== 'TypeError' ? e.message : ASK_FALLBACK)
     } finally {
-      setBusy(false)
+      // A plan started over from the list owns the box now.
+      if (abort.current === controller) setBusy(false)
     }
   }
 
   function onAsk(e: FormEvent) {
     e.preventDefault()
-    void ask()
+    askDraft()
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
     e.preventDefault()
-    void ask()
+    askDraft()
   }
 
   async function onSend(e: FormEvent) {
