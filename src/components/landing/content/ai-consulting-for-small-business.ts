@@ -36,7 +36,7 @@ export const AI_CONSULTING_FOR_SMALL_BUSINESS: LandingContent = {
       heading: 'How it works',
       steps: [
         ['A free 15 minute call.', 'You tell me where the day goes.'],
-        ['I pick one job to hand over first.', 'The one that costs you the most time, set up around how you already work.'],
+        ['I pick one job to hand over first.', 'The one that costs you the most time, set up around how you already work. A small one starts at $500.'],
         ['I run it, then widen it.', 'Once the first automation is working, the next one. I stay on to watch it and fix it.'],
       ],
     },
@@ -58,7 +58,7 @@ export const AI_CONSULTING_FOR_SMALL_BUSINESS: LandingContent = {
     {
       heading: 'Before you book',
       faq: [
-        ['What does AI consulting cost?', 'It depends on the job you hand over. The price moves most with how much the AI has to do and what it has to connect to. The first call is free, and I’ll talk you through the cost on it.'],
+        ['What does AI consulting cost?', 'From $500 to set up one small job. The price moves most with how much the AI has to do and what it has to connect to. The first call is free, and you’ll know the full price, including what it costs to keep it running, before anything starts.'],
         ['Do I have to learn a new tool?', 'No. I set it up around how you already work, then I run it and fix it.'],
         ['What happens when the AI agent can’t answer?', 'A person gets it. The agent does the routine part, and anything that needs a person still goes to one. I keep an eye on it, and I fix it when it breaks.'],
       ],

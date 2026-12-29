@@ -1,6 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ADVENTURELINE, BALI_SPIRIT, PLAYDAY, TRNZK } from '@/components/landing/proofs'
+import { AI_CONSULTING_FOR_SMALL_BUSINESS } from '@/components/landing/content/ai-consulting-for-small-business'
 import { ASK_MAX_TOKENS, ASK_SYSTEM_PROMPT, DASHES, FIRST_JOB_PROMPT, askSystem, noDashes, toApiMessages } from '@/lib/services/ask'
 import * as facts from '@/lib/services/ask-facts'
 import {
@@ -25,6 +26,13 @@ function errorOf(body: unknown): string | null {
   const result = parseAskRequest(body)
   return result.ok ? null : result.error
 }
+
+test('the assistant and the AI page give the same starting price', () => {
+  const answer = AI_CONSULTING_FOR_SMALL_BUSINESS.after.flatMap(x => x.faq ?? []).find(([q]) => q === 'What does AI consulting cost?')?.[1] ?? ''
+  const price = /\$[\d,]+/.exec(answer)?.[0]
+  assert.ok(price)
+  assert.ok(ASK_SYSTEM_PROMPT.includes(`starts at ${price}, that this is a starting figure`))
+})
 
 describe('parseAskRequest', () => {
   test('one question', () => {
