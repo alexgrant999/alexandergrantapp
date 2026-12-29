@@ -23,7 +23,7 @@ export const AI_CONSULTING_FOR_SMALL_BUSINESS: LandingContent = {
     {
       heading: 'Who you’d be working with',
       body: [
-        'I’m Alex Grant. I work with a few independent businesses at a time, so you always get me.',
+        'I’m Alex Grant, based in New York. I work with a few independent businesses at a time, so you always get me.',
         'I built Teddy, an AI service that rings coaches’ clients between sessions. I also built the booking software for six children’s art studios, and took over the ads, search and email for an outdoor clothing store.',
       ],
       image: { image: '/images/home/alex.jpg', alt: 'Alex Grant, smiling, in a blue shirt against a grey studio wall.' },
