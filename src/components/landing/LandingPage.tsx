@@ -6,12 +6,12 @@ import { BookingFlow } from '@/components/booking/BookingFlow'
 import { BookingFlowStyles } from '@/components/booking/BookingStyles'
 import { WhatsAppLink } from '@/components/booking/ContactLinks'
 import { EnquiryForm } from '@/components/EnquiryForm'
-import { FirstJobBox } from './FirstJobBox'
+import { FirstJobBox, JobLink } from './FirstJobBox'
 import { stripInline } from './inline'
 import { LandingFrame, LandingView, publicRenderers } from './LandingView'
 import { LandingVideo } from './LandingVideo'
 import { landingVideoSlug } from './videos'
-import type { LandingContent } from './types'
+import type { LandingContent, LandingRenderers } from './types'
 
 const SITE_URL = 'https://alexandergrant.app'
 
@@ -107,6 +107,10 @@ export function LandingPage({ content, searchParams }: { content: LandingContent
     '@type': 'FAQPage',
     mainEntity: questions.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: stripInline(a) } })),
   }
+  const hasFirstJob = content.path === '/ai-consulting-for-small-business'
+  // With the plan box on the page, the first list is jobs to pick from.
+  const field: LandingRenderers['field'] = (path, value, kind) =>
+    hasFirstJob && /^before\.0\.bullets\.\d+$/.test(path) ? <JobLink job={stripInline(value)} /> : publicRenderers.field(path, value, kind)
   return (
     <LandingFrame
       structuredData={
@@ -120,8 +124,8 @@ export function LandingPage({ content, searchParams }: { content: LandingContent
         content={content}
         callMinutes={CALL_MINUTES}
         video={landingVideoSlug(content.path) && <Suspense fallback={<div className="lp-video"><div className="lp-video-frame" /><p className="lp-video-caption" /></div>}><HeroVideo path={content.path} searchParams={searchParams} /></Suspense>}
-        firstJob={content.path === '/ai-consulting-for-small-business' ? <FirstJobBox /> : undefined}
-        render={{ ...publicRenderers, booking: () => <BookingSection path={content.path} searchParams={searchParams} /> }}
+        firstJob={hasFirstJob ? <FirstJobBox /> : undefined}
+        render={{ ...publicRenderers, field, booking: () => <BookingSection path={content.path} searchParams={searchParams} /> }}
       />
     </LandingFrame>
   )

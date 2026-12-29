@@ -82,6 +82,11 @@ export const LANDING_STYLES = `
   .lp-bullets li { max-width: 60ch; padding: 14px 0; border-bottom: 1px solid var(--line); }
   .lp-bullets li:last-child { border-bottom: 0; padding-bottom: 0; }
   .lp-bullets:first-child li:first-child { padding-top: 4px; }
+  /* A job that starts a plan: the whole row is the target, with the action named at the end of it. */
+  .lp-bullets li:has(> .lp-job) { padding: 0; }
+  .lp a.lp-job { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; min-height: 56px; padding: 14px 0; line-height: 1.45; text-decoration: none; }
+  .lp-job-go { flex: none; font-weight: 700; font-size: 1.0625rem; color: var(--lamp); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  .lp a.lp-job:hover .lp-job-go { text-decoration-thickness: 2px; }
   .lp-steps { counter-reset: step; }
   .lp-steps li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0 16px; max-width: 60ch; padding: 20px 0; border-bottom: 1px solid var(--line); }
   .lp-steps li:last-child { border-bottom: 0; padding-bottom: 0; }

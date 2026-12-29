@@ -11,7 +11,7 @@ export const AI_CONSULTING_FOR_SMALL_BUSINESS: LandingContent = {
   before: [
     {
       heading: 'What it can take off your plate',
-      body: ['Each of these is a job AI is doing for me or for a client today.'],
+      body: ['Each of these is a job AI is doing for me or for a client today. Pick one and get a short plan for it.'],
       bullets: [
         'Answer inquiries, including after you close.',
         'Chase the follow-ups that slip when you’re busy.',
@@ -19,6 +19,14 @@ export const AI_CONSULTING_FOR_SMALL_BUSINESS: LandingContent = {
         'Write the first draft of the monthly report.',
         'Make a check-in call, and send a text if nobody picks up.',
       ],
+    },
+    {
+      heading: 'Who you’d be working with',
+      body: [
+        'I’m Alex Grant. I work with a few independent businesses at a time, so you always get me.',
+        'I built Teddy, an AI service that rings coaches’ clients between sessions. I also built the booking software for six children’s art studios, and took over the ads, search and email for an outdoor clothing store.',
+      ],
+      image: { image: '/images/home/alex.jpg', alt: 'Alex Grant, smiling, in a blue shirt against a grey studio wall.' },
     },
   ],
   proofHeading: 'My own AI service, then booking software and ads for two clients',

@@ -4,7 +4,7 @@ import { sendGAEvent } from '@next/third-parties/google'
 const ADS_ID = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID
 const LEAD_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_LEAD_LABEL
 
-export type SiteEvent = 'book_tap' | 'calendar_seen' | 'day_picked' | 'time_picked' | 'details_seen' | 'booking_error' | 'video_sound' | 'first_job_ask' | 'first_job_reply'
+export type SiteEvent = 'book_tap' | 'calendar_seen' | 'day_picked' | 'time_picked' | 'details_seen' | 'booking_error' | 'video_sound' | 'first_job_ask' | 'first_job_reply' | 'job_tap'
 export type LeadMethod = 'enquiry' | 'site_report' | 'site_report_wait' | 'first_job'
 
 /** One step a visitor took. Never pass anything they typed. */

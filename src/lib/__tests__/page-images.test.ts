@@ -145,10 +145,10 @@ describe('PUBLIC_PAGE_IMAGES', () => {
     assert.deepEqual(PUBLIC_PAGE_IMAGES.map(({ src, width, height }) => ({ src, width, height })), PUBLIC_PICTURES)
   })
 
-  test('matches the jpgs in public/videos, sizes included', () => {
+  test('matches the jpgs in public/videos plus the photo of Alex, sizes included', () => {
     const dir = path.join(process.cwd(), 'public/videos')
     const files = readdirSync(dir).filter(f => f.endsWith('.jpg')).sort()
-    assert.deepEqual(PUBLIC_PAGE_IMAGES.map(i => i.src.replace('/videos/', '')).sort(), files)
+    assert.deepEqual(PUBLIC_PAGE_IMAGES.map(i => i.src).sort(), ['/images/home/alex.jpg', ...files.map(f => `/videos/${f}`)])
     for (const image of PUBLIC_PAGE_IMAGES) {
       const sniffed = sniffPageImage(new Uint8Array(readFileSync(path.join(process.cwd(), 'public', image.src))))
       assert.equal(sniffed?.width, image.width, image.src)
@@ -157,7 +157,7 @@ describe('PUBLIC_PAGE_IMAGES', () => {
     }
   })
 
-  test('includes every /videos picture a landing page uses', () => {
+  test('includes every picture a landing page uses', () => {
     const offered = new Set(PUBLIC_PAGE_IMAGES.map(i => i.src))
     const used = LANDING_PAGES.flatMap(p => [...p.proofs.map(x => x.shot?.image), ...[...p.before, ...p.after].map(s => s.image?.image)]).filter((src): src is string => !!src)
     for (const src of used) assert.ok(offered.has(src), src)

@@ -18,11 +18,10 @@ export type PageContentMode = 'draft' | 'publish'
 export const MEDIA_NAME_RE = /^[A-Za-z0-9_-]{8,64}\.(?:jpg|png|webp|avif|gif)$/
 
 /** The pictures in /public the editor's library offers. A test checks this list against the files. */
-export const PUBLIC_PICTURES: readonly { src: string; width: number; height: number }[] = ['acuapp', 'adventureline', 'balispirit', 'findyoga', 'iemerge', 'playday', 'sewing-class', 'teddy'].map(name => ({
-  src: `/videos/${name}.jpg`,
-  width: 1280,
-  height: 800,
-}))
+export const PUBLIC_PICTURES: readonly { src: string; width: number; height: number }[] = [
+  ...['acuapp', 'adventureline', 'balispirit', 'findyoga', 'iemerge', 'playday', 'sewing-class', 'teddy'].map(name => ({ src: `/videos/${name}.jpg`, width: 1280, height: 800 })),
+  { src: '/images/home/alex.jpg', width: 1600, height: 1066 },
+]
 
 /** Only what the editor can place: an upload at /media/<name>, or one of PUBLIC_PICTURES. */
 export function isSitePicturePath(src: string): boolean {
