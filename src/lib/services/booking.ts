@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import type { CallBooking, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db/prisma'
+import { retryRead } from '@/lib/db/retry-read'
 import { computeSlots, subtractSpan, type Span } from '@/lib/schedule-windows'
 import { localParts, shiftDate, zonedTimeToUtc } from '@/lib/time'
 import { ATTRIBUTION_KEYS, normalisePhone, type BookCallInput, type TimeOffInput } from '@/lib/validators/booking'
@@ -178,7 +179,7 @@ export async function getAvailableSlots(options?: { excludeBookingId?: string })
   const now = new Date()
   const calendar = await calendarBusy(now)
   if (!calendar.ok) return { ok: false }
-  const slots = await openSlots(prisma, now, calendar.blocks, options?.excludeBookingId)
+  const slots = await retryRead('slot lookup', () => openSlots(prisma, now, calendar.blocks, options?.excludeBookingId))
   return { ok: true, slots: slots.map(slot => ({ startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString() })) }
 }
 
